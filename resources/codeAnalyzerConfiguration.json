@@ -1,0 +1,158 @@
+{
+    // MATLAB-Stil — maschinell prüfbarer Teil der Regeln aus
+    // ~/.claude/rules/matlab-style.md
+    //
+    // Ablage: <projektwurzel>/resources/codeAnalyzerConfiguration.json
+    // Gilt für den Elternordner von resources/ und alle Unterordner.
+    // Erfordert R2023a+ (checks), naming erfordert R2025a+.
+    // Prüfen mit: matlab.codeanalysis.validateConfiguration("resources/codeAnalyzerConfiguration.json")
+
+    "name": "MATLAB-Stil",
+    "description": "Maschinell pruefbarer Teil des Hausstils: kein eval-Umfeld, kein addpath im Code, kein containers.Map, kein inputParser, Praeallokation, Namenskonventionen.",
+    "guidelineVersion": "1.0.0",
+    "baseConfiguration": "factory",
+
+    "checks": {
+
+        // ---- Eingebaute Checks auf Fehler hochgestuft ----
+
+        // global verboten
+        "GVMIS": { "severity": "error" },
+        // eval verboten
+        "EVLCS": { "severity": "error" },
+        // "Arrays vor Schleifen preallozieren" — ab Werk nur info
+        "AGROW": { "severity": "error" },
+
+        // Naming-Verstoesse sind ab Werk nur info
+        "naming.variable.casing":       { "severity": "error" },
+        "naming.function.casing":       { "severity": "error" },
+        "naming.localFunction.casing":  { "severity": "error" },
+        "naming.nestedFunction.casing": { "severity": "error" },
+        "naming.class.casing":          { "severity": "error" },
+        "naming.property.casing":       { "severity": "error" },
+        "naming.method.casing":         { "severity": "error" },
+        "naming.enumeration.casing":    { "severity": "error" },
+        "naming.event.casing":          { "severity": "error" },
+        "naming.variable.disallowedPrefix": { "severity": "warning" },
+
+        // ---- Eigene Checks: was der Analyzer ab Werk nicht sieht ----
+
+        // evalin/assignin/evalc — eval selbst deckt EVLCS ab
+        "NoEvalFamily": {
+            "rule": {
+                "template": "functionCall",
+                "functionNames": ["evalin", "assignin", "evalc"]
+            },
+            "severity": "error",
+            "messageText": "Dynamische Scope-Manipulation ist verboten. Werte als Argumente uebergeben.",
+            "enabled": true
+        },
+
+        // Pfadmanipulation aus dem Code heraus
+        "NoAddpathInCode": {
+            "rule": {
+                "template": "functionCall",
+                "functionNames": ["addpath", "rmpath", "path", "genpath"]
+            },
+            "severity": "error",
+            "messageText": "Suchpfad nicht aus dem Code aendern. Auf den Pfad kommt nur der Elternordner des Namespace.",
+            "enabled": true
+        },
+
+        // containers.Map -> dictionary
+        "NoContainersMap": {
+            "rule": {
+                "template": "functionCall",
+                "functionNames": "containers.Map"
+            },
+            "severity": "error",
+            "messageText": "dictionary statt containers.Map verwenden.",
+            "enabled": true
+        },
+
+        // inputParser -> arguments-Block
+        "NoInputParser": {
+            "rule": {
+                "template": "functionCall",
+                "functionNames": "inputParser"
+            },
+            "severity": "error",
+            "messageText": "arguments-Block statt inputParser verwenden.",
+            "enabled": true
+        },
+
+        // strcat/sprintf-Gebastel -> string-Arithmetik
+        "NoLegacyStringBuilding": {
+            "rule": {
+                "template": "functionCall",
+                "functionNames": ["strcat", "strvcat", "num2str", "int2str"]
+            },
+            "severity": "warning",
+            "messageText": "Strings mit +, join, compose, string() bauen.",
+            "enabled": true
+        },
+
+        // char-orientierte Altfunktionen
+        "NoLegacyCharFunctions": {
+            "rule": {
+                "template": "functionCall",
+                "functionNames": ["strfind", "strtrim", "strrep", "strjoin", "strsplit"]
+            },
+            "severity": "info",
+            "messageText": "string-Methoden bevorzugen: contains, strip, replace, join, split.",
+            "enabled": true
+        },
+
+        // i und j verschatten die imaginaere Einheit
+        "NoImaginaryUnitVars": {
+            "rule": {
+                "template": "variableName",
+                "variableNames": ["i", "j"]
+            },
+            "severity": "error",
+            "messageText": "i und j nicht als Variablennamen. idx... verwenden.",
+            "enabled": true
+        },
+
+        // Built-ins nicht ueberschreiben. Nur Namen, die im Fachcode
+        // nicht als legitime Fachbegriffe auftreten.
+        "NoShadowedBuiltins": {
+            "rule": {
+                "template": "variableName",
+                "variableNames": [
+                    "size", "length", "error", "table", "string", "sum", "max", "min",
+                    "class", "line", "plot", "hist", "mean", "median", "std",
+                    "power", "filter", "diff", "input", "sort", "find", "num", "cell",
+                    "struct", "char", "double", "single", "logical", "end", "count"
+                ]
+            },
+            "severity": "warning",
+            "messageText": "Dieser Name verschattet ein MATLAB-Built-in. Spezifischeren Namen waehlen.",
+            "enabled": true
+        }
+    },
+
+    "naming": {
+        // lowerCamelCase fuer Variablen/Funktionen
+        "variable": {
+            "casing": "lowerCamelCase",
+            // Nur kollisionsfreie Typpraefixe. str- und arr- sind bewusst
+            // NICHT gelistet: die Pruefung ist reines Praefix-Matching und
+            // wuerde stride..., string..., arrhythmia... falsch melden.
+            // Diese beiden bleiben Sache des Reviews.
+            "disallowedPrefix": ["dbl", "int8", "int16", "int32", "int64", "flt", "bln"]
+        },
+        "function":       { "casing": "lowerCamelCase", "maxLength": 40 },
+        "localFunction":  { "casing": "lowerCamelCase", "maxLength": 40 },
+        "nestedFunction": { "casing": "lowerCamelCase", "maxLength": 40 },
+
+        // UpperCamelCase fuer Klassen/Properties
+        "class":       { "casing": "UpperCamelCase" },
+        "property":    { "casing": "UpperCamelCase" },
+        "enumeration": { "casing": "UpperCamelCase" },
+        "event":       { "casing": "UpperCamelCase" },
+
+        // Methoden sind Funktionen
+        "method": { "casing": "lowerCamelCase", "maxLength": 40 }
+    }
+}
