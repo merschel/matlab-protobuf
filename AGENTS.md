@@ -64,8 +64,7 @@ into a descriptor set (the proto files are field 15 instead of field 1), calls `
 temporary folder and packs the written files. Request and response are read and written with the
 runtime functions; there are no generated classes for `plugin.proto`. A new edition also needs the
 `maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet. Called with `matlab-batch` in
-`MATLAB_COMMAND`, the scripts leave out `-batch`; the CI sets this, because plain `matlab` has no
-license on the runners.
+`PROTOGEN_MATLAB`, the scripts leave out `-batch`.
 
 **Features.** The generator thinks in the features of editions (`fileFeatures`,
 `resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`
@@ -108,7 +107,10 @@ that has the `protobuf` package matching the `protoc` version, and commit `tests
 Set `PROTOC` if the right `protoc` is not on the path. Map entries may change their order between
 library versions; that is not an error.
 
-**CI.** The runners download the `protoc` named in `tests/reference/descriptor-protoc.txt`, so
+**CI.** The MATLAB actions license only the MATLAB that they start themselves. The second MATLAB
+of `protocRunsPlugin` therefore needs a batch licensing token in the secret `MLM_LICENSE_TOKEN`;
+without it the test is skipped, and the scripts in `toolbox/bin` are not run by the CI at all.
+The runners download the `protoc` named in `tests/reference/descriptor-protoc.txt`, so
 changing that file also changes the version in the CI. The tests must keep running with R2022b:
 no test fixtures or functions that are newer.
 
@@ -156,6 +158,9 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
   implementations do the same and byte comparisons depend on it.
 - `join` of an empty string array is not `""`; build padding with `repmat` of chars.
 - Regular expressions live in MATLAB strings unescaped: write `"\d"`, not `"\\d"`.
+
+- The start script of MATLAB sets the environment variable `MATLAB_COMMAND`, and a process that
+  MATLAB starts on Linux inherits it. Do not use that name for anything else.
 
 ## Not supported (do not assume it works)
 

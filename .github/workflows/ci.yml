@@ -14,11 +14,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # The plugin test lets protoc start a second MATLAB. On the runners only
-  # matlab-batch is licensed, see toolbox/bin/protoc-gen-matlab.
-  MATLAB_COMMAND: matlab-batch
-
 jobs:
   build:
     name: buildtool (${{ matrix.os }})
@@ -32,6 +27,11 @@ jobs:
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
+      - name: Use the batch licensing token, if there is one
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.MLM_LICENSE_TOKEN }}
+        run: .github/use-license-token.sh
       - uses: matlab-actions/setup-matlab@v3
         with:
           release: latest
@@ -49,6 +49,11 @@ jobs:
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
+      - name: Use the batch licensing token, if there is one
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.MLM_LICENSE_TOKEN }}
+        run: .github/use-license-token.sh
       - uses: matlab-actions/setup-matlab@v3
         with:
           release: R2022b

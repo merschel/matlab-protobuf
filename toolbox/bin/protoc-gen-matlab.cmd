@@ -16,13 +16,13 @@ rem files, see protogen.plugin. PowerShell copies them, because cmd has no
 rem command that passes binary data on unchanged.
 rem
 rem The script starts MATLAB with the command in the environment variable
-rem MATLAB_COMMAND, else with matlab from the PATH. MATLAB_COMMAND may name
+rem PROTOGEN_MATLAB, else with matlab from the PATH. PROTOGEN_MATLAB may name
 rem matlab-batch, the program that licenses MATLAB with a batch licensing token
 rem in build pipelines.
 setlocal
 
 set "TOOLBOX=%~dp0.."
-if not defined MATLAB_COMMAND set "MATLAB_COMMAND=matlab"
+if not defined PROTOGEN_MATLAB set "PROTOGEN_MATLAB=matlab"
 
 set "WORK_FOLDER=%TEMP%\protoc-gen-matlab-%RANDOM%%RANDOM%"
 mkdir "%WORK_FOLDER%" || exit /b 1
@@ -36,10 +36,10 @@ rem The file names travel through the environment, so that they need no quoting.
 set "STATEMENT=protogen.plugin(getenv('PROTOGEN_REQUEST'), getenv('PROTOGEN_RESPONSE'))"
 rem matlab-batch takes the statement as last argument, without the option -batch.
 set "BATCH_OPTION=-wait -batch"
-for %%F in ("%MATLAB_COMMAND%") do if /i "%%~nF"=="matlab-batch" set "BATCH_OPTION="
+for %%F in ("%PROTOGEN_MATLAB%") do if /i "%%~nF"=="matlab-batch" set "BATCH_OPTION="
 rem Standard output is the response, so what MATLAB prints must not get there.
 rem It is only shown if MATLAB fails; a startup.m may print a lot on every start.
-call "%MATLAB_COMMAND%" -sd "%TOOLBOX%" %BATCH_OPTION% "%STATEMENT%" < nul > "%WORK_FOLDER%\matlab.log" 2>&1
+call "%PROTOGEN_MATLAB%" -sd "%TOOLBOX%" %BATCH_OPTION% "%STATEMENT%" < nul > "%WORK_FOLDER%\matlab.log" 2>&1
 if errorlevel 1 (
     type "%WORK_FOLDER%\matlab.log" 1>&2
     goto failed

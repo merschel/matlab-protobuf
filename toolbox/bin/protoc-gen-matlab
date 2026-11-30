@@ -15,14 +15,16 @@
 # protogen.plugin.
 #
 # The script starts MATLAB with the command in the environment variable
-# MATLAB_COMMAND, else with matlab from the PATH, else with the newest MATLAB
-# in /Applications (macOS). MATLAB_COMMAND may name matlab-batch, the program
-# that licenses MATLAB with a batch licensing token in build pipelines.
+# PROTOGEN_MATLAB, else with matlab from the PATH, else with the newest MATLAB
+# in /Applications (macOS). PROTOGEN_MATLAB may name matlab-batch, the program
+# that licenses MATLAB with a batch licensing token in build pipelines. The
+# variable is not called MATLAB_COMMAND, because the start script of MATLAB
+# sets a variable of that name, which protoc started from MATLAB would inherit.
 set -eu
 
 toolbox=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 
-matlab=${MATLAB_COMMAND:-}
+matlab=${PROTOGEN_MATLAB:-}
 if [ -z "$matlab" ]; then
     if command -v matlab >/dev/null 2>&1; then
         matlab=matlab
@@ -35,7 +37,7 @@ if [ -z "$matlab" ]; then
     fi
 fi
 if [ -z "$matlab" ]; then
-    echo "protoc-gen-matlab: MATLAB was not found. Put matlab on the PATH or set MATLAB_COMMAND." >&2
+    echo "protoc-gen-matlab: MATLAB was not found. Put matlab on the PATH or set PROTOGEN_MATLAB." >&2
     exit 1
 fi
 

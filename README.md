@@ -92,9 +92,11 @@ Without changing the `PATH`, name the script with
 
 - The script starts MATLAB for every call of `protoc`, which takes some seconds, so MATLAB and a
   license are needed where the code is generated. It uses the command in the environment variable
-  `MATLAB_COMMAND`, else `matlab` from the `PATH`, else on macOS the newest MATLAB in
+  `PROTOGEN_MATLAB`, else `matlab` from the `PATH`, else on macOS the newest MATLAB in
   `/Applications`. In a build pipeline that licenses MATLAB with a batch licensing token, set
-  `MATLAB_COMMAND=matlab-batch`.
+  `PROTOGEN_MATLAB=matlab-batch`. The MATLAB actions of GitHub license only the MATLAB that they
+  start themselves, so without such a token the plugin does not run there; use a descriptor set
+  instead, see below.
 - The output is that of `protogen.generate`: the classes of the named files and of the files they
   import, and the runtime functions. Name all proto files of a project in one call of `protoc`,
   because the runtime lists the types of one call. With `buf`, that is `strategy: all`.
@@ -181,7 +183,9 @@ macOS with the latest MATLAB, and the tests alone with R2022b (`.github/workflow
   (`tests/tools/make_reference.py`); the generated code must decode them, write the same bytes
   and read the reference JSON.
 - `protocRunsPlugin` lets `protoc` run `toolbox/bin/protoc-gen-matlab`, which starts a second
-  MATLAB and takes about 15 seconds.
+  MATLAB and takes about 15 seconds. On GitHub Actions it is skipped, unless the repository has a
+  [batch licensing token](https://www.mathworks.com/support/batch-tokens.html) in the secret
+  `MLM_LICENSE_TOKEN`.
 - The schemas in the editions 2024 and 2026 need `protoc` 32 and 36. The tests prefer a `protoc`
   that is unpacked to `build/protoc-<version>/bin` (the folder `build` is not committed) to the
   installed one, and skip what the `protoc` they find is too old for.

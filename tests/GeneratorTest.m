@@ -502,16 +502,24 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
         function protocRunsPlugin(testCase)
             import matlab.unittest.fixtures.TemporaryFolderFixture
-            % Runs the script that protoc starts, which starts a second MATLAB:
-            % the one of this test, unless MATLAB_COMMAND names another command,
-            % as in a build pipeline that licenses MATLAB through matlab-batch.
+            % Runs the script that protoc starts, which starts a second MATLAB.
+            % On a runner of GitHub Actions, the actions license only the MATLAB
+            % that they start themselves; a second one needs a batch licensing
+            % token and matlab-batch.
+            hasToken = string(getenv("MLM_LICENSE_TOKEN")) ~= "";
+            testCase.assumeFalse(string(getenv("GITHUB_ACTIONS")) == "true" && ~hasToken, ...
+                "A second MATLAB has no license on this runner without a batch licensing token.");
             script = fullfile(fileparts(testCase.TestsFolder), "toolbox", "bin", "protoc-gen-matlab");
             if ispc
                 script = script + ".cmd";
             end
-            if string(getenv("MATLAB_COMMAND")) == ""
-                setenv("MATLAB_COMMAND", fullfile(matlabroot, "bin", "matlab"));
-                testCase.addTeardown(@setenv, "MATLAB_COMMAND", "");
+            if string(getenv("PROTOGEN_MATLAB")) == ""
+                command = fullfile(matlabroot, "bin", "matlab");
+                if hasToken
+                    command = "matlab-batch";
+                end
+                setenv("PROTOGEN_MATLAB", command);
+                testCase.addTeardown(@setenv, "PROTOGEN_MATLAB", "");
             end
             outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
             command = """" + testCase.Protoc + """ --plugin=protoc-gen-matlab=""" + script ...
