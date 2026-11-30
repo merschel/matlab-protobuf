@@ -1,0 +1,6 @@
+id: "new"
+level: NEWER_LEVEL_EXTREME
+levels: [NEWER_LEVEL_LOW, NEWER_LEVEL_EXTREME, NEWER_LEVEL_HIGH, NEWER_LEVEL_EXTREME]
+picked: NEWER_LEVEL_EXTREME
+added: "more"
+Extra { value: 9 }

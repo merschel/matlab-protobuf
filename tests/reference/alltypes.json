@@ -1,0 +1,131 @@
+{
+  "fDouble": 1.5,
+  "fFloat": -2.25,
+  "fInt32": -42,
+  "fInt64": "-9223372036854775808",
+  "fUint32": 4294967295,
+  "fUint64": "18446744073709551615",
+  "fSint32": -2147483648,
+  "fSint64": "9223372036854775807",
+  "fFixed32": 4294967295,
+  "fFixed64": "18446744073709551615",
+  "fSfixed32": -1,
+  "fSfixed64": "-9223372036854775808",
+  "fBool": true,
+  "fString": "Gr\u00fc\u00dfe, \u4e16\u754c",
+  "fBytes": "AAH/",
+  "fColor": "COLOR_BLUE",
+  "fMode": "MODE_SLOW",
+  "fNested": {
+    "id": 7,
+    "label": "root",
+    "children": [
+      {
+        "id": 8,
+        "children": [
+          {
+            "id": 9,
+            "label": "leaf"
+          }
+        ]
+      },
+      {
+        "label": "second"
+      }
+    ]
+  },
+  "fTime": "2023-11-14T22:13:20.123456789Z",
+  "rDouble": [
+    0.5,
+    -1e+300
+  ],
+  "rFloat": [
+    1.5,
+    0.25
+  ],
+  "rInt32": [
+    1,
+    -1,
+    2147483647
+  ],
+  "rInt64": [
+    "0",
+    "-1",
+    "9223372036854775807"
+  ],
+  "rUint32": [
+    0,
+    4294967295
+  ],
+  "rUint64": [
+    "1",
+    "18446744073709551615"
+  ],
+  "rSint32": [
+    -1,
+    1,
+    -2147483648
+  ],
+  "rSint64": [
+    "-1",
+    "1",
+    "-9223372036854775808"
+  ],
+  "rFixed32": [
+    1,
+    2
+  ],
+  "rFixed64": [
+    "3",
+    "4"
+  ],
+  "rSfixed32": [
+    -5,
+    6
+  ],
+  "rSfixed64": [
+    "-7",
+    "8"
+  ],
+  "rBool": [
+    true,
+    false,
+    true
+  ],
+  "rString": [
+    "a",
+    "",
+    "\u00df"
+  ],
+  "rBytes": [
+    "AQ==",
+    ""
+  ],
+  "rColor": [
+    "COLOR_RED",
+    "COLOR_UNSPECIFIED",
+    "COLOR_BLUE"
+  ],
+  "rNested": [
+    {
+      "id": 1
+    },
+    {},
+    {
+      "label": "x"
+    }
+  ],
+  "rUnpacked": [
+    3,
+    -4
+  ],
+  "oInt32": 0,
+  "oString": "",
+  "oBool": false,
+  "cString": "picked",
+  "mCounts": {
+    "a": 1
+  },
+  "end": 6,
+  "fFar": 5
+}

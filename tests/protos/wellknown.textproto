@@ -1,0 +1,32 @@
+time { seconds: 1700000000 nanos: 123456789 }
+time_millis { seconds: 1700000000 nanos: 120000000 }
+time_early { seconds: -62135596800 }
+duration { seconds: 3 nanos: 1000 }
+duration_negative { seconds: -1 nanos: -500000000 }
+double_value { value: 1.5 }
+int64_value { value: -9223372036854775808 }
+uint32_value { value: 4294967295 }
+bool_value { value: false }
+string_value { value: "wrapped" }
+bytes_value { value: "\000\377" }
+struct_value {
+  fields { key: "name" value { string_value: "x" } }
+  fields { key: "nested" value { struct_value { fields { key: "ok" value { bool_value: true } } } } }
+  fields { key: "list" value { list_value { values { number_value: 1 } values { null_value: NULL_VALUE } values { string_value: "s" } } } }
+}
+value { number_value: 2.5 }
+list_value { values { number_value: 1 } values { number_value: 2 } }
+field_mask { paths: "user.display_name" paths: "photo" }
+any_item { [type.googleapis.com/demo.wellknown.Item] { name: "packed" amount: 5 } }
+any_duration { [type.googleapis.com/google.protobuf.Duration] { seconds: 2 } }
+empty { }
+values { bool_value: true }
+values { number_value: 7 }
+items { key: "first" value { name: "a" amount: 1 } }
+items { key: "second" value { } }
+names { key: -3 value: "minus" }
+names { key: 4 value: "plus" }
+flags { key: true value: "\001" }
+flags { key: false value: "" }
+ratios { key: 18446744073709551615 value: 0.25 }
+durations { key: "short" value { seconds: 1 } }

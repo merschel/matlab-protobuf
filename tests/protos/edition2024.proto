@@ -1,0 +1,33 @@
+// Test schema in edition 2024. It uses the visibility keywords that this
+// edition added; the features that decide about the encoding are those of
+// edition 2023.
+edition = "2024";
+
+package demo.edition2024;
+
+export enum Shape {
+  SHAPE_UNSPECIFIED = 0;
+  SHAPE_ROUND = 1;
+}
+
+local message Hidden {
+  int32 value = 1;
+}
+
+export message Newer {
+  // Explicit presence is the default of the edition.
+  int32 explicit = 1;
+  int32 implicit = 2 [features.field_presence = IMPLICIT];
+  repeated int32 packed = 3;
+  repeated int32 expanded = 4 [features.repeated_field_encoding = EXPANDED];
+  Part delimited = 5 [features.message_encoding = DELIMITED];
+  Part prefixed = 6;
+  Shape shape = 7;
+  Hidden hidden = 8;
+  map<string, int64> counts = 9;
+
+  message Part {
+    int32 size = 1 [features.field_presence = IMPLICIT];
+    string label = 2;
+  }
+}

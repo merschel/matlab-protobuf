@@ -1,0 +1,57 @@
+// Test schema with the well-known types, maps and a service.
+syntax = "proto3";
+
+package demo.wellknown;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+message Item {
+  string name = 1;
+  int64 amount = 2;
+}
+
+message WellKnown {
+  google.protobuf.Timestamp time = 1;
+  google.protobuf.Timestamp time_millis = 2;
+  google.protobuf.Timestamp time_early = 3;
+  google.protobuf.Duration duration = 4;
+  google.protobuf.Duration duration_negative = 5;
+  google.protobuf.DoubleValue double_value = 6;
+  google.protobuf.Int64Value int64_value = 7;
+  google.protobuf.UInt32Value uint32_value = 8;
+  google.protobuf.BoolValue bool_value = 9;
+  google.protobuf.StringValue string_value = 10;
+  google.protobuf.BytesValue bytes_value = 11;
+  google.protobuf.Struct struct_value = 12;
+  google.protobuf.Value value = 13;
+  google.protobuf.ListValue list_value = 14;
+  google.protobuf.FieldMask field_mask = 15;
+  google.protobuf.Any any_item = 16;
+  google.protobuf.Any any_duration = 17;
+  google.protobuf.Empty empty = 18;
+  repeated google.protobuf.Value values = 19;
+  google.protobuf.NullValue null_value = 20;
+
+  map<string, Item> items = 31;
+  map<int32, string> names = 32;
+  map<bool, bytes> flags = 33;
+  map<uint64, double> ratios = 34;
+  map<string, google.protobuf.Duration> durations = 35;
+}
+
+message Request {
+  string query = 1;
+}
+
+service Search {
+  rpc Find(Request) returns (Item);
+  rpc Watch(Request) returns (stream Item);
+  rpc Upload(stream Item) returns (google.protobuf.Empty);
+  rpc Chat(stream Request) returns (stream Item);
+}

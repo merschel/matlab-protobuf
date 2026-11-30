@@ -1,0 +1,57 @@
+// Test schema in proto2: required fields, defaults, groups, closed enums
+// and extensions.
+syntax = "proto2";
+
+package demo.legacy;
+
+enum Level {
+  LEVEL_LOW = 1;
+  LEVEL_HIGH = 2;
+}
+
+message Legacy {
+  required string id = 1;
+  optional int32 count = 2 [default = 7];
+  optional Level level = 3 [default = LEVEL_HIGH];
+  repeated Level levels = 4;
+  repeated int32 expanded = 5;
+  repeated int32 packed = 6 [packed = true];
+  optional group Position = 7 {
+    required double x = 1;
+    optional double y = 2;
+  }
+  repeated group Step = 8 {
+    optional string name = 1;
+  }
+  optional Legacy child = 9;
+  oneof choice {
+    string text = 10;
+    Level picked = 11;
+  }
+  optional bytes payload = 12;
+
+  extensions 100 to 199;
+}
+
+extend Legacy {
+  optional string note = 100;
+}
+
+// The same message with more values and fields, to produce data that
+// Legacy does not know.
+enum NewerLevel {
+  NEWER_LEVEL_LOW = 1;
+  NEWER_LEVEL_HIGH = 2;
+  NEWER_LEVEL_EXTREME = 3;
+}
+
+message NewerLegacy {
+  required string id = 1;
+  optional NewerLevel level = 3;
+  repeated NewerLevel levels = 4;
+  optional NewerLevel picked = 11;
+  optional string added = 50;
+  optional group Extra = 51 {
+    optional int32 value = 1;
+  }
+}

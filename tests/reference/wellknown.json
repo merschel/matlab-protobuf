@@ -1,0 +1,65 @@
+{
+  "time": "2023-11-14T22:13:20.123456789Z",
+  "timeMillis": "2023-11-14T22:13:20.120Z",
+  "timeEarly": "0001-01-01T00:00:00Z",
+  "duration": "3.000001s",
+  "durationNegative": "-1.500s",
+  "doubleValue": 1.5,
+  "int64Value": "-9223372036854775808",
+  "uint32Value": 4294967295,
+  "boolValue": false,
+  "stringValue": "wrapped",
+  "bytesValue": "AP8=",
+  "structValue": {
+    "name": "x",
+    "nested": {
+      "ok": true
+    },
+    "list": [
+      1.0,
+      null,
+      "s"
+    ]
+  },
+  "value": 2.5,
+  "listValue": [
+    1.0,
+    2.0
+  ],
+  "fieldMask": "user.displayName,photo",
+  "anyItem": {
+    "@type": "type.googleapis.com/demo.wellknown.Item",
+    "name": "packed",
+    "amount": "5"
+  },
+  "anyDuration": {
+    "@type": "type.googleapis.com/google.protobuf.Duration",
+    "value": "2s"
+  },
+  "empty": {},
+  "values": [
+    true,
+    7.0
+  ],
+  "items": {
+    "second": {},
+    "first": {
+      "name": "a",
+      "amount": "1"
+    }
+  },
+  "names": {
+    "4": "plus",
+    "-3": "minus"
+  },
+  "flags": {
+    "false": "",
+    "true": "AQ=="
+  },
+  "ratios": {
+    "18446744073709551615": 0.25
+  },
+  "durations": {
+    "short": "1s"
+  }
+}

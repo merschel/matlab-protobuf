@@ -1,0 +1,535 @@
+classdef GeneratorTest < matlab.unittest.TestCase
+    %GENERATORTEST  Compare the generated code with the reference implementation.
+    %
+    %   The class generates code for the schemas in tests/protos and compares
+    %   it with the files in tests/reference, which the Python library of
+    %   protocol buffers wrote for the messages in tests/protos/*.textproto
+    %   (see tests/tools/make_reference.py). The generated code must decode
+    %   the reference encoding, write the same bytes and read the reference
+    %   JSON.
+    %
+    %   Generating code needs protoc; the tests are skipped without it. A
+    %   protoc in build/protoc-<version>/bin of the project is preferred to
+    %   the installed one. The schemas in the editions 2024 and 2026 need
+    %   protoc 32 and 36; their tests are skipped with an older protoc.
+    %
+    %   All comparisons are exact, because both encodings are lossless.
+
+    properties (TestParameter)
+        % Reference message: name of its files and its generated class.
+        Reference = struct( ...
+            "alltypes", struct("File", "alltypes", "Class", "demo.alltypes.AllTypes"), ...
+            "legacy", struct("File", "legacy", "Class", "demo.legacy.Legacy"), ...
+            "newer", struct("File", "newer", "Class", "demo.legacy.NewerLegacy"), ...
+            "modern", struct("File", "modern", "Class", "demo.modern.Modern"), ...
+            "wellknown", struct("File", "wellknown", "Class", "demo.wellknown.WellKnown"), ...
+            "edition2024", struct("File", "edition2024", "Class", "demo.edition2024.Newer"), ...
+            "edition2026", struct("File", "edition2026", "Class", "demo.edition2026.Newer"))
+        % Numbers of google.protobuf.Edition of the editions after 2023.
+        NewerEdition = struct("edition2024", 1001, "edition2026", 1002)
+    end
+
+    properties
+        % Folder tests of the project.
+        TestsFolder (1,1) string
+        % Command that starts the protoc of the tests.
+        Protoc (1,1) string
+        % Output of protoc --version, e.g. "libprotoc 36.2".
+        ProtocVersion (1,1) string
+    end
+
+    methods (TestClassSetup)
+        function generateCode(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+
+            testCase.TestsFolder = fileparts(mfilename("fullpath"));
+            testCase.applyFixture(PathFixture(fullfile(fileparts(testCase.TestsFolder), "toolbox")));
+            bundled = dir(fullfile(fileparts(testCase.TestsFolder), "build", "protoc-*", "bin", "protoc*"));
+            try
+                if isempty(bundled)
+                    testCase.Protoc = protogen.internal.findProtoc();
+                else
+                    testCase.Protoc = protogen.internal.findProtoc(fullfile(bundled(end).folder, bundled(end).name));
+                end
+            catch
+                testCase.Protoc = "";
+            end
+            testCase.assumeNotEqual(testCase.Protoc, "", "protoc is not installed.");
+            [~, versionText] = system("""" + testCase.Protoc + """ --version");
+            testCase.ProtocVersion = strip(string(versionText));
+            majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
+
+            names = ["alltypes", "legacy", "modern", "wellknown"];
+            if majorVersion(1) >= 32
+                names(end + 1) = "edition2024";
+            end
+            if majorVersion(1) >= 36
+                names(end + 1) = "edition2026";
+            end
+            outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            protoFiles = fullfile(testCase.TestsFolder, "protos", names + ".proto");
+            protogen.generate(protoFiles, OutputFolder=outputFolder, RuntimeNamespace="demo.runtime", ...
+                Protoc=testCase.Protoc);
+            testCase.applyFixture(PathFixture(outputFolder));
+        end
+    end
+
+    methods (Test)
+        function encodesLikeReference(testCase, Reference) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            testCase.assumeGenerated(Reference.Class);
+            bytes = testCase.referenceBytes(Reference.File);
+
+            message = feval(Reference.Class + ".decode", bytes);
+
+            testCase.verifyEqual(feval(Reference.Class + ".encode", message), bytes);
+        end
+
+        function readsReferenceJson(testCase, Reference) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            testCase.assumeGenerated(Reference.Class);
+            expected = feval(Reference.Class + ".decode", testCase.referenceBytes(Reference.File));
+            text = testCase.referenceJson(Reference.File);
+
+            % The reference JSON of legacy holds an extension, which is unknown here.
+            message = feval(Reference.Class + ".fromJson", text, IgnoreUnknownFields=true);
+
+            % JSON cannot carry the fields that the schema does not know.
+            expected.unknownFields = zeros(1, 0, "uint8");
+            testCase.verifyEqual(message, expected);
+        end
+
+        function jsonSurvivesRoundTrip(testCase, Reference) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            testCase.assumeGenerated(Reference.Class);
+            message = feval(Reference.Class + ".decode", testCase.referenceBytes(Reference.File));
+            message.unknownFields = zeros(1, 0, "uint8");
+
+            compact = feval(Reference.Class + ".toJson", message);
+            pretty = feval(Reference.Class + ".toJson", message, PrettyPrint=true);
+
+            testCase.verifyEqual(feval(Reference.Class + ".fromJson", compact), message);
+            testCase.verifyEqual(feval(Reference.Class + ".fromJson", pretty), message);
+            testCase.verifyGreaterThan(count(pretty, newline), 5);
+            testCase.verifyEqual(count(compact, newline), 0);
+        end
+
+        function decodesScalars(testCase)
+            message = demo.alltypes.AllTypes.decode(testCase.referenceBytes("alltypes"));
+
+            testCase.verifyEqual(message.f_double, 1.5);
+            testCase.verifyEqual(message.f_float, single(-2.25));
+            testCase.verifyEqual(message.f_int32, int32(-42));
+            testCase.verifyEqual(message.f_int64, intmin("int64"));
+            testCase.verifyEqual(message.f_uint32, intmax("uint32"));
+            testCase.verifyEqual(message.f_uint64, intmax("uint64"));
+            testCase.verifyEqual(message.f_sint32, intmin("int32"));
+            testCase.verifyEqual(message.f_sint64, intmax("int64"));
+            testCase.verifyEqual(message.f_fixed32, intmax("uint32"));
+            testCase.verifyEqual(message.f_fixed64, intmax("uint64"));
+            testCase.verifyEqual(message.f_sfixed32, int32(-1));
+            testCase.verifyEqual(message.f_sfixed64, intmin("int64"));
+            testCase.verifyEqual(message.f_bool, true);
+            testCase.verifyEqual(message.f_string, "Grüße, 世界");
+            testCase.verifyEqual(message.f_bytes, uint8([0 1 255]));
+            testCase.verifyEqual(message.f_color, int32(5));
+            testCase.verifyEqual(message.f_mode, int32(-1));
+            testCase.verifyEqual(message.f_far, int32(5));
+            testCase.verifyEqual(message.end_, int32(6));
+        end
+
+        function decodesMessagesAndRepeatedFields(testCase)
+            message = demo.alltypes.AllTypes.decode(testCase.referenceBytes("alltypes"));
+
+            testCase.verifyEqual(message.f_nested.label, "root");
+            testCase.verifySize(message.f_nested.children, [2, 1]);
+            testCase.verifyEqual(message.f_nested.children(1).children(1).label, "leaf");
+            testCase.verifyEqual(message.f_time.seconds, int64(1700000000));
+            testCase.verifyEqual([message.r_nested.id]', int32([1; 0; 0]));
+            testCase.verifyEqual(message.r_double, [0.5; -1e300]);
+            testCase.verifyEqual(message.r_int64, [int64(0); int64(-1); intmax("int64")]);
+            testCase.verifyEqual(message.r_uint64, [uint64(1); intmax("uint64")]);
+            testCase.verifyEqual(message.r_sint32, [int32(-1); int32(1); intmin("int32")]);
+            testCase.verifyEqual(message.r_bool, [true; false; true]);
+            testCase.verifyEqual(message.r_string, ["a"; ""; "ß"]);
+            testCase.verifyEqual(message.r_bytes, {uint8(1); zeros(1, 0, "uint8")});
+            testCase.verifyEqual(message.r_color, int32([1; 0; 5]));
+            testCase.verifyEqual(message.r_unpacked, int32([3; -4]));
+        end
+
+        function distinguishesUnsetFromDefault(testCase)
+            message = demo.alltypes.AllTypes.decode(testCase.referenceBytes("alltypes"));
+            fresh = demo.alltypes.AllTypes.new();
+
+            % Optional fields are set although they hold their default value.
+            testCase.verifyEqual(message.o_int32, int32(0));
+            testCase.verifyEqual(message.o_string, "");
+            testCase.verifyEqual(message.o_bool, false);
+            testCase.verifyEmpty(fresh.o_int32);
+            testCase.verifyEqual(message.c_string, "picked");
+            testCase.verifyEmpty(message.c_uint32);
+            testCase.verifyEmpty(message.c_nested);
+        end
+
+        function defaultMessageIsEmpty(testCase)
+            message = demo.alltypes.AllTypes.new();
+
+            bytes = demo.alltypes.AllTypes.encode(message);
+
+            testCase.verifyEmpty(bytes);
+            testCase.verifyEqual(demo.alltypes.AllTypes.decode(bytes), message);
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(message), "{}");
+        end
+
+        function encodeAcceptsPartialMessage(testCase)
+            partial = struct("f_string", "only this", "r_int32", [1 2 3]);
+
+            decoded = demo.alltypes.AllTypes.decode(demo.alltypes.AllTypes.encode(partial));
+
+            expected = demo.alltypes.AllTypes.new();
+            expected.f_string = "only this";
+            expected.r_int32 = int32([1; 2; 3]);
+            testCase.verifyEqual(decoded, expected);
+        end
+
+        function encodeRejectsMisspelledField(testCase)
+            message = struct("f_strnig", "typo");
+
+            testCase.verifyError(@() demo.alltypes.AllTypes.encode(message), "protobuf:message:unknownField");
+        end
+
+        function lastMemberOfOneofWins(testCase)
+            % Field 72 (c_string) followed by field 71 (c_uint32).
+            bytes = [protogen.runtime.writeScalar(uint8([194 4]), "first", "string"), ...
+                protogen.runtime.writeScalar(uint8([184 4]), 9, "uint32")];
+
+            message = demo.alltypes.AllTypes.decode(bytes);
+
+            testCase.verifyEqual(message.c_uint32, uint32(9));
+            testCase.verifyEmpty(message.c_string);
+        end
+
+        function acceptsUnpackedAndPackedMixed(testCase)
+            % Field 33 (r_int32): one unpacked value, a packed run, one unpacked value.
+            bytes = [protogen.runtime.writeScalar(uint8([136 2]), 1, "int32"), ...
+                protogen.runtime.writePacked(uint8([138 2]), [2 3], "int32"), ...
+                protogen.runtime.writeScalar(uint8([136 2]), -4, "int32")];
+
+            message = demo.alltypes.AllTypes.decode(bytes);
+
+            testCase.verifyEqual(message.r_int32, int32([1; 2; 3; -4]));
+        end
+
+        function keepsUnknownFields(testCase)
+            % Field 200 does not exist in the schema.
+            unknown = [protogen.runtime.writeScalar(uint8([192 12]), 5, "int32"), ...
+                protogen.runtime.writeScalar(uint8([194 12]), "x", "string")];
+            known = protogen.runtime.writeScalar(uint8(24), 7, "int32");
+
+            message = demo.alltypes.AllTypes.decode([unknown(1:3), known, unknown(4:end)]);
+
+            testCase.verifyEqual(message.f_int32, int32(7));
+            testCase.verifyEqual(message.unknownFields, unknown);
+            % Known fields are written first, unknown ones behind them.
+            testCase.verifyEqual(demo.alltypes.AllTypes.encode(message), [known, unknown]);
+        end
+
+        function skipsFieldWithWrongWireType(testCase)
+            % Field 3 (f_int32) arrives as string.
+            bytes = protogen.runtime.writeScalar(uint8(26), "text", "string");
+
+            message = demo.alltypes.AllTypes.decode(bytes);
+
+            testCase.verifyEqual(message.f_int32, int32(0));
+        end
+
+        function truncatedMessageIsRejected(testCase)
+            bytes = testCase.referenceBytes("alltypes");
+
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(bytes(1:end - 1)), "protobuf:wire:malformed");
+        end
+
+        function enumClassConvertsNames(testCase)
+            testCase.verifyEqual(demo.alltypes.Color.toName(int32([5 0 77])), ...
+                ["COLOR_BLUE", "COLOR_UNSPECIFIED", "77"]);
+            testCase.verifyEqual(demo.alltypes.Color.fromName(["COLOR_RED"; "77"]), int32([1; 77]));
+            testCase.verifyEqual(demo.alltypes.AllTypesMode.fromName("MODE_SLOW"), int32(-1));
+            numbers = demo.alltypes.Color.values();
+            testCase.verifyEqual(numbers("COLOR_BLUE"), int32(5));
+            testCase.verifyError(@() demo.alltypes.Color.fromName("COLOR_PINK"), "protobuf:enum:unknownName");
+        end
+
+        function mapsAreDictionaries(testCase)
+            message = demo.wellknown.WellKnown.decode(testCase.referenceBytes("wellknown"));
+
+            testCase.verifyEqual(message.names(int32(-3)), "minus");
+            testCase.verifyEqual(message.items("first").amount, int64(1));
+            testCase.verifyEqual(message.items("second").name, "");
+            testCase.verifyEqual(message.flags(true), {uint8(1)});
+            testCase.verifyEqual(message.ratios(intmax("uint64")), 0.25);
+            fresh = demo.wellknown.WellKnown.new();
+            fresh.names(5) = "five";
+            decoded = demo.wellknown.WellKnown.decode(demo.wellknown.WellKnown.encode(fresh));
+            testCase.verifyEqual(keys(decoded.names), int32(5));
+        end
+
+        function proto2GroupsAndRequiredFields(testCase)
+            message = demo.legacy.Legacy.decode(testCase.referenceBytes("legacy"));
+
+            testCase.verifyEqual(message.position.x, 1.5);
+            testCase.verifyEqual([message.step.name], "one");
+            testCase.verifyEmpty(message.step(2).name);
+            testCase.verifyEqual(message.child.position.x, 0);
+            % An optional proto2 field is set although it holds zero.
+            testCase.verifyEqual(message.count, int32(0));
+            testCase.verifyEmpty(demo.legacy.Legacy.new().count);
+            testCase.verifyError(@() demo.legacy.Legacy.encode(struct("count", 1)), ...
+                "protobuf:message:missingRequired");
+            testCase.verifyError(@() demo.legacy.Legacy.decode(uint8([16 1])), ...
+                "protobuf:message:missingRequired");
+        end
+
+        function proto2ExtensionSurvivesAsUnknownField(testCase)
+            bytes = testCase.referenceBytes("legacy");
+
+            message = demo.legacy.Legacy.decode(bytes);
+
+            % Field 100 with the text "extended".
+            testCase.verifyEqual(message.unknownFields, [uint8([162 6 8]), uint8('extended')]);
+        end
+
+        function closedEnumKeepsUnnamedNumbersAsUnknown(testCase)
+            % The message was written with a newer schema that has more enum
+            % values and fields.
+            bytes = testCase.referenceBytes("newer");
+            original = demo.legacy.NewerLegacy.decode(bytes);
+
+            older = demo.legacy.Legacy.decode(bytes);
+            restored = demo.legacy.NewerLegacy.decode(demo.legacy.Legacy.encode(older));
+
+            testCase.verifyEmpty(older.level);
+            testCase.verifyEmpty(older.picked);
+            testCase.verifyEqual(older.levels, int32([1; 2]));
+            testCase.verifyEqual(restored.level, original.level);
+            testCase.verifyEqual(restored.picked, original.picked);
+            testCase.verifyEqual(sort(restored.levels), sort(original.levels));
+            testCase.verifyEqual(restored.added, "more");
+            testCase.verifyEqual(restored.extra.value, int32(9));
+        end
+
+        function editionFeaturesDecidePresenceAndEncoding(testCase)
+            fresh = demo.modern.Modern.new();
+            message = demo.modern.Modern.decode(testCase.referenceBytes("modern"));
+
+            testCase.verifyEmpty(fresh.explicit);
+            testCase.verifyEqual(fresh.implicit, int32(0));
+            testCase.verifyEqual(message.explicit, int32(0));
+            testCase.verifyEqual(message.delimited.label, "d");
+            testCase.verifyEqual([message.parts.size]', int32([1; 0]));
+            testCase.verifyError(@() demo.modern.Modern.encode(fresh), "protobuf:message:missingRequired");
+            % A closed enum of the edition file keeps unnamed numbers out of the field.
+            bytes = [protogen.runtime.writeScalar(uint8(26), "x", "string"), ...
+                protogen.runtime.writeScalar(uint8(72), 7, "enum"), protogen.runtime.writeScalar(uint8(80), 7, "enum")];
+            decoded = demo.modern.Modern.decode(bytes);
+            testCase.verifyEmpty(decoded.shape);
+            testCase.verifyEqual(decoded.open_shape, int32(7));
+            testCase.verifyEqual(decoded.unknownFields, uint8([72 7]));
+        end
+
+        function newerEditionGeneratesSameCode(testCase, NewerEdition) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The editions 2024 and 2026 did not change the features that
+            % decide about the encoding. The schema of modern.proto, marked
+            % as one of these editions, must therefore yield the same code.
+            % The edition is changed in the descriptor set, so that the test
+            % does not depend on a protoc that knows the newer editions.
+            outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            descriptorFile = testCase.modernDescriptorSet(outputFolder, NewerEdition);
+
+            protogen.generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder, ...
+                RuntimeNamespace="demo.runtime");
+
+            generated = fullfile(outputFolder, "+demo", "+modern", "Modern.m");
+            testCase.verifyEqual(readlines(generated), readlines(which("demo.modern.Modern")));
+        end
+
+        function unknownEditionIsRejected(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            % 9999 is EDITION_UNSTABLE, whose defaults may change at any time.
+            descriptorFile = testCase.modernDescriptorSet(outputFolder, 9999);
+
+            generate = @() protogen.generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder);
+
+            testCase.verifyError(generate, "protogen:generate:unsupported");
+        end
+
+        function wellKnownTypesHaveTheirJsonForm(testCase)
+            message = demo.wellknown.WellKnown.new();
+            message.time = struct("seconds", 1700000000, "nanos", 120000000);
+            message.duration_negative = struct("seconds", -1, "nanos", -500000000);
+            message.int64_value = struct("value", intmin("int64"));
+            message.field_mask = struct("paths", ["user.display_name"; "photo"]);
+            message.value = struct("bool_value", true);
+            message.any_duration = struct("type_url", "type.googleapis.com/google.protobuf.Duration", ...
+                "value", google.protobuf.Duration.encode(struct("seconds", 2)));
+
+            text = demo.wellknown.WellKnown.toJson(message);
+
+            testCase.verifyEqual(text, "{""time"":""2023-11-14T22:13:20.120Z""," ...
+                + """durationNegative"":""-1.500s"",""int64Value"":""-9223372036854775808""," ...
+                + """value"":true,""fieldMask"":""user.displayName,photo""," ...
+                + """anyDuration"":{""@type"":""type.googleapis.com/google.protobuf.Duration"",""value"":""2s""}}");
+        end
+
+        function readsTimestampWithOffset(testCase)
+            text = "{""time"": ""2023-11-14T23:13:20.5+01:00""}";
+
+            message = demo.wellknown.WellKnown.fromJson(text);
+
+            testCase.verifyEqual(message.time.seconds, int64(1700000000));
+            testCase.verifyEqual(message.time.nanos, int32(500000000));
+        end
+
+        function anyOfUnknownTypeIsRejected(testCase)
+            text = "{""anyItem"": {""@type"": ""type.googleapis.com/demo.Missing"", ""x"": 1}}";
+
+            testCase.verifyError(@() demo.wellknown.WellKnown.fromJson(text), "protobuf:json:unknownType");
+        end
+
+        function jsonAcceptsAlternativeNotations(testCase)
+            text = "{""f_int64"": 5, ""fInt32"": ""-7"", ""f_color"": 5, ""fDouble"": ""NaN"", " ...
+                + """rInt64"": [1, 9223372036854775807], ""fUint64"": 1e3, ""fBytes"": ""AAH_"", " ...
+                + """fNested"": null, ""rFloat"": [""Infinity"", 2.5]}";
+
+            message = demo.alltypes.AllTypes.fromJson(text);
+
+            testCase.verifyEqual(message.f_int64, int64(5));
+            testCase.verifyEqual(message.f_int32, int32(-7));
+            testCase.verifyEqual(message.f_color, int32(5));
+            testCase.verifyEqual(message.f_double, NaN);
+            testCase.verifyEqual(message.r_int64, [int64(1); intmax("int64")]);
+            testCase.verifyEqual(message.f_uint64, uint64(1000));
+            testCase.verifyEqual(message.f_bytes, uint8([0 1 255]));
+            testCase.verifyEmpty(message.f_nested);
+            testCase.verifyEqual(message.r_float, single([Inf; 2.5]));
+        end
+
+        function jsonRejectsInvalidInput(testCase)
+            fromJson = @demo.alltypes.AllTypes.fromJson;
+
+            testCase.verifyError(@() fromJson("{""nope"": 1}"), "protobuf:json:unknownField");
+            testCase.verifyError(@() fromJson("{""fInt32"": 1.5}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fInt32"": 4294967296}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fUint32"": -1}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fBool"": 1}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fColor"": ""COLOR_PINK""}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rInt64"": [1, 9223372036854775808]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""cString"": ""a"", ""cUint32"": 1}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fInt32"": 1"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""fInt32"": 1} x"), "protobuf:json:malformed");
+        end
+
+        function jsonCanIgnoreUnknownNames(testCase)
+            text = "{""nope"": {""deep"": [1, 2]}, ""fColor"": ""COLOR_PINK"", ""fInt32"": 3}";
+
+            message = demo.alltypes.AllTypes.fromJson(text, IgnoreUnknownFields=true);
+
+            testCase.verifyEqual(message.f_int32, int32(3));
+            testCase.verifyEqual(message.f_color, int32(0));
+        end
+
+        function serviceListsItsMethods(testCase)
+            list = demo.wellknown.Search.rpcs();
+
+            testCase.verifyEqual([list.name], ["Find", "Watch", "Upload", "Chat"]);
+            testCase.verifyEqual(list(1).path, "/demo.wellknown.Search/Find");
+            testCase.verifyEqual(list(3).outputClass, "google.protobuf.Empty");
+            testCase.verifyEqual([list.isClientStreaming], [false, false, true, true]);
+            testCase.verifyEqual([list.isServerStreaming], [false, true, false, true]);
+            request = feval(list(1).inputClass + ".new");
+            testCase.verifyEqual(request.query, "");
+        end
+
+        function schemaDescribesFields(testCase)
+            info = demo.wellknown.WellKnown.schema();
+
+            testCase.verifyEqual(info.fullName, "demo.wellknown.WellKnown");
+            field = info.fields([info.fields.name] == "durations");
+            testCase.verifyEqual(field.jsonName, "durations");
+            testCase.verifyTrue(field.isMap);
+            testCase.verifyEqual(field.keyType, "string");
+            testCase.verifyEqual(field.className, "google.protobuf.Duration");
+        end
+
+        function generatedCodeHasNoCodeIssues(testCase)
+            outputFolder = fileparts(fileparts(fileparts(which("demo.alltypes.AllTypes"))));
+
+            issues = codeIssues(outputFolder);
+
+            testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
+        end
+
+        function descriptorClassesAreUpToDate(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The generator reads schemas with classes that it generated
+            % itself. Generating them again must not change them. The
+            % descriptor.proto differs between versions of protoc, so the
+            % comparison needs the version that the classes were made with.
+            madeWith = strip(readlines(fullfile(testCase.TestsFolder, "reference", "descriptor-protoc.txt")));
+            testCase.assumeEqual(testCase.ProtocVersion, madeWith(1), ...
+                "The descriptor classes were generated with " + madeWith(1) + ".");
+            outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            ownFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox", "+protogen", "+descriptor");
+
+            files = protogen.generate("google/protobuf/descriptor.proto", OutputFolder=outputFolder, ...
+                Namespace="protogen.descriptor", RuntimeNamespace="protogen.runtime", Protoc=testCase.Protoc);
+
+            testCase.verifyNotEmpty(files);
+            for file = files'
+                [~, name] = fileparts(file);
+                testCase.verifyEqual(readlines(file), readlines(fullfile(ownFolder, name + ".m")), ...
+                    name + " is outdated. Generate the descriptor classes again, see README.");
+            end
+        end
+    end
+
+    methods (Access = private)
+        function assumeGenerated(testCase, className)
+            %ASSUMEGENERATED  Skip the test if protoc was too old for the schema of a class.
+            testCase.assumeNotEmpty(which(className), ...
+                className + " was not generated, because " + testCase.ProtocVersion + " does not know its edition.");
+        end
+
+        function bytes = referenceBytes(testCase, name)
+            %REFERENCEBYTES  Binary encoding of a reference message.
+            fileId = fopen(fullfile(testCase.TestsFolder, "reference", name + ".binpb"), "r");
+            closeFile = onCleanup(@() fclose(fileId));
+            bytes = fread(fileId, [1, Inf], "*uint8");
+        end
+
+        function descriptorFile = modernDescriptorSet(testCase, folder, edition)
+            %MODERNDESCRIPTORSET  Descriptor set of modern.proto with another edition.
+            %   Writes the file into FOLDER and returns its name.
+            descriptorFile = fullfile(folder, "modern.binpb");
+            command = """" + testCase.Protoc + """ --include_imports --descriptor_set_out=""" ...
+                + descriptorFile + """ --proto_path=""" + fullfile(testCase.TestsFolder, "protos") ...
+                + """ modern.proto";
+            [status, output] = system(command);
+            testCase.assertEqual(status, 0, output);
+
+            fileId = fopen(descriptorFile, "r");
+            bytes = fread(fileId, [1, Inf], "*uint8");
+            fclose(fileId);
+            fileSet = protogen.descriptor.FileDescriptorSet.decode(bytes);
+            fileSet.file(end).edition = int32(edition);
+            fileId = fopen(descriptorFile, "w");
+            fwrite(fileId, protogen.descriptor.FileDescriptorSet.encode(fileSet));
+            fclose(fileId);
+        end
+
+        function text = referenceJson(testCase, name)
+            %REFERENCEJSON  JSON text of a reference message.
+            file = fullfile(testCase.TestsFolder, "reference", name + ".json");
+            text = join(readlines(file, Encoding="UTF-8"), newline);
+        end
+    end
+end

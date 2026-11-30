@@ -1,0 +1,11 @@
+explicit: 0
+implicit: 5
+needed: "yes"
+packed: [1, 2, 3]
+expanded: [4, 5]
+delimited { size: 3 label: "d" }
+prefixed { size: 4 }
+parts { size: 1 }
+parts { label: "two" }
+shape: SHAPE_ROUND
+open_shape: OPEN_SHAPE_ROUND
