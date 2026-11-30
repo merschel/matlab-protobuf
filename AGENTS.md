@@ -26,9 +26,11 @@ the Code Analyzer configuration in `resources/` rejects it.
 ```
 toolbox/+protogen/
   generate.m          public entry point
+  plugin.m            answers the request of protoc when it runs the generator as a plugin
   +internal/          generator: descriptor model, feature resolution, code emitters
   +runtime/           functions that generated code calls; copied into every output
   +descriptor/        GENERATED from google/protobuf/descriptor.proto, do not edit
+toolbox/bin/          protoc-gen-matlab (sh) and protoc-gen-matlab.cmd: what protoc starts
 tests/
   GeneratorTest.m     generates code for tests/protos and compares with tests/reference
   RuntimeTest.m       runtime functions against the encoding guide
@@ -52,6 +54,14 @@ build/                not committed; may hold build/protoc-<version>/bin/protoc
    encoding, closed enum, map, tags, default expression).
 5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string
    columns. `generate` writes them and copies the runtime.
+
+**Plugin.** `protoc --matlab_out=...` starts `toolbox/bin/protoc-gen-matlab`. The script stores
+the `CodeGeneratorRequest` from standard input in a file, starts `matlab -batch` with
+`protogen.plugin` and prints the `CodeGeneratorResponse` that it wrote. `plugin` turns the request
+into a descriptor set (the proto files are field 15 instead of field 1), calls `generate` into a
+temporary folder and packs the written files. Request and response are read and written with the
+runtime functions; there are no generated classes for `plugin.proto`. A new edition also needs the
+`maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet.
 
 **Features.** The generator thinks in the features of editions (`fileFeatures`,
 `resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`

@@ -1,0 +1,2 @@
+# cmd reads labels reliably only with Windows line ends.
+*.cmd text eol=crlf

@@ -36,6 +36,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
         Protoc (1,1) string
         % Output of protoc --version, e.g. "libprotoc 36.2".
         ProtocVersion (1,1) string
+        % Proto files that the code was generated for.
+        ProtoFiles (1,:) string
+        % Folder that holds the generated code.
+        OutputFolder (1,1) string
     end
 
     methods (TestClassSetup)
@@ -67,11 +71,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
             if majorVersion(1) >= 36
                 names(end + 1) = "edition2026";
             end
-            outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
-            protoFiles = fullfile(testCase.TestsFolder, "protos", names + ".proto");
-            protogen.generate(protoFiles, OutputFolder=outputFolder, RuntimeNamespace="demo.runtime", ...
-                Protoc=testCase.Protoc);
-            testCase.applyFixture(PathFixture(outputFolder));
+            testCase.OutputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            testCase.ProtoFiles = fullfile(testCase.TestsFolder, "protos", names + ".proto");
+            protogen.generate(testCase.ProtoFiles, OutputFolder=testCase.OutputFolder, ...
+                RuntimeNamespace="demo.runtime", Protoc=testCase.Protoc);
+            testCase.applyFixture(PathFixture(testCase.OutputFolder));
         end
     end
 
@@ -461,11 +465,65 @@ classdef GeneratorTest < matlab.unittest.TestCase
         end
 
         function generatedCodeHasNoCodeIssues(testCase)
-            outputFolder = fileparts(fileparts(fileparts(which("demo.alltypes.AllTypes"))));
-
-            issues = codeIssues(outputFolder);
+            issues = codeIssues(testCase.OutputFolder);
 
             testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
+        end
+
+        function pluginReturnsWhatGenerateWrites(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            requestFile = testCase.pluginRequest(folder, "runtime_namespace=demo.runtime");
+            responseFile = fullfile(folder, "response.binpb");
+
+            protogen.plugin(requestFile, responseFile);
+
+            [names, contents, message] = testCase.pluginResponse(responseFile);
+            testCase.verifyEqual(message, "");
+            testCase.verifyEqual(sort(names), testCase.generatedNames(testCase.OutputFolder));
+            for idxFile = 1:numel(names)
+                expected = protogen.internal.readBytes(fullfile(testCase.OutputFolder, names(idxFile)));
+                testCase.verifyEqual(contents{idxFile}, expected, names(idxFile) + " differs.");
+            end
+        end
+
+        function pluginReportsErrorsToProtoc(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            requestFile = testCase.pluginRequest(folder, "namespace=demo,color=blue");
+            responseFile = fullfile(folder, "response.binpb");
+
+            protogen.plugin(requestFile, responseFile);
+
+            [names, ~, message] = testCase.pluginResponse(responseFile);
+            testCase.verifySubstring(message, "color");
+            testCase.verifyEmpty(names);
+        end
+
+        function protocRunsPlugin(testCase)
+            import matlab.unittest.fixtures.EnvironmentVariableFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % Runs the script that protoc starts, which starts a second MATLAB.
+            script = fullfile(fileparts(testCase.TestsFolder), "toolbox", "bin", "protoc-gen-matlab");
+            if ispc
+                script = script + ".cmd";
+            end
+            testCase.applyFixture(EnvironmentVariableFixture("MATLAB_COMMAND", fullfile(matlabroot, "bin", "matlab")));
+            outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            command = """" + testCase.Protoc + """ --plugin=protoc-gen-matlab=""" + script ...
+                + """ --matlab_out=""" + outputFolder + """ --matlab_opt=runtime_namespace=demo.runtime" ...
+                + " --proto_path=""" + fullfile(testCase.TestsFolder, "protos") + """" ...
+                + join(" """ + testCase.ProtoFiles + """", "");
+
+            [status, output] = system(command);
+
+            testCase.assertEqual(status, 0, output);
+            names = testCase.generatedNames(outputFolder);
+            testCase.verifyEqual(names, testCase.generatedNames(testCase.OutputFolder));
+            for name = names'
+                testCase.verifyEqual(readlines(fullfile(outputFolder, name)), ...
+                    readlines(fullfile(testCase.OutputFolder, name)), name + " differs.");
+            end
         end
 
         function descriptorClassesAreUpToDate(testCase)
@@ -526,10 +584,73 @@ classdef GeneratorTest < matlab.unittest.TestCase
             fclose(fileId);
         end
 
+        function requestFile = pluginRequest(testCase, folder, parameter)
+            %PLUGINREQUEST  CodeGeneratorRequest of protoc for the proto files of the tests.
+            %   Writes the file into FOLDER and returns its name. The request is
+            %   built from a descriptor set: it holds the same proto files, but
+            %   as field 15 instead of field 1, and PARAMETER as field 2.
+            descriptorFile = fullfile(folder, "request-files.binpb");
+            command = """" + testCase.Protoc + """ --include_imports --descriptor_set_out=""" ...
+                + descriptorFile + """ --proto_path=""" + fullfile(testCase.TestsFolder, "protos") + """" ...
+                + join(" """ + testCase.ProtoFiles + """", "");
+            [status, output] = system(command);
+            testCase.assertEqual(status, 0, output);
+
+            descriptorSet = protogen.internal.readBytes(descriptorFile);
+            [~, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(descriptorSet);
+            parts = cell(1, numel(idxStarts));
+            for idxPart = 1:numel(idxStarts)
+                parts{idxPart} = protogen.runtime.writeDelimited(uint8(122), ...
+                    descriptorSet(idxStarts(idxPart):idxEnds(idxPart)));
+            end
+            request = [protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
+            requestFile = fullfile(folder, "request.binpb");
+            fileId = fopen(requestFile, "w");
+            fwrite(fileId, request);
+            fclose(fileId);
+        end
+
         function text = referenceJson(testCase, name)
             %REFERENCEJSON  JSON text of a reference message.
             file = fullfile(testCase.TestsFolder, "reference", name + ".json");
             text = join(readlines(file, Encoding="UTF-8"), newline);
+        end
+    end
+
+    methods (Static, Access = private)
+        function [names, contents, message] = pluginResponse(responseFile)
+            %PLUGINRESPONSE  Files and error text of a CodeGeneratorResponse.
+            %   NAMES is a string column, CONTENTS a cell column of uint8 rows
+            %   and MESSAGE the error text, "" if there is none.
+            response = protogen.internal.readBytes(responseFile);
+            [numbers, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(response);
+            message = "";
+            idxError = find(numbers == 1, 1);
+            if ~isempty(idxError)
+                message = string(native2unicode(response(idxStarts(idxError):idxEnds(idxError)), "UTF-8"));
+            end
+            idxFiles = find(numbers == 15);
+            names = strings(numel(idxFiles), 1);
+            contents = cell(numel(idxFiles), 1);
+            for idxFile = 1:numel(idxFiles)
+                file = response(idxStarts(idxFiles(idxFile)):idxEnds(idxFiles(idxFile)));
+                [fileNumbers, ~, idxFileStarts, idxFileEnds] = protogen.runtime.splitFields(file);
+                idxName = find(fileNumbers == 1, 1);
+                idxContent = find(fileNumbers == 15, 1);
+                names(idxFile) = native2unicode(file(idxFileStarts(idxName):idxFileEnds(idxName)), "UTF-8");
+                contents{idxFile} = file(idxFileStarts(idxContent):idxFileEnds(idxContent));
+            end
+        end
+
+        function names = generatedNames(folder)
+            %GENERATEDNAMES  Sorted names of the MATLAB files below a folder.
+            %   The names are relative to FOLDER and use forward slashes.
+            listing = dir(fullfile(folder, "**", "*.m"));
+            names = strings(numel(listing), 1);
+            for idxFile = 1:numel(listing)
+                names(idxFile) = fullfile(listing(idxFile).folder, listing(idxFile).name);
+            end
+            names = sort(replace(extractAfter(names, strlength(folder) + 1), filesep, "/"));
         end
     end
 end

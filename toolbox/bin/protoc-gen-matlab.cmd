@@ -1,0 +1,50 @@
+@echo off
+rem protoc-gen-matlab  Plugin that lets protoc write MATLAB code (Windows).
+rem
+rem Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+rem
+rem Usage, with this folder on the PATH:
+rem   protoc --matlab_out=generated person.proto
+rem or without:
+rem   protoc --plugin=protoc-gen-matlab=C:\path\to\toolbox\bin\protoc-gen-matlab.cmd ^
+rem       --matlab_out=generated person.proto
+rem
+rem protoc writes a CodeGeneratorRequest to the standard input of this script
+rem and reads a CodeGeneratorResponse from its standard output. MATLAB cannot
+rem read binary data from standard input, so both travel through temporary
+rem files, see protogen.plugin. PowerShell copies them, because cmd has no
+rem command that passes binary data on unchanged.
+rem
+rem The script starts MATLAB with the command in the environment variable
+rem MATLAB_COMMAND, else with matlab from the PATH.
+setlocal
+
+set "TOOLBOX=%~dp0.."
+if not defined MATLAB_COMMAND set "MATLAB_COMMAND=matlab"
+
+set "WORK_FOLDER=%TEMP%\protoc-gen-matlab-%RANDOM%%RANDOM%"
+mkdir "%WORK_FOLDER%" || exit /b 1
+set "PROTOGEN_REQUEST=%WORK_FOLDER%\request.binpb"
+set "PROTOGEN_RESPONSE=%WORK_FOLDER%\response.binpb"
+
+powershell -NoProfile -Command "$source = [Console]::OpenStandardInput(); $target = [IO.File]::Create($env:PROTOGEN_REQUEST); $source.CopyTo($target); $target.Close()"
+if errorlevel 1 goto failed
+
+rem The file names travel through the environment, so that they need no quoting.
+rem Standard output is the response, so what MATLAB prints must not get there.
+rem It is only shown if MATLAB fails; a startup.m may print a lot on every start.
+"%MATLAB_COMMAND%" -sd "%TOOLBOX%" -wait -batch "protogen.plugin(getenv('PROTOGEN_REQUEST'), getenv('PROTOGEN_RESPONSE'))" < nul > "%WORK_FOLDER%\matlab.log" 2>&1
+if errorlevel 1 (
+    type "%WORK_FOLDER%\matlab.log" 1>&2
+    goto failed
+)
+
+powershell -NoProfile -Command "$source = [IO.File]::OpenRead($env:PROTOGEN_RESPONSE); $target = [Console]::OpenStandardOutput(); $source.CopyTo($target); $source.Close()"
+if errorlevel 1 goto failed
+
+rmdir /s /q "%WORK_FOLDER%"
+exit /b 0
+
+:failed
+rmdir /s /q "%WORK_FOLDER%"
+exit /b 1

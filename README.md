@@ -75,6 +75,34 @@ Options of `protogen.generate`:
 | `Protoc` | command that starts `protoc` (default: found automatically) |
 | `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc` |
 
+### As a plugin of `protoc`
+
+`protoc` can also call the generator, as it does for other languages:
+
+```sh
+export PATH="$PATH:path/to/matlab-protobuf/toolbox/bin"
+protoc --matlab_out=generated person.proto
+```
+
+Without changing the `PATH`, name the script with
+`--plugin=protoc-gen-matlab=path/to/matlab-protobuf/toolbox/bin/protoc-gen-matlab` (on Windows
+`protoc-gen-matlab.cmd`).
+
+- The script starts MATLAB for every call of `protoc`, which takes some seconds, so MATLAB and a
+  license are needed where the code is generated. It uses the command in the environment variable
+  `MATLAB_COMMAND`, else `matlab` from the `PATH`, else on macOS the newest MATLAB in
+  `/Applications`.
+- The output is that of `protogen.generate`: the classes of the named files and of the files they
+  import, and the runtime functions. Name all proto files of a project in one call of `protoc`,
+  because the runtime lists the types of one call. With `buf`, that is `strategy: all`.
+- Options follow `--matlab_opt=` or precede the folder, separated by commas:
+  `--matlab_out=namespace=myapp.pb,runtime_namespace=myapp.runtime:generated`. They are the
+  options `Namespace` and `RuntimeNamespace` from above.
+- The Windows script has not been run yet.
+
+To generate without MATLAB, e.g. in a build pipeline, let `protoc` write a descriptor set there
+and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB is available.
+
 ## How proto types appear in MATLAB
 
 | proto | MATLAB |
@@ -148,6 +176,8 @@ laptop.
   the files in `tests/reference`. These were written by the Python library of protocol buffers
   (`tests/tools/make_reference.py`); the generated code must decode them, write the same bytes
   and read the reference JSON.
+- `protocRunsPlugin` lets `protoc` run `toolbox/bin/protoc-gen-matlab`, which starts a second
+  MATLAB and takes about 15 seconds.
 - The schemas in the editions 2024 and 2026 need `protoc` 32 and 36. The tests prefer a `protoc`
   that is unpacked to `build/protoc-<version>/bin` (the folder `build` is not committed) to the
   installed one, and skip what the `protoc` they find is too old for.

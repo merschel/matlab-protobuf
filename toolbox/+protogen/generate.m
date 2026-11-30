@@ -45,6 +45,9 @@ function writtenFiles = generate(protoFiles, opts)
     %   The files that protoc ships, e.g. "google/protobuf/descriptor.proto",
     %   can be named without a path.
     %
+    %   protoc can also call the generator as a plugin, as in
+    %   "protoc --matlab_out=generated person.proto", see protogen.plugin.
+    %
     %   Example
     %     protogen.generate("person.proto", OutputFolder="generated");
     %     addpath("generated")
@@ -70,6 +73,7 @@ function writtenFiles = generate(protoFiles, opts)
     import protogen.internal.emitMessage
     import protogen.internal.emitRegistry
     import protogen.internal.emitService
+    import protogen.internal.readBytes
     import protogen.internal.readDescriptorSet
     import protogen.internal.valueOr
 
@@ -132,6 +136,7 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
     end
 
     import protogen.internal.findProtoc
+    import protogen.internal.readBytes
 
     if isempty(protoFiles)
         error("protogen:generate:noFiles", "Name at least one proto file or a descriptor set.");
@@ -166,21 +171,6 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
         error("protogen:protoc:failed", "protoc reported an error:\n%s", output);
     end
     descriptorBytes = readBytes(descriptorFile);
-end
-
-function bytes = readBytes(filename)
-    %READBYTES  Content of a file as uint8 row.
-
-    arguments
-        filename (1,1) string
-    end
-
-    fileId = fopen(filename, "r");
-    if fileId < 0
-        error("protogen:generate:fileNotFound", "The file %s cannot be read.", filename);
-    end
-    closeFile = onCleanup(@() fclose(fileId));
-    bytes = fread(fileId, [1, Inf], "*uint8");
 end
 
 function deleteIfPresent(filename)
