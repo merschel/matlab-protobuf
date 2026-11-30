@@ -14,9 +14,6 @@ classdef GeneratedCodeInfo
         function message = new()
             %NEW  Message with all fields at their default value.
 
-            arguments
-            end
-
             message = struct();
             message.annotation = struct.empty(0, 1);
             message.unknownFields = zeros(1, 0, "uint8");
@@ -121,9 +118,6 @@ classdef GeneratedCodeInfo
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
             %   field. The JSON mapping works with this description.
-
-            arguments
-            end
 
             info = struct();
             info.fullName = "google.protobuf.GeneratedCodeInfo";

@@ -16,9 +16,6 @@ classdef ServiceOptions
         function message = new()
             %NEW  Message with all fields at their default value.
 
-            arguments
-            end
-
             message = struct();
             message.deprecated = [];
             message.features = [];
@@ -141,9 +138,6 @@ classdef ServiceOptions
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
             %   field. The JSON mapping works with this description.
-
-            arguments
-            end
 
             info = struct();
             info.fullName = "google.protobuf.ServiceOptions";

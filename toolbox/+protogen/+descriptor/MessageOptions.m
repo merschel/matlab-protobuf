@@ -20,9 +20,6 @@ classdef MessageOptions
         function message = new()
             %NEW  Message with all fields at their default value.
 
-            arguments
-            end
-
             message = struct();
             message.message_set_wire_format = [];
             message.no_standard_descriptor_accessor = [];
@@ -177,9 +174,6 @@ classdef MessageOptions
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
             %   field. The JSON mapping works with this description.
-
-            arguments
-            end
 
             info = struct();
             info.fullName = "google.protobuf.MessageOptions";

@@ -16,9 +16,6 @@ classdef FeatureSetVisibilityFeatureDefaultSymbolVisibility
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["DEFAULT_SYMBOL_VISIBILITY_UNKNOWN", "EXPORT_ALL", "EXPORT_TOP_LEVEL", "LOCAL_ALL", "STRICT"], int32([0, 1, 2, 3, 4]));
         end
 

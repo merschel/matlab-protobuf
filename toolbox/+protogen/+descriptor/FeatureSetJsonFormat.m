@@ -14,9 +14,6 @@ classdef FeatureSetJsonFormat
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["JSON_FORMAT_UNKNOWN", "ALLOW", "LEGACY_BEST_EFFORT"], int32([0, 1, 2]));
         end
 

@@ -14,9 +14,6 @@ classdef FieldOptionsCType
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["STRING", "CORD", "STRING_PIECE"], int32([0, 1, 2]));
         end
 

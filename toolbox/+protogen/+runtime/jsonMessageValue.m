@@ -1,200 +1,200 @@
 function message = jsonMessageValue(className, node, isIgnoringUnknown)
-%JSONMESSAGEVALUE  Message of a parsed JSON value.
-%
-%   message = jsonMessageValue(className, node, isIgnoringUnknown) converts
-%   NODE, a value of jsonParse, to a struct of the generated message class
-%   CLASSNAME.
-%
-%   Names may be the JSON names or the names of the proto file. null
-%   leaves a field at its default. A name that the message does not have
-%   throws protobuf:json:unknownField unless ISIGNORINGUNKNOWN is set; a
-%   value that does not fit its field throws protobuf:json:invalidValue.
-%
-%   The well-known types of google.protobuf that have a JSON form of their
-%   own, e.g. Timestamp, are read from that form.
-%
-%   See also protogen.runtime.jsonParse, protogen.runtime.jsonWellKnownValue.
+    %JSONMESSAGEVALUE  Message of a parsed JSON value.
+    %
+    %   message = jsonMessageValue(className, node, isIgnoringUnknown) converts
+    %   NODE, a value of jsonParse, to a struct of the generated message class
+    %   CLASSNAME.
+    %
+    %   Names may be the JSON names or the names of the proto file. null
+    %   leaves a field at its default. A name that the message does not have
+    %   throws protobuf:json:unknownField unless ISIGNORINGUNKNOWN is set; a
+    %   value that does not fit its field throws protobuf:json:invalidValue.
+    %
+    %   The well-known types of google.protobuf that have a JSON form of their
+    %   own, e.g. Timestamp, are read from that form.
+    %
+    %   See also protogen.runtime.jsonParse, protogen.runtime.jsonWellKnownValue.
 
-% Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
-arguments
-    className (1,1) string
-    node
-    isIgnoringUnknown (1,1) logical
-end
-
-import protogen.runtime.jsonWellKnownValue
-
-info = feval(className + ".schema");
-if startsWith(info.fullName, "google.protobuf.")
-    [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown);
-    if isSpecial
-        return
+    arguments
+        className (1,1) string
+        node
+        isIgnoringUnknown (1,1) logical
     end
-end
-if ~(isstruct(node) && isfield(node, "keys"))
-    error("protobuf:json:invalidValue", "A JSON object is expected for the message %s.", info.fullName);
-end
 
-message = feval(className + ".new");
-fields = info.fields;
-names = strings(1, 0);
-jsonNames = strings(1, 0);
-if ~isempty(fields)
-    names = [fields.name];
-    jsonNames = [fields.jsonName];
-end
-nMembers = numel(node.keys);
-seenOneofs = strings(nMembers, 1);
-for idxMember = 1:nMembers
-    key = node.keys(idxMember);
-    idxField = find(jsonNames == key | names == key, 1);
-    if isempty(idxField)
-        if isIgnoringUnknown
+    import protogen.runtime.jsonWellKnownValue
+
+    info = feval(className + ".schema");
+    if startsWith(info.fullName, "google.protobuf.")
+        [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown);
+        if isSpecial
+            return
+        end
+    end
+    if ~(isstruct(node) && isfield(node, "keys"))
+        error("protobuf:json:invalidValue", "A JSON object is expected for the message %s.", info.fullName);
+    end
+
+    message = feval(className + ".new");
+    fields = info.fields;
+    names = strings(1, 0);
+    jsonNames = strings(1, 0);
+    if ~isempty(fields)
+        names = [fields.name];
+        jsonNames = [fields.jsonName];
+    end
+    nMembers = numel(node.keys);
+    seenOneofs = strings(nMembers, 1);
+    for idxMember = 1:nMembers
+        key = node.keys(idxMember);
+        idxField = find(jsonNames == key | names == key, 1);
+        if isempty(idxField)
+            if isIgnoringUnknown
+                continue
+            end
+            error("protobuf:json:unknownField", "The message %s has no field ""%s"".", info.fullName, key);
+        end
+        field = fields(idxField);
+        value = node.values{idxMember};
+        % null means "not set", except for the types that can hold a null.
+        canHoldNull = field.typeName == "google.protobuf.Value" || field.typeName == "google.protobuf.NullValue";
+        if isempty(value) && isa(value, "double") && ~canHoldNull
             continue
         end
-        error("protobuf:json:unknownField", "The message %s has no field ""%s"".", info.fullName, key);
-    end
-    field = fields(idxField);
-    value = node.values{idxMember};
-    % null means "not set", except for the types that can hold a null.
-    canHoldNull = field.typeName == "google.protobuf.Value" || field.typeName == "google.protobuf.NullValue";
-    if isempty(value) && isa(value, "double") && ~canHoldNull
-        continue
-    end
-    if field.oneof ~= ""
-        if ismember(field.oneof, seenOneofs)
-            error("protobuf:json:invalidValue", "Several members of the oneof %s of %s are set.", ...
-                field.oneof, info.fullName);
+        if field.oneof ~= ""
+            if ismember(field.oneof, seenOneofs)
+                error("protobuf:json:invalidValue", "Several members of the oneof %s of %s are set.", ...
+                    field.oneof, info.fullName);
+            end
+            seenOneofs(idxMember) = field.oneof;
         end
-        seenOneofs(idxMember) = field.oneof;
+        message.(field.name) = fieldValue(field, value, message.(field.name), isIgnoringUnknown);
     end
-    message.(field.name) = fieldValue(field, value, message.(field.name), isIgnoringUnknown);
-end
 end
 
 function value = fieldValue(field, node, current, isIgnoringUnknown)
-%FIELDVALUE  Value of a field from its parsed JSON value.
-%   CURRENT is the value that the field has so far.
+    %FIELDVALUE  Value of a field from its parsed JSON value.
+    %   CURRENT is the value that the field has so far.
 
-arguments
-    field (1,1) struct
-    node
-    current
-    isIgnoringUnknown (1,1) logical
-end
+    arguments
+        field (1,1) struct
+        node
+        current
+        isIgnoringUnknown (1,1) logical
+    end
 
-import protogen.runtime.jsonElements
-import protogen.runtime.jsonMessageValue
-import protogen.runtime.jsonNumbers
-import protogen.runtime.mapFromEntries
+    import protogen.runtime.jsonElements
+    import protogen.runtime.jsonMessageValue
+    import protogen.runtime.jsonNumbers
+    import protogen.runtime.mapFromEntries
 
-if field.isMap
-    if ~(isstruct(node) && isfield(node, "keys"))
-        error("protobuf:json:invalidValue", "A JSON object is expected for the map field %s.", field.name);
-    end
-    nEntries = numel(node.keys);
-    entries = struct("key", cell(nEntries, 1), "value", cell(nEntries, 1));
-    for idxEntry = 1:nEntries
-        entries(idxEntry).key = keyValue(node.keys(idxEntry), field.keyType);
-        entries(idxEntry).value = singleValue(field.valueType, field.className, ...
-            node.values{idxEntry}, [], isIgnoringUnknown);
-    end
-    defaultValue = [];
-    if field.valueType == "message"
-        defaultValue = feval(field.className + ".new");
-    end
-    value = mapFromEntries(current, entries, defaultValue);
-elseif field.isRepeated
-    % Arrays of numbers and of plain strings arrive as one text and are
-    % converted in one call where the field type allows it.
-    isIntegerType = contains(field.type, "int") || contains(field.type, "fixed");
-    if isstruct(node) && isfield(node, "numbers") ...
-            && ~ismember(field.type, ["message", "string", "bytes", "bool"])
-        value = jsonNumbers(node.numbers, field.type);
-        return
-    elseif isstruct(node) && isfield(node, "texts") && isIntegerType
-        % Integers may be written as strings; 64-bit integers always are.
-        value = jsonNumbers(erase(node.texts, '"'), field.type);
-        return
-    elseif isstruct(node) && isfield(node, "texts") && field.type == "string"
-        elements = jsonElements(node);
-        value = vertcat(elements{:});
-        return
-    end
-    node = jsonElements(node);
-    if ~iscell(node)
-        error("protobuf:json:invalidValue", "A JSON array is expected for the repeated field %s.", field.name);
-    end
-    nElements = numel(node);
-    elements = cell(nElements, 1);
-    for idxElement = 1:nElements
-        elements{idxElement} = singleValue(field.type, field.className, node{idxElement}, [], isIgnoringUnknown);
-    end
-    if field.type == "bytes"
-        value = elements;
-    elseif nElements == 0
-        value = current;
+    if field.isMap
+        if ~(isstruct(node) && isfield(node, "keys"))
+            error("protobuf:json:invalidValue", "A JSON object is expected for the map field %s.", field.name);
+        end
+        nEntries = numel(node.keys);
+        entries = struct("key", cell(nEntries, 1), "value", cell(nEntries, 1));
+        for idxEntry = 1:nEntries
+            entries(idxEntry).key = keyValue(node.keys(idxEntry), field.keyType);
+            entries(idxEntry).value = singleValue(field.valueType, field.className, ...
+                node.values{idxEntry}, [], isIgnoringUnknown);
+        end
+        defaultValue = [];
+        if field.valueType == "message"
+            defaultValue = feval(field.className + ".new");
+        end
+        value = mapFromEntries(current, entries, defaultValue);
+    elseif field.isRepeated
+        % Arrays of numbers and of plain strings arrive as one text and are
+        % converted in one call where the field type allows it.
+        isIntegerType = contains(field.type, "int") || contains(field.type, "fixed");
+        if isstruct(node) && isfield(node, "numbers") ...
+                && ~ismember(field.type, ["message", "string", "bytes", "bool"])
+            value = jsonNumbers(node.numbers, field.type);
+            return
+        elseif isstruct(node) && isfield(node, "texts") && isIntegerType
+            % Integers may be written as strings; 64-bit integers always are.
+            value = jsonNumbers(erase(node.texts, '"'), field.type);
+            return
+        elseif isstruct(node) && isfield(node, "texts") && field.type == "string"
+            elements = jsonElements(node);
+            value = vertcat(elements{:});
+            return
+        end
+        node = jsonElements(node);
+        if ~iscell(node)
+            error("protobuf:json:invalidValue", "A JSON array is expected for the repeated field %s.", field.name);
+        end
+        nElements = numel(node);
+        elements = cell(nElements, 1);
+        for idxElement = 1:nElements
+            elements{idxElement} = singleValue(field.type, field.className, node{idxElement}, [], isIgnoringUnknown);
+        end
+        if field.type == "bytes"
+            value = elements;
+        elseif nElements == 0
+            value = current;
+        else
+            value = vertcat(elements{:});
+        end
     else
-        value = vertcat(elements{:});
+        value = singleValue(field.type, field.className, node, current, isIgnoringUnknown);
     end
-else
-    value = singleValue(field.type, field.className, node, current, isIgnoringUnknown);
-end
 end
 
 function value = singleValue(type, className, node, current, isIgnoringUnknown)
-%SINGLEVALUE  Value of one message or scalar from its parsed JSON value.
+    %SINGLEVALUE  Value of one message or scalar from its parsed JSON value.
 
-arguments
-    type (1,1) string
-    className (1,1) string
-    node
-    current
-    isIgnoringUnknown (1,1) logical
-end
-
-import protogen.runtime.jsonMessageValue
-import protogen.runtime.jsonScalar
-
-if type == "message"
-    value = jsonMessageValue(className, node, isIgnoringUnknown);
-elseif type == "enum" && isempty(node) && isa(node, "double")
-    % null for google.protobuf.NullValue.
-    value = int32(0);
-elseif type == "enum" && isIgnoringUnknown && isstring(node)
-    try
-        value = jsonScalar(node, type, className);
-    catch
-        % An unknown name of an enum leaves the field as it is.
-        value = current;
-        if isempty(value)
-            value = int32(0);
-        end
+    arguments
+        type (1,1) string
+        className (1,1) string
+        node
+        current
+        isIgnoringUnknown (1,1) logical
     end
-else
-    value = jsonScalar(node, type, className);
-end
+
+    import protogen.runtime.jsonMessageValue
+    import protogen.runtime.jsonScalar
+
+    if type == "message"
+        value = jsonMessageValue(className, node, isIgnoringUnknown);
+    elseif type == "enum" && isempty(node) && isa(node, "double")
+        % null for google.protobuf.NullValue.
+        value = int32(0);
+    elseif type == "enum" && isIgnoringUnknown && isstring(node)
+        try
+            value = jsonScalar(node, type, className);
+        catch
+            % An unknown name of an enum leaves the field as it is.
+            value = current;
+            if isempty(value)
+                value = int32(0);
+            end
+        end
+    else
+        value = jsonScalar(node, type, className);
+    end
 end
 
 function key = keyValue(text, keyType)
-%KEYVALUE  Key of a map entry from the name of its JSON member.
+    %KEYVALUE  Key of a map entry from the name of its JSON member.
 
-arguments
-    text (1,1) string
-    keyType (1,1) string
-end
-
-import protogen.runtime.jsonScalar
-
-if keyType == "string"
-    key = text;
-elseif keyType == "bool"
-    if ~ismember(text, ["true", "false"])
-        error("protobuf:json:invalidValue", "%s is not a valid key of a map with bool keys.", text);
+    arguments
+        text (1,1) string
+        keyType (1,1) string
     end
-    key = text == "true";
-else
-    key = jsonScalar(text, keyType, "");
-end
+
+    import protogen.runtime.jsonScalar
+
+    if keyType == "string"
+        key = text;
+    elseif keyType == "bool"
+        if ~ismember(text, ["true", "false"])
+            error("protobuf:json:invalidValue", "%s is not a valid key of a map with bool keys.", text);
+        end
+        key = text == "true";
+    else
+        key = jsonScalar(text, keyType, "");
+    end
 end

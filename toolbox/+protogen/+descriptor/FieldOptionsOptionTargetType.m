@@ -21,9 +21,6 @@ classdef FieldOptionsOptionTargetType
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["TARGET_TYPE_UNKNOWN", "TARGET_TYPE_FILE", "TARGET_TYPE_EXTENSION_RANGE", "TARGET_TYPE_MESSAGE", "TARGET_TYPE_FIELD", "TARGET_TYPE_ONEOF", "TARGET_TYPE_ENUM", "TARGET_TYPE_ENUM_ENTRY", "TARGET_TYPE_SERVICE", "TARGET_TYPE_METHOD"], int32([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
         end
 

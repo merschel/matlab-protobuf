@@ -14,9 +14,6 @@ classdef FieldOptionsOptionRetention
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["RETENTION_UNKNOWN", "RETENTION_RUNTIME", "RETENTION_SOURCE"], int32([0, 1, 2]));
         end
 

@@ -14,9 +14,6 @@ classdef FeatureSetEnumType
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["ENUM_TYPE_UNKNOWN", "OPEN", "CLOSED"], int32([0, 1, 2]));
         end
 

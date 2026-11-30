@@ -14,9 +14,6 @@ classdef FeatureSetUtf8Validation
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["UTF8_VALIDATION_UNKNOWN", "VERIFY", "NONE"], int32([0, 2, 3]));
         end
 

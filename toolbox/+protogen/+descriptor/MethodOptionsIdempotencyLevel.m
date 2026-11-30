@@ -14,9 +14,6 @@ classdef MethodOptionsIdempotencyLevel
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["IDEMPOTENCY_UNKNOWN", "NO_SIDE_EFFECTS", "IDEMPOTENT"], int32([0, 1, 2]));
         end
 

@@ -14,9 +14,6 @@ classdef FeatureSetProtoLimitsFeatureEnforceProtoLimits
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["PROTO_LIMITS_UNKNOWN", "LEGACY_NO_EXPLICIT_LIMITS", "PROTO_LIMITS2026"], int32([0, 1, 2]));
         end
 

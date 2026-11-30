@@ -14,9 +14,6 @@ classdef FeatureSetMessageEncoding
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["MESSAGE_ENCODING_UNKNOWN", "LENGTH_PREFIXED", "DELIMITED"], int32([0, 1, 2]));
         end
 

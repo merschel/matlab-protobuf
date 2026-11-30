@@ -15,9 +15,6 @@ classdef FeatureSetFieldPresence
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["FIELD_PRESENCE_UNKNOWN", "EXPLICIT", "IMPLICIT", "LEGACY_REQUIRED"], int32([0, 1, 2, 3]));
         end
 

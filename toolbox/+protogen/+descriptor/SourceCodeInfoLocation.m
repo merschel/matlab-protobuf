@@ -18,9 +18,6 @@ classdef SourceCodeInfoLocation
         function message = new()
             %NEW  Message with all fields at their default value.
 
-            arguments
-            end
-
             message = struct();
             message.path = zeros(0, 1, "int32");
             message.span = zeros(0, 1, "int32");
@@ -149,9 +146,6 @@ classdef SourceCodeInfoLocation
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
             %   field. The JSON mapping works with this description.
-
-            arguments
-            end
 
             info = struct();
             info.fullName = "google.protobuf.SourceCodeInfo.Location";

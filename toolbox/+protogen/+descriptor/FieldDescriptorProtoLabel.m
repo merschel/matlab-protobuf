@@ -14,9 +14,6 @@ classdef FieldDescriptorProtoLabel
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["LABEL_OPTIONAL", "LABEL_REPEATED", "LABEL_REQUIRED"], int32([1, 3, 2]));
         end
 

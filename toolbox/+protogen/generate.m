@@ -1,236 +1,236 @@
 function writtenFiles = generate(protoFiles, opts)
-%GENERATE  Generate MATLAB code from proto files.
-%
-%   protogen.generate(protoFiles) translates the proto3 files PROTOFILES
-%   and the files they import. It writes one MATLAB class per message and
-%   per enum into the current folder, in namespace folders that follow the
-%   proto package, e.g. +com/+example/Person.m for the message Person of
-%   the package com.example.
-%
-%   A message is a struct. Its class has the static methods
-%     new()              message with all fields at their default value
-%     decode(bytes)      read the message from its binary encoding
-%     encode(message)    write the message in its binary encoding
-%     toJson(message)    write the message in the protobuf JSON format
-%     fromJson(text)     read the message from the protobuf JSON format
-%     schema()           description of the message and its fields
-%   The class of an enum converts between numbers and names with toName,
-%   fromName and values. The class of a service lists its methods with
-%   rpcs; it does not implement a transport.
-%
-%   protogen.generate(___, Name=Value) sets options:
-%     OutputFolder   folder that receives the namespace folders (default ".")
-%     Namespace      MATLAB namespace that replaces the package of
-%                    PROTOFILES, e.g. "myapp.pb"; imported files keep theirs
-%     ProtoPath      folders in which protoc searches for imports (default:
-%                    the folders of PROTOFILES)
-%     Protoc         command that starts protoc (default: found automatically)
-%     DescriptorSet  file written by protoc --include_imports
-%                    --descriptor_set_out; if given, PROTOFILES is ignored
-%                    and protoc is not needed
-%     RuntimeNamespace  namespace that receives the runtime functions
-%                    (default: the namespace of PROTOFILES + ".runtime")
-%
-%   writtenFiles = protogen.generate(___) returns the names of the written
-%   files as string column.
-%
-%   The generated code only needs the runtime functions that are written
-%   next to it into the namespace <Namespace>.runtime. It is plain MATLAB
-%   code without dependencies, so the output folder can be passed on as is.
-%
-%   proto2, proto3 and the editions 2023, 2024 and 2026 are supported. Not
-%   supported: extensions (they are kept as unknown fields) and transports
-%   for services such as gRPC.
-%
-%   The files that protoc ships, e.g. "google/protobuf/descriptor.proto",
-%   can be named without a path.
-%
-%   Example
-%     protogen.generate("person.proto", OutputFolder="generated");
-%     addpath("generated")
-%     person = com.example.Person.new();
-%     person.name = "Ada";
-%     bytes = com.example.Person.encode(person);
-%     person = com.example.Person.decode(bytes);
+    %GENERATE  Generate MATLAB code from proto files.
+    %
+    %   protogen.generate(protoFiles) translates the proto3 files PROTOFILES
+    %   and the files they import. It writes one MATLAB class per message and
+    %   per enum into the current folder, in namespace folders that follow the
+    %   proto package, e.g. +com/+example/Person.m for the message Person of
+    %   the package com.example.
+    %
+    %   A message is a struct. Its class has the static methods
+    %     new()              message with all fields at their default value
+    %     decode(bytes)      read the message from its binary encoding
+    %     encode(message)    write the message in its binary encoding
+    %     toJson(message)    write the message in the protobuf JSON format
+    %     fromJson(text)     read the message from the protobuf JSON format
+    %     schema()           description of the message and its fields
+    %   The class of an enum converts between numbers and names with toName,
+    %   fromName and values. The class of a service lists its methods with
+    %   rpcs; it does not implement a transport.
+    %
+    %   protogen.generate(___, Name=Value) sets options:
+    %     OutputFolder   folder that receives the namespace folders (default ".")
+    %     Namespace      MATLAB namespace that replaces the package of
+    %                    PROTOFILES, e.g. "myapp.pb"; imported files keep theirs
+    %     ProtoPath      folders in which protoc searches for imports (default:
+    %                    the folders of PROTOFILES)
+    %     Protoc         command that starts protoc (default: found automatically)
+    %     DescriptorSet  file written by protoc --include_imports
+    %                    --descriptor_set_out; if given, PROTOFILES is ignored
+    %                    and protoc is not needed
+    %     RuntimeNamespace  namespace that receives the runtime functions
+    %                    (default: the namespace of PROTOFILES + ".runtime")
+    %
+    %   writtenFiles = protogen.generate(___) returns the names of the written
+    %   files as string column.
+    %
+    %   The generated code only needs the runtime functions that are written
+    %   next to it into the namespace <Namespace>.runtime. It is plain MATLAB
+    %   code without dependencies, so the output folder can be passed on as is.
+    %
+    %   proto2, proto3 and the editions 2023, 2024 and 2026 are supported. Not
+    %   supported: extensions (they are kept as unknown fields) and transports
+    %   for services such as gRPC.
+    %
+    %   The files that protoc ships, e.g. "google/protobuf/descriptor.proto",
+    %   can be named without a path.
+    %
+    %   Example
+    %     protogen.generate("person.proto", OutputFolder="generated");
+    %     addpath("generated")
+    %     person = com.example.Person.new();
+    %     person.name = "Ada";
+    %     bytes = com.example.Person.encode(person);
+    %     person = com.example.Person.decode(bytes);
 
-% Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
-arguments
-    protoFiles (1,:) string = string.empty
-    opts.OutputFolder (1,1) string = "."
-    opts.Namespace (1,1) string = ""
-    opts.ProtoPath (1,:) string = string.empty
-    opts.Protoc (1,1) string = ""
-    opts.DescriptorSet (1,1) string = ""
-    opts.RuntimeNamespace (1,1) string = ""
-end
-
-import protogen.internal.collectTypes
-import protogen.internal.emitEnum
-import protogen.internal.emitMessage
-import protogen.internal.emitRegistry
-import protogen.internal.emitService
-import protogen.internal.readDescriptorSet
-import protogen.internal.valueOr
-
-if opts.DescriptorSet ~= ""
-    descriptorBytes = readBytes(opts.DescriptorSet);
-else
-    descriptorBytes = runProtoc(protoFiles, opts.ProtoPath, opts.Protoc);
-end
-files = readDescriptorSet(descriptorBytes);
-if isempty(files)
-    error("protogen:generate:noFiles", "The descriptor set holds no proto file.");
-end
-
-types = collectTypes(files, opts.Namespace);
-isMain = [types.fileName] == valueOr(files(end), "name", "");
-if any(isMain)
-    mainNamespace = types(find(isMain, 1)).namespace;
-elseif opts.Namespace ~= ""
-    mainNamespace = opts.Namespace;
-else
-    mainNamespace = valueOr(files(end), "package", "");
-end
-runtimeNamespace = opts.RuntimeNamespace;
-if runtimeNamespace == ""
-    runtimeNamespace = mainNamespace + ".runtime";
-end
-
-nTypes = numel(types);
-% The generator's own runtime is used as it is, e.g. by its descriptor classes.
-runtimeFiles = strings(0, 1);
-if runtimeNamespace ~= "protogen.runtime"
-    runtimeFiles = copyRuntime(opts.OutputFolder, runtimeNamespace);
-    registryFile = fullfile(namespaceFolder(opts.OutputFolder, runtimeNamespace), "typeRegistry.m");
-    writelines(emitRegistry(types, runtimeNamespace), registryFile, Encoding="UTF-8");
-end
-typeFiles = strings(nTypes, 1);
-for idxType = 1:nTypes
-    type = types(idxType);
-    if type.kind == "message"
-        lines = emitMessage(type, types, runtimeNamespace);
-    elseif type.kind == "enum"
-        lines = emitEnum(type);
-    else
-        lines = emitService(type, types);
+    arguments
+        protoFiles (1,:) string = string.empty
+        opts.OutputFolder (1,1) string = "."
+        opts.Namespace (1,1) string = ""
+        opts.ProtoPath (1,:) string = string.empty
+        opts.Protoc (1,1) string = ""
+        opts.DescriptorSet (1,1) string = ""
+        opts.RuntimeNamespace (1,1) string = ""
     end
-    folder = namespaceFolder(opts.OutputFolder, type.namespace);
-    typeFiles(idxType) = fullfile(folder, type.className + ".m");
-    writelines(lines, typeFiles(idxType), Encoding="UTF-8");
-end
-writtenFiles = [typeFiles; runtimeFiles];
+
+    import protogen.internal.collectTypes
+    import protogen.internal.emitEnum
+    import protogen.internal.emitMessage
+    import protogen.internal.emitRegistry
+    import protogen.internal.emitService
+    import protogen.internal.readDescriptorSet
+    import protogen.internal.valueOr
+
+    if opts.DescriptorSet ~= ""
+        descriptorBytes = readBytes(opts.DescriptorSet);
+    else
+        descriptorBytes = runProtoc(protoFiles, opts.ProtoPath, opts.Protoc);
+    end
+    files = readDescriptorSet(descriptorBytes);
+    if isempty(files)
+        error("protogen:generate:noFiles", "The descriptor set holds no proto file.");
+    end
+
+    types = collectTypes(files, opts.Namespace);
+    isMain = [types.fileName] == valueOr(files(end), "name", "");
+    if any(isMain)
+        mainNamespace = types(find(isMain, 1)).namespace;
+    elseif opts.Namespace ~= ""
+        mainNamespace = opts.Namespace;
+    else
+        mainNamespace = valueOr(files(end), "package", "");
+    end
+    runtimeNamespace = opts.RuntimeNamespace;
+    if runtimeNamespace == ""
+        runtimeNamespace = mainNamespace + ".runtime";
+    end
+
+    nTypes = numel(types);
+    % The generator's own runtime is used as it is, e.g. by its descriptor classes.
+    runtimeFiles = strings(0, 1);
+    if runtimeNamespace ~= "protogen.runtime"
+        runtimeFiles = copyRuntime(opts.OutputFolder, runtimeNamespace);
+        registryFile = fullfile(namespaceFolder(opts.OutputFolder, runtimeNamespace), "typeRegistry.m");
+        writelines(emitRegistry(types, runtimeNamespace), registryFile, Encoding="UTF-8");
+    end
+    typeFiles = strings(nTypes, 1);
+    for idxType = 1:nTypes
+        type = types(idxType);
+        if type.kind == "message"
+            lines = emitMessage(type, types, runtimeNamespace);
+        elseif type.kind == "enum"
+            lines = emitEnum(type);
+        else
+            lines = emitService(type, types);
+        end
+        folder = namespaceFolder(opts.OutputFolder, type.namespace);
+        typeFiles(idxType) = fullfile(folder, type.className + ".m");
+        writelines(lines, typeFiles(idxType), Encoding="UTF-8");
+    end
+    writtenFiles = [typeFiles; runtimeFiles];
 end
 
 function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
-%RUNPROTOC  Let protoc parse the proto files and return the descriptor set.
+    %RUNPROTOC  Let protoc parse the proto files and return the descriptor set.
 
-arguments
-    protoFiles (1,:) string
-    protoPath (1,:) string
-    protoc (1,1) string
-end
-
-import protogen.internal.findProtoc
-
-if isempty(protoFiles)
-    error("protogen:generate:noFiles", "Name at least one proto file or a descriptor set.");
-end
-% protoc knows the files of google/protobuf by name, without a file on disk.
-isBuiltIn = startsWith(protoFiles, "google/protobuf/") & ~isfile(protoFiles);
-for protoFile = protoFiles(~isBuiltIn)
-    if ~isfile(protoFile)
-        error("protogen:generate:fileNotFound", "The proto file %s does not exist.", protoFile);
+    arguments
+        protoFiles (1,:) string
+        protoPath (1,:) string
+        protoc (1,1) string
     end
-end
-if isempty(protoPath)
-    ownFiles = protoFiles(~isBuiltIn);
-    folders = strings(1, numel(ownFiles));
-    for idxFile = 1:numel(ownFiles)
-        folder = fileparts(ownFiles(idxFile));
-        if folder == ""
-            folder = ".";
+
+    import protogen.internal.findProtoc
+
+    if isempty(protoFiles)
+        error("protogen:generate:noFiles", "Name at least one proto file or a descriptor set.");
+    end
+    % protoc knows the files of google/protobuf by name, without a file on disk.
+    isBuiltIn = startsWith(protoFiles, "google/protobuf/") & ~isfile(protoFiles);
+    for protoFile = protoFiles(~isBuiltIn)
+        if ~isfile(protoFile)
+            error("protogen:generate:fileNotFound", "The proto file %s does not exist.", protoFile);
         end
-        folders(idxFile) = folder;
     end
-    protoPath = unique(folders, "stable");
-end
+    if isempty(protoPath)
+        ownFiles = protoFiles(~isBuiltIn);
+        folders = strings(1, numel(ownFiles));
+        for idxFile = 1:numel(ownFiles)
+            folder = fileparts(ownFiles(idxFile));
+            if folder == ""
+                folder = ".";
+            end
+            folders(idxFile) = folder;
+        end
+        protoPath = unique(folders, "stable");
+    end
 
-protoc = findProtoc(protoc);
-descriptorFile = string(tempname) + ".binpb";
-removeFile = onCleanup(@() deleteIfPresent(descriptorFile));
-command = """" + protoc + """ --include_imports --descriptor_set_out=""" + descriptorFile + """" ...
-    + join([" --proto_path=""" + protoPath + """", ""], "") + join(" """ + protoFiles + """", "");
-[status, output] = system(command);
-if status ~= 0
-    error("protogen:protoc:failed", "protoc reported an error:\n%s", output);
-end
-descriptorBytes = readBytes(descriptorFile);
+    protoc = findProtoc(protoc);
+    descriptorFile = string(tempname) + ".binpb";
+    removeFile = onCleanup(@() deleteIfPresent(descriptorFile));
+    command = """" + protoc + """ --include_imports --descriptor_set_out=""" + descriptorFile + """" ...
+        + join([" --proto_path=""" + protoPath + """", ""], "") + join(" """ + protoFiles + """", "");
+    [status, output] = system(command);
+    if status ~= 0
+        error("protogen:protoc:failed", "protoc reported an error:\n%s", output);
+    end
+    descriptorBytes = readBytes(descriptorFile);
 end
 
 function bytes = readBytes(filename)
-%READBYTES  Content of a file as uint8 row.
+    %READBYTES  Content of a file as uint8 row.
 
-arguments
-    filename (1,1) string
-end
+    arguments
+        filename (1,1) string
+    end
 
-fileId = fopen(filename, "r");
-if fileId < 0
-    error("protogen:generate:fileNotFound", "The file %s cannot be read.", filename);
-end
-closeFile = onCleanup(@() fclose(fileId));
-bytes = fread(fileId, [1, Inf], "*uint8");
+    fileId = fopen(filename, "r");
+    if fileId < 0
+        error("protogen:generate:fileNotFound", "The file %s cannot be read.", filename);
+    end
+    closeFile = onCleanup(@() fclose(fileId));
+    bytes = fread(fileId, [1, Inf], "*uint8");
 end
 
 function deleteIfPresent(filename)
-%DELETEIFPRESENT  Delete a file that may not exist.
+    %DELETEIFPRESENT  Delete a file that may not exist.
 
-arguments
-    filename (1,1) string
-end
+    arguments
+        filename (1,1) string
+    end
 
-if isfile(filename)
-    delete(filename);
-end
+    if isfile(filename)
+        delete(filename);
+    end
 end
 
 function folder = namespaceFolder(outputFolder, namespace)
-%NAMESPACEFOLDER  Create and return the folder of a MATLAB namespace.
+    %NAMESPACEFOLDER  Create and return the folder of a MATLAB namespace.
 
-arguments
-    outputFolder (1,1) string
-    namespace (1,1) string
-end
+    arguments
+        outputFolder (1,1) string
+        namespace (1,1) string
+    end
 
-folder = fullfile(outputFolder, join("+" + split(namespace, "."), filesep));
-if ~isfolder(folder)
-    mkdir(folder);
-end
+    folder = fullfile(outputFolder, join("+" + split(namespace, "."), filesep));
+    if ~isfolder(folder)
+        mkdir(folder);
+    end
 end
 
 function runtimeFiles = copyRuntime(outputFolder, runtimeNamespace)
-%COPYRUNTIME  Write the runtime functions into the namespace of the generated code.
-%   The functions refer to each other by namespace, which is rewritten.
+    %COPYRUNTIME  Write the runtime functions into the namespace of the generated code.
+    %   The functions refer to each other by namespace, which is rewritten.
 
-arguments
-    outputFolder (1,1) string
-    runtimeNamespace (1,1) string
-end
-
-sourceFolder = fullfile(fileparts(mfilename("fullpath")), "+runtime");
-listing = dir(fullfile(sourceFolder, "*.m"));
-targetFolder = namespaceFolder(outputFolder, runtimeNamespace);
-nFiles = numel(listing);
-runtimeFiles = strings(nFiles, 1);
-for idxFile = 1:nFiles
-    lines = readlines(fullfile(sourceFolder, listing(idxFile).name), Encoding="UTF-8");
-    lines = replace(lines, "protogen.runtime", runtimeNamespace);
-    % readlines returns a last empty element for the final line break.
-    if lines(end) == ""
-        lines(end) = [];
+    arguments
+        outputFolder (1,1) string
+        runtimeNamespace (1,1) string
     end
-    runtimeFiles(idxFile) = fullfile(targetFolder, listing(idxFile).name);
-    writelines(lines, runtimeFiles(idxFile), Encoding="UTF-8");
-end
+
+    sourceFolder = fullfile(fileparts(mfilename("fullpath")), "+runtime");
+    listing = dir(fullfile(sourceFolder, "*.m"));
+    targetFolder = namespaceFolder(outputFolder, runtimeNamespace);
+    nFiles = numel(listing);
+    runtimeFiles = strings(nFiles, 1);
+    for idxFile = 1:nFiles
+        lines = readlines(fullfile(sourceFolder, listing(idxFile).name), Encoding="UTF-8");
+        lines = replace(lines, "protogen.runtime", runtimeNamespace);
+        % readlines returns a last empty element for the final line break.
+        if lines(end) == ""
+            lines(end) = [];
+        end
+        runtimeFiles(idxFile) = fullfile(targetFolder, listing(idxFile).name);
+        writelines(lines, runtimeFiles(idxFile), Encoding="UTF-8");
+    end
 end

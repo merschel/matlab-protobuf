@@ -14,9 +14,6 @@ classdef FeatureSetRepeatedFieldEncoding
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["REPEATED_FIELD_ENCODING_UNKNOWN", "PACKED", "EXPANDED"], int32([0, 1, 2]));
         end
 

@@ -13,9 +13,6 @@ classdef ExtensionRangeOptionsVerificationState
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["DECLARATION", "UNVERIFIED"], int32([0, 1]));
         end
 

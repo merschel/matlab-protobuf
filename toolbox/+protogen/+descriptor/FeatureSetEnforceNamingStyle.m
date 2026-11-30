@@ -15,9 +15,6 @@ classdef FeatureSetEnforceNamingStyle
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["ENFORCE_NAMING_STYLE_UNKNOWN", "STYLE2024", "STYLE_LEGACY", "STYLE2026"], int32([0, 1, 2, 3]));
         end
 

@@ -14,9 +14,6 @@ classdef FieldOptionsJSType
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["JS_NORMAL", "JS_STRING", "JS_NUMBER"], int32([0, 1, 2]));
         end
 

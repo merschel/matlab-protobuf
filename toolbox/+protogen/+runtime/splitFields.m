@@ -1,161 +1,161 @@
 function [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
-%SPLITFIELDS  Locate the fields of an encoded protobuf message.
-%
-%   [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
-%   walks once over the encoded message BYTES and returns one entry per
-%   field in the order of the wire, as double columns:
-%     numbers    field numbers
-%     wireTypes  wire types: 0 varint, 1 64-bit, 2 length-delimited,
-%                3 group, 5 32-bit
-%     idxStarts  one-based index of the first byte of the value
-%     idxEnds    one-based index of the last byte of the value
-%     idxTags    one-based index of the first byte of the tag
-%
-%   The value of a length-delimited field is its payload without the length
-%   prefix, the value of a group is everything between its start tag and
-%   its end tag. idxEnds is idxStarts-1 for an empty value. Nested messages
-%   and groups are not entered.
-%
-%   A field ends where the tag of the next field starts, which matters for
-%   groups: their end tag follows idxEnds.
-%
-%   Truncated or malformed input throws protobuf:wire:malformed.
-%
-%   See also protogen.runtime.collectUnknown.
+    %SPLITFIELDS  Locate the fields of an encoded protobuf message.
+    %
+    %   [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
+    %   walks once over the encoded message BYTES and returns one entry per
+    %   field in the order of the wire, as double columns:
+    %     numbers    field numbers
+    %     wireTypes  wire types: 0 varint, 1 64-bit, 2 length-delimited,
+    %                3 group, 5 32-bit
+    %     idxStarts  one-based index of the first byte of the value
+    %     idxEnds    one-based index of the last byte of the value
+    %     idxTags    one-based index of the first byte of the tag
+    %
+    %   The value of a length-delimited field is its payload without the length
+    %   prefix, the value of a group is everything between its start tag and
+    %   its end tag. idxEnds is idxStarts-1 for an empty value. Nested messages
+    %   and groups are not entered.
+    %
+    %   A field ends where the tag of the next field starts, which matters for
+    %   groups: their end tag follows idxEnds.
+    %
+    %   Truncated or malformed input throws protobuf:wire:malformed.
+    %
+    %   See also protogen.runtime.collectUnknown.
 
-% Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
-arguments
-    bytes (1,:) uint8
-end
-
-nBytes = numel(bytes);
-% Every field takes at least two bytes. The capacity is doubled on demand,
-% because a message with large payloads has far fewer fields than that.
-capacity = min(64, floor(nBytes / 2) + 1);
-numbers = zeros(capacity, 1);
-wireTypes = zeros(capacity, 1);
-idxStarts = zeros(capacity, 1);
-idxEnds = zeros(capacity, 1);
-idxTags = zeros(capacity, 1);
-nFields = 0;
-idxByte = 1;
-
-while idxByte <= nBytes
-    idxTag = idxByte;
-    [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
-    wireType = mod(tag, 8);
-    number = floor(tag / 8);
-    if number < 1
-        error("protobuf:wire:malformed", "The field number %d is not allowed.", number);
+    arguments
+        bytes (1,:) uint8
     end
-    if wireType == 4
-        error("protobuf:wire:malformed", "The group %d ends without having started.", number);
-    end
-    [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType);
 
-    nFields = nFields + 1;
-    if nFields > capacity
-        capacity = 2 * capacity;
-        numbers(capacity) = 0;
-        wireTypes(capacity) = 0;
-        idxStarts(capacity) = 0;
-        idxEnds(capacity) = 0;
-        idxTags(capacity) = 0;
-    end
-    numbers(nFields) = number;
-    wireTypes(nFields) = wireType;
-    idxStarts(nFields) = idxStart;
-    idxEnds(nFields) = idxEnd;
-    idxTags(nFields) = idxTag;
-end
+    nBytes = numel(bytes);
+    % Every field takes at least two bytes. The capacity is doubled on demand,
+    % because a message with large payloads has far fewer fields than that.
+    capacity = min(64, floor(nBytes / 2) + 1);
+    numbers = zeros(capacity, 1);
+    wireTypes = zeros(capacity, 1);
+    idxStarts = zeros(capacity, 1);
+    idxEnds = zeros(capacity, 1);
+    idxTags = zeros(capacity, 1);
+    nFields = 0;
+    idxByte = 1;
 
-numbers = numbers(1:nFields);
-wireTypes = wireTypes(1:nFields);
-idxStarts = idxStarts(1:nFields);
-idxEnds = idxEnds(1:nFields);
-idxTags = idxTags(1:nFields);
+    while idxByte <= nBytes
+        idxTag = idxByte;
+        [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
+        wireType = mod(tag, 8);
+        number = floor(tag / 8);
+        if number < 1
+            error("protobuf:wire:malformed", "The field number %d is not allowed.", number);
+        end
+        if wireType == 4
+            error("protobuf:wire:malformed", "The group %d ends without having started.", number);
+        end
+        [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType);
+
+        nFields = nFields + 1;
+        if nFields > capacity
+            capacity = 2 * capacity;
+            numbers(capacity) = 0;
+            wireTypes(capacity) = 0;
+            idxStarts(capacity) = 0;
+            idxEnds(capacity) = 0;
+            idxTags(capacity) = 0;
+        end
+        numbers(nFields) = number;
+        wireTypes(nFields) = wireType;
+        idxStarts(nFields) = idxStart;
+        idxEnds(nFields) = idxEnd;
+        idxTags(nFields) = idxTag;
+    end
+
+    numbers = numbers(1:nFields);
+    wireTypes = wireTypes(1:nFields);
+    idxStarts = idxStarts(1:nFields);
+    idxEnds = idxEnds(1:nFields);
+    idxTags = idxTags(1:nFields);
 end
 
 function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType)
-%SKIPVALUE  Skip the value of a field whose tag was read.
-%   IDXBYTE is the index behind the tag. Returns the indices of the first
-%   and the last byte of the value and the index behind the field.
+    %SKIPVALUE  Skip the value of a field whose tag was read.
+    %   IDXBYTE is the index behind the tag. Returns the indices of the first
+    %   and the last byte of the value and the index behind the field.
 
-arguments
-    bytes (1,:) uint8
-    idxByte (1,1) double
-    nBytes (1,1) double
-    number (1,1) double
-    wireType (1,1) double
-end
+    arguments
+        bytes (1,:) uint8
+        idxByte (1,1) double
+        nBytes (1,1) double
+        number (1,1) double
+        wireType (1,1) double
+    end
 
-idxStart = idxByte;
-switch wireType
-    case 0
-        [~, idxByte] = readVarint(bytes, idxByte, nBytes);
-        idxEnd = idxByte - 1;
-    case 1
-        idxByte = idxByte + 8;
-        idxEnd = idxByte - 1;
-    case 2
-        [nPayload, idxByte] = readVarint(bytes, idxByte, nBytes);
-        idxStart = idxByte;
-        idxByte = idxByte + nPayload;
-        idxEnd = idxByte - 1;
-    case 3
-        % Skip the fields of the group up to its end tag.
-        while true
-            idxInnerTag = idxByte;
-            [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
-            innerWireType = mod(tag, 8);
-            innerNumber = floor(tag / 8);
-            if innerWireType == 4
-                if innerNumber ~= number
-                    error("protobuf:wire:malformed", ...
-                        "The group %d is closed by the end tag of group %d.", number, innerNumber);
+    idxStart = idxByte;
+    switch wireType
+        case 0
+            [~, idxByte] = readVarint(bytes, idxByte, nBytes);
+            idxEnd = idxByte - 1;
+        case 1
+            idxByte = idxByte + 8;
+            idxEnd = idxByte - 1;
+        case 2
+            [nPayload, idxByte] = readVarint(bytes, idxByte, nBytes);
+            idxStart = idxByte;
+            idxByte = idxByte + nPayload;
+            idxEnd = idxByte - 1;
+        case 3
+            % Skip the fields of the group up to its end tag.
+            while true
+                idxInnerTag = idxByte;
+                [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
+                innerWireType = mod(tag, 8);
+                innerNumber = floor(tag / 8);
+                if innerWireType == 4
+                    if innerNumber ~= number
+                        error("protobuf:wire:malformed", ...
+                            "The group %d is closed by the end tag of group %d.", number, innerNumber);
+                    end
+                    idxEnd = idxInnerTag - 1;
+                    break
                 end
-                idxEnd = idxInnerTag - 1;
-                break
+                [~, ~, idxByte] = skipValue(bytes, idxByte, nBytes, innerNumber, innerWireType);
             end
-            [~, ~, idxByte] = skipValue(bytes, idxByte, nBytes, innerNumber, innerWireType);
-        end
-    case 5
-        idxByte = idxByte + 4;
-        idxEnd = idxByte - 1;
-    otherwise
-        error("protobuf:wire:malformed", ...
-            "The wire type %d of field %d does not exist.", wireType, number);
-end
-if idxByte - 1 > nBytes
-    error("protobuf:wire:malformed", "The message ends within field %d.", number);
-end
+        case 5
+            idxByte = idxByte + 4;
+            idxEnd = idxByte - 1;
+        otherwise
+            error("protobuf:wire:malformed", ...
+                "The wire type %d of field %d does not exist.", wireType, number);
+    end
+    if idxByte - 1 > nBytes
+        error("protobuf:wire:malformed", "The message ends within field %d.", number);
+    end
 end
 
 function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
-%READVARINT  Read one varint as double and return the index behind it.
-%   Tags and lengths stay far below 2^53, so a double holds them exactly.
+    %READVARINT  Read one varint as double and return the index behind it.
+    %   Tags and lengths stay far below 2^53, so a double holds them exactly.
 
-arguments
-    bytes (1,:) uint8
-    idxByte (1,1) double
-    nBytes (1,1) double
-end
+    arguments
+        bytes (1,:) uint8
+        idxByte (1,1) double
+        nBytes (1,1) double
+    end
 
-value = 0;
-factor = 1;
-for nRead = 1:10
-    if idxByte > nBytes
-        error("protobuf:wire:malformed", "The message ends within a varint.");
+    value = 0;
+    factor = 1;
+    for nRead = 1:10
+        if idxByte > nBytes
+            error("protobuf:wire:malformed", "The message ends within a varint.");
+        end
+        byte = double(bytes(idxByte));
+        idxByte = idxByte + 1;
+        if byte < 128
+            value = value + byte * factor;
+            return
+        end
+        value = value + (byte - 128) * factor;
+        factor = factor * 128;
     end
-    byte = double(bytes(idxByte));
-    idxByte = idxByte + 1;
-    if byte < 128
-        value = value + byte * factor;
-        return
-    end
-    value = value + (byte - 128) * factor;
-    factor = factor * 128;
-end
-error("protobuf:wire:malformed", "A varint is longer than %d bytes.", nRead);
+    error("protobuf:wire:malformed", "A varint is longer than %d bytes.", nRead);
 end

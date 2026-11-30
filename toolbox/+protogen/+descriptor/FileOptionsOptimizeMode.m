@@ -14,9 +14,6 @@ classdef FileOptionsOptimizeMode
         function numbers = values()
             %VALUES  Dictionary from the names of the enum to their numbers.
 
-            arguments
-            end
-
             numbers = dictionary(["SPEED", "CODE_SIZE", "LITE_RUNTIME"], int32([1, 2, 3]));
         end
 
