@@ -501,14 +501,18 @@ classdef GeneratorTest < matlab.unittest.TestCase
         end
 
         function protocRunsPlugin(testCase)
-            import matlab.unittest.fixtures.EnvironmentVariableFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
-            % Runs the script that protoc starts, which starts a second MATLAB.
+            % Runs the script that protoc starts, which starts a second MATLAB:
+            % the one of this test, unless MATLAB_COMMAND names another command,
+            % as in a build pipeline that licenses MATLAB through matlab-batch.
             script = fullfile(fileparts(testCase.TestsFolder), "toolbox", "bin", "protoc-gen-matlab");
             if ispc
                 script = script + ".cmd";
             end
-            testCase.applyFixture(EnvironmentVariableFixture("MATLAB_COMMAND", fullfile(matlabroot, "bin", "matlab")));
+            if string(getenv("MATLAB_COMMAND")) == ""
+                setenv("MATLAB_COMMAND", fullfile(matlabroot, "bin", "matlab"));
+                testCase.addTeardown(@setenv, "MATLAB_COMMAND", "");
+            end
             outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
             command = """" + testCase.Protoc + """ --plugin=protoc-gen-matlab=""" + script ...
                 + """ --matlab_out=""" + outputFolder + """ --matlab_opt=runtime_namespace=demo.runtime" ...

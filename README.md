@@ -1,5 +1,7 @@
 # matlab-protobuf
 
+[![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
+
 Protocol Buffers for MATLAB: a code generator that turns `.proto` files into plain MATLAB code,
 and the runtime that this code needs.
 
@@ -91,7 +93,8 @@ Without changing the `PATH`, name the script with
 - The script starts MATLAB for every call of `protoc`, which takes some seconds, so MATLAB and a
   license are needed where the code is generated. It uses the command in the environment variable
   `MATLAB_COMMAND`, else `matlab` from the `PATH`, else on macOS the newest MATLAB in
-  `/Applications`.
+  `/Applications`. In a build pipeline that licenses MATLAB with a batch licensing token, set
+  `MATLAB_COMMAND=matlab-batch`.
 - The output is that of `protogen.generate`: the classes of the named files and of the files they
   import, and the runtime functions. Name all proto files of a project in one call of `protoc`,
   because the runtime lists the types of one call. With `buf`, that is `strategy: all`.
@@ -170,7 +173,8 @@ laptop.
 
 ## Development
 
-`buildtool` runs the Code Analyzer and the tests.
+`buildtool` runs the Code Analyzer and the tests. GitHub Actions runs it on Linux, Windows and
+macOS with the latest MATLAB, and the tests alone with R2022b (`.github/workflows/ci.yml`).
 
 - `tests/GeneratorTest.m` generates code for the schemas in `tests/protos` and compares it with
   the files in `tests/reference`. These were written by the Python library of protocol buffers

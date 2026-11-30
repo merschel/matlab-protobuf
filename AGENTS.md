@@ -38,6 +38,8 @@ tests/
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
+.github/workflows/ci.yml                   buildtool on three systems, tests with R2022b
+.github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
 build/                not committed; may hold build/protoc-<version>/bin/protoc
 ```
 
@@ -61,7 +63,9 @@ the `CodeGeneratorRequest` from standard input in a file, starts `matlab -batch`
 into a descriptor set (the proto files are field 15 instead of field 1), calls `generate` into a
 temporary folder and packs the written files. Request and response are read and written with the
 runtime functions; there are no generated classes for `plugin.proto`. A new edition also needs the
-`maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet.
+`maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet. Called with `matlab-batch` in
+`MATLAB_COMMAND`, the scripts leave out `-batch`; the CI sets this, because plain `matlab` has no
+license on the runners.
 
 **Features.** The generator thinks in the features of editions (`fileFeatures`,
 `resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`
@@ -103,6 +107,10 @@ Use the `protoc` version named in `tests/reference/descriptor-protoc.txt`, or up
 that has the `protobuf` package matching the `protoc` version, and commit `tests/reference`.
 Set `PROTOC` if the right `protoc` is not on the path. Map entries may change their order between
 library versions; that is not an error.
+
+**CI.** The runners download the `protoc` named in `tests/reference/descriptor-protoc.txt`, so
+changing that file also changes the version in the CI. The tests must keep running with R2022b:
+no test fixtures or functions that are newer.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.

@@ -1,0 +1,58 @@
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The plugin test lets protoc start a second MATLAB. On the runners only
+  # matlab-batch is licensed, see toolbox/bin/protoc-gen-matlab.
+  MATLAB_COMMAND: matlab-batch
+
+jobs:
+  build:
+    name: buildtool (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download protoc
+        shell: bash
+        run: .github/download-protoc.sh
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: latest
+          cache: true
+      # Code Analyzer and all tests, see buildfile.m.
+      - uses: matlab-actions/run-build@v3
+
+  minimum-release:
+    # The oldest release that the README promises. Its build tool lacks the
+    # tasks of buildfile.m, so only the tests run.
+    name: tests (R2022b)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download protoc
+        shell: bash
+        run: .github/download-protoc.sh
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2022b
+          cache: true
+      - uses: matlab-actions/run-tests@v3
+        with:
+          select-by-folder: tests
