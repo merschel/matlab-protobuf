@@ -1,0 +1,176 @@
+function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
+    %JSONWELLKNOWNTEXT  JSON text of a well-known type with a form of its own.
+    %
+    %   [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
+    %   returns the JSON text of MESSAGE if its type, given by the schema INFO,
+    %   is one of the types of google.protobuf that the JSON mapping writes
+    %   differently from ordinary messages:
+    %
+    %     Timestamp            "1972-01-01T10:00:20.021Z" (RFC 3339, UTC)
+    %     Duration             "1.000340012s"
+    %     DoubleValue etc.     the wrapped value itself
+    %     Struct               object
+    %     Value                any JSON value
+    %     ListValue            array
+    %     FieldMask            "user.displayName,photo"
+    %     Any                  object with "@type" and the fields of the packed
+    %                          message, or with "@type" and "value" if the
+    %                          packed message has a form of its own
+    %
+    %   isSpecial is false for all other types; TEXT is "" then.
+    %
+    %   See also protogen.runtime.jsonWellKnownValue, protogen.runtime.jsonMessageText.
+
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+
+    arguments
+        info (1,1) struct
+        message (1,1) struct
+        isPretty (1,1) logical
+        level (1,1) double
+    end
+
+    import protogen.runtime.jsonJoin
+    import protogen.runtime.jsonMembers
+    import protogen.runtime.jsonMessageText
+    import protogen.runtime.jsonText
+    import protogen.runtime.jsonWellKnownNames
+    import protogen.runtime.typeRegistry
+
+    isSpecial = true;
+    separator = ":";
+    if isPretty
+        separator = ": ";
+    end
+    kind = extractAfter(info.fullName, "google.protobuf.");
+    switch kind
+        case "Timestamp"
+            seconds = double(message.seconds);
+            % 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z, the range of the JSON form.
+            if seconds < -62135596800 || seconds > 253402300799 || message.nanos < 0 || message.nanos > 999999999
+                error("protobuf:json:invalidValue", "The Timestamp is outside of the years 0001 to 9999.");
+            end
+            time = datetime(seconds, ConvertFrom="posixtime", TimeZone="UTC", Format="yyyy-MM-dd'T'HH:mm:ss");
+            text = """" + string(time) + fraction(message.nanos) + "Z""";
+        case "Duration"
+            seconds = double(message.seconds);
+            nanos = double(message.nanos);
+            if abs(seconds) > 315576000000 || abs(nanos) > 999999999 || (seconds * nanos < 0)
+                error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
+            end
+            sign = "";
+            if seconds < 0 || nanos < 0
+                sign = "-";
+            end
+            text = """" + sign + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
+        case {"DoubleValue", "FloatValue", "Int64Value", "UInt64Value", "Int32Value", "UInt32Value", ...
+                "BoolValue", "StringValue", "BytesValue"}
+            text = jsonText(message.value, info.fields(1).type, "");
+        case "Struct"
+            map = message.fields;
+            if ~isConfigured(map) || numEntries(map) == 0
+                text = "{}";
+            else
+                mapKeys = keys(map);
+                mapValues = values(map);
+                members = strings(numel(mapKeys), 1);
+                for idxMember = 1:numel(mapKeys)
+                    members(idxMember) = jsonencode(mapKeys(idxMember)) + separator ...
+                        + jsonMessageText(info.fields(1).className, mapValues(idxMember), isPretty, level + 1);
+                end
+                text = jsonJoin("{", members, "}", isPretty, level + 1);
+            end
+        case "Value"
+            text = valueText(info, message, isPretty, level);
+        case "ListValue"
+            elements = strings(numel(message.values), 1);
+            for idxElement = 1:numel(message.values)
+                elements(idxElement) = jsonMessageText(info.fields(1).className, message.values(idxElement), ...
+                    isPretty, level + 1);
+            end
+            text = jsonJoin("[", elements, "]", isPretty, level + 1);
+        case "FieldMask"
+            % Paths are written in lowerCamelCase: user.display_name -> user.displayName.
+            paths = regexprep(string(message.paths(:)), "_([a-z])", "${upper($1)}");
+            text = jsonencode(join(paths, ","));
+            if isempty(paths)
+                text = """""";
+            end
+        case "Any"
+            typeName = regexprep(string(message.type_url), "^.*/", "");
+            registry = typeRegistry();
+            if typeName == ""
+                text = "{}";
+                return
+            end
+            if ~isKey(registry, typeName)
+                error("protobuf:json:unknownType", ...
+                    "The type %s of an Any is not among the generated messages.", typeName);
+            end
+            packedClass = registry(typeName);
+            packed = feval(packedClass + ".decode", message.value);
+            typeMember = """@type""" + separator + jsonencode(string(message.type_url));
+            if ismember(typeName, jsonWellKnownNames())
+                members = [typeMember; """value""" + separator + jsonMessageText(packedClass, packed, isPretty, level + 1)];
+            else
+                members = [typeMember; jsonMembers(feval(packedClass + ".schema"), packed, isPretty, level)];
+            end
+            text = jsonJoin("{", members, "}", isPretty, level + 1);
+        otherwise
+            isSpecial = false;
+            text = "";
+    end
+end
+
+function text = valueText(info, message, isPretty, level)
+    %VALUETEXT  JSON text of a google.protobuf.Value.
+
+    arguments
+        info (1,1) struct
+        message (1,1) struct
+        isPretty (1,1) logical
+        level (1,1) double
+    end
+
+    import protogen.runtime.jsonMessageText
+    import protogen.runtime.jsonText
+
+    fieldNames = [info.fields.name];
+    if ~isempty(message.number_value)
+        if ~isfinite(message.number_value)
+            error("protobuf:json:invalidValue", "A Value cannot hold NaN or an infinite number in JSON.");
+        end
+        text = jsonText(message.number_value, "double", "");
+    elseif ~isempty(message.string_value)
+        text = jsonText(message.string_value, "string", "");
+    elseif ~isempty(message.bool_value)
+        text = jsonText(message.bool_value, "bool", "");
+    elseif ~isempty(message.struct_value)
+        text = jsonMessageText(info.fields(fieldNames == "struct_value").className, message.struct_value, ...
+            isPretty, level);
+    elseif ~isempty(message.list_value)
+        text = jsonMessageText(info.fields(fieldNames == "list_value").className, message.list_value, ...
+            isPretty, level);
+    else
+        % null_value, or a Value without any kind.
+        text = "null";
+    end
+end
+
+function text = fraction(nanos)
+    %FRACTION  Fractional seconds with 0, 3, 6 or 9 digits, as few as possible.
+
+    arguments
+        nanos (1,1) double
+    end
+
+    if nanos == 0
+        text = "";
+    elseif mod(nanos, 1e6) == 0
+        text = compose(".%03d", nanos / 1e6);
+    elseif mod(nanos, 1e3) == 0
+        text = compose(".%06d", nanos / 1e3);
+    else
+        text = compose(".%09d", nanos);
+    end
+end

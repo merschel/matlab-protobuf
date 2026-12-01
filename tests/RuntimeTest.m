@@ -1,0 +1,143 @@
+classdef RuntimeTest < matlab.unittest.TestCase
+    %RUNTIMETEST  Tests of the runtime functions that the generated code calls.
+    %
+    %   The expected bytes are taken from the encoding guide of protocol
+    %   buffers (https://protobuf.dev/programming-guides/encoding/).
+    %
+    %   All comparisons are exact, because the binary encoding is lossless.
+
+    properties (TestParameter)
+        % Field types with values at the limits of their range.
+        NumericCase = struct( ...
+            "int32", struct("Type", "int32", "Values", [int32(0); -1; 1; intmin("int32"); intmax("int32")]), ...
+            "int64", struct("Type", "int64", "Values", [int64(0); -1; 1; intmin("int64"); intmax("int64")]), ...
+            "uint32", struct("Type", "uint32", "Values", [uint32(0); 1; intmax("uint32")]), ...
+            "uint64", struct("Type", "uint64", "Values", [uint64(0); 1; intmax("uint64")]), ...
+            "sint32", struct("Type", "sint32", "Values", [int32(0); -1; 1; intmin("int32"); intmax("int32")]), ...
+            "sint64", struct("Type", "sint64", "Values", [int64(0); -1; 1; intmin("int64"); intmax("int64")]), ...
+            "bool", struct("Type", "bool", "Values", [true; false; true]), ...
+            "enum", struct("Type", "enum", "Values", int32([0; 5; -1])), ...
+            "fixed32", struct("Type", "fixed32", "Values", [uint32(0); intmax("uint32")]), ...
+            "fixed64", struct("Type", "fixed64", "Values", [uint64(0); intmax("uint64")]), ...
+            "sfixed32", struct("Type", "sfixed32", "Values", [intmin("int32"); intmax("int32")]), ...
+            "sfixed64", struct("Type", "sfixed64", "Values", [intmin("int64"); intmax("int64")]), ...
+            "float", struct("Type", "float", "Values", single([0; -1.5; pi; Inf; realmax("single")])), ...
+            "double", struct("Type", "double", "Values", [0; -1.5; pi; -Inf; realmax; realmin]))
+    end
+
+    methods (TestClassSetup)
+        function addToolboxToPath(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            projectFolder = fileparts(fileparts(mfilename("fullpath")));
+            testCase.applyFixture(PathFixture(fullfile(projectFolder, "toolbox")));
+        end
+    end
+
+    methods (Test)
+        function encodesVarintsOfEncodingGuide(testCase)
+            testCase.verifyEqual(protogen.runtime.encodeVarints(uint64(1)), uint8(1));
+            testCase.verifyEqual(protogen.runtime.encodeVarints(uint64(150)), uint8([150 1]));
+            testCase.verifyEqual(protogen.runtime.encodeVarints(uint64(300)), uint8([172 2]));
+            testCase.verifyEqual(protogen.runtime.encodeVarints(intmax("uint64")), uint8([255 * ones(1, 9), 1]));
+        end
+
+        function varintsOfEveryLengthSurviveRoundTrip(testCase)
+            % The limits of every length of 1 to 10 bytes, in one sequence.
+            exponents = 7 * (1:9);
+            values = [uint64(0), bitshift(uint64(1), exponents) - 1, bitshift(uint64(1), exponents), ...
+                intmax("uint64")];
+
+            bytes = protogen.runtime.encodeVarints(values);
+
+            testCase.verifyNumElements(bytes, 1 + sum(1:9) + sum(2:10) + 10);
+            testCase.verifyEqual(protogen.runtime.decodeVarints(bytes), values');
+        end
+
+        function emptyInputYieldsEmptyOutput(testCase)
+            testCase.verifyEqual(protogen.runtime.encodeVarints(zeros(1, 0, "uint64")), zeros(1, 0, "uint8"));
+            testCase.verifyEqual(protogen.runtime.decodeVarints(zeros(1, 0, "uint8")), zeros(0, 1, "uint64"));
+            testCase.verifyEqual(protogen.runtime.decodeValues(zeros(1, 0, "uint8"), "sint64"), zeros(0, 1, "int64"));
+            testCase.verifyEqual(protogen.runtime.decodeValues(zeros(1, 0, "uint8"), "double"), zeros(0, 1));
+        end
+
+        function zigzagFollowsEncodingGuide(testCase)
+            values = [int64(0), -1, 1, -2, 2147483647, -2147483648, intmax("int64"), intmin("int64")];
+            expected = [uint64(0), 1, 2, 3, 4294967294, 4294967295, intmax("uint64") - 1, intmax("uint64")];
+
+            encoded = protogen.runtime.encodeZigzag(values);
+
+            testCase.verifyEqual(encoded, expected);
+            testCase.verifyEqual(protogen.runtime.decodeZigzag(encoded), values);
+        end
+
+        function numericValuesSurviveRoundTrip(testCase, NumericCase) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            bytes = protogen.runtime.encodeValues(NumericCase.Values, NumericCase.Type);
+
+            testCase.verifyEqual(protogen.runtime.decodeValues(bytes, NumericCase.Type), NumericCase.Values);
+        end
+
+        function negativeInt32TakesTenBytes(testCase)
+            % Negative int32 values are sign-extended to 64 bits.
+            bytes = protogen.runtime.encodeValues(int32(-1), "int32");
+
+            testCase.verifyEqual(bytes, uint8([255 * ones(1, 9), 1]));
+        end
+
+        function splitsFieldsOfAllWireTypes(testCase)
+            bytes = [ ...
+                protogen.runtime.writeScalar(uint8(8), 150, "int32"), ...
+                protogen.runtime.writeScalar(uint8(18), "testing", "string"), ...
+                protogen.runtime.writeScalar(uint8(25), 1.5, "double"), ...
+                protogen.runtime.writeScalar(uint8(37), single(2), "float"), ...
+                protogen.runtime.writeDelimited(uint8(42), zeros(1, 0, "uint8"))];
+
+            [numbers, wireTypes, idxStarts, idxEnds] = protogen.runtime.splitFields(bytes);
+
+            testCase.verifyEqual(numbers, [1; 2; 3; 4; 5]);
+            testCase.verifyEqual(wireTypes, [0; 2; 1; 5; 2]);
+            % The empty payload of field 5 would start behind the last byte.
+            testCase.verifyEqual(idxStarts, [2; 6; 14; 23; 29]);
+            testCase.verifyEqual(idxEnds, [3; 12; 21; 26; 28]);
+            % The example of the encoding guide: field 2 holds "testing".
+            testCase.verifyEqual(bytes(4:12), uint8([18 7 116 101 115 116 105 110 103]));
+        end
+
+        function splitFieldsHandlesManyFields(testCase)
+            nFields = 5000;
+            bytes = protogen.runtime.writeUnpacked(uint8(8), (1:nFields)', "uint32");
+
+            [numbers, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(bytes);
+
+            testCase.verifyEqual(numbers, ones(nFields, 1));
+            values = protogen.runtime.readRepeated(bytes, idxStarts, idxEnds, zeros(nFields, 1), "uint32");
+            testCase.verifyEqual(values, uint32(1:nFields)');
+        end
+
+        function malformedInputIsRejected(testCase)
+            splitFields = @protogen.runtime.splitFields;
+
+            testCase.verifyError(@() splitFields(uint8(8)), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([10 5 1])), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([0 1])), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([11 1])), "protobuf:wire:malformed");
+            testCase.verifyError(@() protogen.runtime.decodeVarints(uint8([1 128])), "protobuf:wire:malformed");
+            testCase.verifyError(@() protogen.runtime.decodeValues(uint8([1 2 3]), "fixed32"), ...
+                "protobuf:wire:malformed");
+        end
+
+        function gathersRangesInOrder(testCase)
+            bytes = uint8(1:10);
+
+            gathered = protogen.runtime.gatherBytes(bytes, [2; 9; 6], [3; 8; 6]);
+
+            testCase.verifyEqual(gathered, uint8([2 3 6]));
+        end
+
+        function textIsWrittenAsUtf8(testCase)
+            bytes = protogen.runtime.writeScalar(uint8(10), "ß世", "string");
+
+            testCase.verifyEqual(bytes, uint8([10 5 195 159 228 184 150]));
+            testCase.verifyEqual(protogen.runtime.readScalar("", bytes, 3, 7, 2, "string"), "ß世");
+        end
+    end
+end

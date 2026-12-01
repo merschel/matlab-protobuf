@@ -1,0 +1,37 @@
+// Test schema in edition 2023 with features on file, message and field level.
+edition = "2023";
+
+package demo.modern;
+
+option features.enum_type = CLOSED;
+
+enum Shape {
+  SHAPE_UNSPECIFIED = 0;
+  SHAPE_ROUND = 1;
+}
+
+enum OpenShape {
+  option features.enum_type = OPEN;
+  OPEN_SHAPE_UNSPECIFIED = 0;
+  OPEN_SHAPE_ROUND = 1;
+}
+
+message Modern {
+  // Explicit presence is the default of the edition.
+  int32 explicit = 1;
+  int32 implicit = 2 [features.field_presence = IMPLICIT];
+  string needed = 3 [features.field_presence = LEGACY_REQUIRED];
+  repeated int32 packed = 4;
+  repeated int32 expanded = 5 [features.repeated_field_encoding = EXPANDED];
+  Part delimited = 6 [features.message_encoding = DELIMITED];
+  Part prefixed = 7;
+  repeated Part parts = 8 [features.message_encoding = DELIMITED];
+  Shape shape = 9;
+  OpenShape open_shape = 10;
+  string with_default = 11 [default = "fallback"];
+
+  message Part {
+    int32 size = 1 [features.field_presence = IMPLICIT];
+    string label = 2 [features.field_presence = IMPLICIT];
+  }
+}

@@ -1,0 +1,169 @@
+# matlab-protobuf
+
+Protocol Buffers for MATLAB: a code generator (`protogen.generate`) that turns `.proto` files into
+plain MATLAB code, and the runtime that this code calls. The generated code must run with base
+MATLAB only: no Java, no Python, no MEX, no toolboxes. Target release is R2022b or newer.
+
+README.md describes the user-facing behaviour. This file is about working on the code.
+
+## Commands
+
+Run from the project root in MATLAB.
+
+| Task | Command |
+|---|---|
+| Code Analyzer and all tests | `buildtool` |
+| Only the tests | `buildtool test` |
+| One test class | `runtests("tests/GeneratorTest.m")` |
+| Create the descriptor classes again | see "Descriptor classes" below |
+| Create the reference files again | `python tests/tools/make_reference.py` (see below) |
+
+The tests add `toolbox` to the path with a `PathFixture`. Do not call `addpath` in code or tests;
+the Code Analyzer configuration in `resources/` rejects it.
+
+## Layout
+
+```
+toolbox/+protogen/
+  generate.m          public entry point
+  plugin.m            answers the request of protoc when it runs the generator as a plugin
+  +internal/          generator: descriptor model, feature resolution, code emitters
+  +runtime/           functions that generated code calls; copied into every output
+  +descriptor/        GENERATED from google/protobuf/descriptor.proto, do not edit
+toolbox/bin/          protoc-gen-matlab (sh) and protoc-gen-matlab.cmd: what protoc starts
+tests/
+  GeneratorTest.m     generates code for tests/protos and compares with tests/reference
+  RuntimeTest.m       runtime functions against the encoding guide
+  protos/             test schemas and one *.textproto message per reference file
+  reference/          binary and JSON files written by the Python library, committed
+  tools/make_reference.py
+resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
+.github/workflows/ci.yml                   buildtool on three systems, tests with R2022b
+.github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
+build/                not committed; may hold build/protoc-<version>/bin/protoc
+```
+
+## How the generator works
+
+1. `generate` lets `protoc` write a descriptor set (`--include_imports --descriptor_set_out`).
+   `protoc` does all parsing and name resolution; there is no proto parser here.
+2. `readDescriptorSet` decodes it with the classes in `protogen.descriptor`. If they are missing,
+   `bootstrapDescriptorSet` takes over, a reader written by hand that knows just enough to
+   generate them.
+3. `collectTypes` flattens messages, enums and services into one list with their MATLAB names.
+   Nested names are joined (`Outer.Inner` becomes class `OuterInner`).
+4. `describeFields` turns each field into the facts the emitters need (presence, packing, group
+   encoding, closed enum, map, tags, default expression).
+5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string
+   columns. `generate` writes them and copies the runtime.
+
+**Plugin.** `protoc --matlab_out=...` starts `toolbox/bin/protoc-gen-matlab`. The script stores
+the `CodeGeneratorRequest` from standard input in a file, starts `matlab -batch` with
+`protogen.plugin` and prints the `CodeGeneratorResponse` that it wrote. `plugin` turns the request
+into a descriptor set (the proto files are field 15 instead of field 1), calls `generate` into a
+temporary folder and packs the written files. Request and response are read and written with the
+runtime functions; there are no generated classes for `plugin.proto`. A new edition also needs the
+`maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet. Called with `matlab-batch` in
+`PROTOGEN_MATLAB`, the scripts leave out `-batch`.
+
+**Features.** The generator thinks in the features of editions (`fileFeatures`,
+`resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`
+and proto3 `optional` are mapped in `describeFields`. Only the six features that affect the
+encoding matter. Editions 2023 (1000), 2024 (1001) and 2026 (1002) share their defaults. A new
+edition is added in `fileFeatures` after checking its `edition_defaults` in `descriptor.proto`.
+
+**Runtime copy.** `copyRuntime` copies `+runtime` into the output and replaces the text
+`protogen.runtime` by the target namespace. Runtime files must therefore refer to each other
+only as `protogen.runtime.<name>` (in `import` lines), never by another spelling.
+`typeRegistry.m` is a template that `emitRegistry` overwrites in the output.
+
+**Generated code.** A message is a struct; its class has static methods `new`, `decode`,
+`encode`, `toJson`, `fromJson`, `schema`. `decode` calls `splitFields` once and then selects the
+occurrences of each field (`numbers == N`) instead of looping over the wire, so repeated fields
+are decoded in one vectorized call. Unset fields with presence are `[]`. Every message has the
+field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
+
+**JSON.** `jsonParse` returns a tree: objects are structs with `keys` and `values`, strings are
+string scalars, numbers are char rows with the original text, arrays are cells. Arrays of only
+numbers or only plain strings stay one text (`numbers`, `texts`) so that millions of values are
+converted in one call; `jsonElements` expands them. `jsondecode` is not used, because it renames
+keys and rounds 64-bit integers. The JSON methods are driven by `schema()`, not by generated code.
+
+## Workflows
+
+**After changing an emitter or the runtime**, create the descriptor classes again, because they
+are generated code and a test compares them:
+
+```matlab
+protogen.generate("google/protobuf/descriptor.proto", OutputFolder="toolbox", ...
+    Namespace="protogen.descriptor", RuntimeNamespace="protogen.runtime", ...
+    Protoc=fullfile(pwd, "build", "protoc-36.2", "bin", "protoc"));
+```
+
+Use the `protoc` version named in `tests/reference/descriptor-protoc.txt`, or update that file.
+
+**After changing a file in `tests/protos`**, run `tests/tools/make_reference.py` with a Python
+that has the `protobuf` package matching the `protoc` version, and commit `tests/reference`.
+Set `PROTOC` if the right `protoc` is not on the path. Map entries may change their order between
+library versions; that is not an error.
+
+**CI.** The MATLAB actions license only the MATLAB that they start themselves. The second MATLAB
+of `protocRunsPlugin` therefore needs a batch licensing token in the secret `MLM_LICENSE_TOKEN`;
+without it the test is skipped, and the scripts in `toolbox/bin` are not run by the CI at all.
+The runners download the `protoc` named in `tests/reference/descriptor-protoc.txt`, so
+changing that file also changes the version in the CI. The tests must keep running with R2022b:
+no test fixtures or functions that are newer.
+
+**protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
+`build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.
+
+## Style
+
+The machine-checkable rules are in `resources/codeAnalyzerConfiguration.json`; `buildtool check`
+must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). Beyond that:
+
+- Indent the whole content of every function by one level: help text, `arguments`, code. This
+  also holds for function files and for code that the generator writes.
+- Every function that takes inputs has an `arguments` block. No empty `arguments` blocks.
+  Nested functions cannot have one (MATLAB rejects it).
+- Inside a namespace, call other functions through specific imports
+  (`import protogen.runtime.readScalar`), no wildcard imports. Tests call fully qualified names.
+- `string` and double quotes; `char` only where text is cut at positions or is large (the JSON
+  parser), with a comment saying so.
+- Names: lowerCamelCase; `n...` for counts, `idx...` for indices, `is`/`has...` for logicals; no
+  `i`/`j`; no variable named like a built-in (`input`, `values`, `methods`, `count`, ...).
+- Errors carry three-part identifiers: `protobuf:wire:malformed`, `protobuf:message:...`,
+  `protobuf:json:...`, `protobuf:enum:...` in the runtime, `protogen:generate:...` and
+  `protogen:protoc:...` in the generator.
+- H1 line `%NAME  Summary.`, comments in English, no commented-out code. Every source file
+  carries `% Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause`.
+- Preallocate; collect pieces in a cell and concatenate once instead of growing arrays in loops.
+- Tests are `matlab.unittest.TestCase` classes. `TestParameter` properties are UpperCamelCase, so
+  the method argument of the same name needs
+  `%#ok<naming.variable.casing> must match the name of the TestParameter property`.
+
+## Pitfalls that already cost time
+
+- `struct("field", value)` creates a struct *array* if `value` is a cell or struct array. Assign
+  fields one by one, or wrap the value in `{}`.
+- `repelem(x, n)` returns a row for scalar `x`; use `repelem(x, n, 1)` for a column.
+- Integer arithmetic saturates instead of overflowing. Never rely on wrap-around; `bitshift`
+  drops bits, `cast` saturates.
+- `typecast` needs a vector and fails on some empties; see `reinterpret` in `decodeValues`.
+- A file that imports a function which does not exist yet does not parse. Tests therefore call
+  generated code with qualified names, never through `import`.
+- `Edition` and other descriptor enums are closed (proto2). A number that the committed
+  descriptor classes do not name lands in `unknownFields`, see `editionOfUnknownFields`.
+- Key and value of a map entry are always written, even at their default value; other
+  implementations do the same and byte comparisons depend on it.
+- `join` of an empty string array is not `""`; build padding with `repmat` of chars.
+- Regular expressions live in MATLAB strings unescaped: write `"\d"`, not `"\\d"`.
+
+- The start script of MATLAB sets the environment variable `MATLAB_COMMAND`, and a process that
+  MATLAB starts on Linux inherits it. Do not use that name for anything else.
+
+## Not supported (do not assume it works)
+
+gRPC or any transport, access to proto2 extensions by name, custom options (including the JSON
+name of enum values of edition 2026), merging of repeated occurrences of a singular message,
+proto2 default values at runtime (an unset field is `[]`).

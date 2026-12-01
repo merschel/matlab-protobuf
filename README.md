@@ -1,0 +1,211 @@
+# matlab-protobuf
+
+[![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
+
+Protocol Buffers for MATLAB: a code generator that turns `.proto` files into plain MATLAB code,
+and the runtime that this code needs.
+
+The generated code has no dependencies: no Java, no Python, no MEX files and no toolboxes. The
+folder that the generator writes can be passed on as is and works wherever MATLAB runs.
+
+> **Status: work in progress.** Binary encoding and JSON mapping are tested against the Python
+> library of protocol buffers. The generated API may still change.
+
+## Requirements
+
+- MATLAB R2022b or newer
+- [`protoc`](https://protobuf.dev/installation/), the protocol buffer compiler — only for
+  generating code, not for using the generated code
+
+## Usage
+
+```matlab
+addpath("path/to/matlab-protobuf/toolbox")
+protogen.generate("person.proto", OutputFolder="generated");
+```
+
+For this file
+
+```proto
+syntax = "proto3";
+package com.example;
+
+message Person {
+  string name = 1;
+  repeated int32 lucky_numbers = 2;
+  optional uint32 age = 3;
+  map<string, string> tags = 4;
+}
+```
+
+the generator writes `generated/+com/+example/Person.m` and the runtime functions in
+`generated/+com/+example/+runtime`. Then:
+
+```matlab
+addpath("generated")
+
+person = com.example.Person.new();      % struct with all fields at their default value
+person.name = "Ada";
+person.lucky_numbers = [7 13];
+person.tags("role") = "engineer";
+
+bytes = com.example.Person.encode(person);   % uint8 row
+person = com.example.Person.decode(bytes);
+
+text = com.example.Person.toJson(person, PrettyPrint=true);
+person = com.example.Person.fromJson(text);
+```
+
+A message is a struct; its class only holds the functions that create, read and write it. The
+help text of every generated class lists the fields with their types (`help com.example.Person`).
+
+| Method | Purpose |
+|---|---|
+| `new()` | message with all fields at their default value |
+| `decode(bytes)` / `encode(message)` | binary encoding |
+| `fromJson(text)` / `toJson(message)` | [JSON mapping](https://protobuf.dev/programming-guides/json/) of protocol buffers |
+| `schema()` | description of the message and its fields |
+
+Options of `protogen.generate`:
+
+| Option | Meaning |
+|---|---|
+| `OutputFolder` | folder that receives the namespace folders (default: current folder) |
+| `Namespace` | MATLAB namespace that replaces the proto package, e.g. `"myapp.pb"` |
+| `RuntimeNamespace` | namespace that receives the runtime functions (default: `<Namespace>.runtime`) |
+| `ProtoPath` | folders in which `protoc` searches for imports |
+| `Protoc` | command that starts `protoc` (default: found automatically) |
+| `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc` |
+
+### As a plugin of `protoc`
+
+`protoc` can also call the generator, as it does for other languages:
+
+```sh
+export PATH="$PATH:path/to/matlab-protobuf/toolbox/bin"
+protoc --matlab_out=generated person.proto
+```
+
+Without changing the `PATH`, name the script with
+`--plugin=protoc-gen-matlab=path/to/matlab-protobuf/toolbox/bin/protoc-gen-matlab` (on Windows
+`protoc-gen-matlab.cmd`).
+
+- The script starts MATLAB for every call of `protoc`, which takes some seconds, so MATLAB and a
+  license are needed where the code is generated. It uses the command in the environment variable
+  `PROTOGEN_MATLAB`, else `matlab` from the `PATH`, else on macOS the newest MATLAB in
+  `/Applications`. In a build pipeline that licenses MATLAB with a batch licensing token, set
+  `PROTOGEN_MATLAB=matlab-batch`. The MATLAB actions of GitHub license only the MATLAB that they
+  start themselves, so without such a token the plugin does not run there; use a descriptor set
+  instead, see below.
+- The output is that of `protogen.generate`: the classes of the named files and of the files they
+  import, and the runtime functions. Name all proto files of a project in one call of `protoc`,
+  because the runtime lists the types of one call. With `buf`, that is `strategy: all`.
+- Options follow `--matlab_opt=` or precede the folder, separated by commas:
+  `--matlab_out=namespace=myapp.pb,runtime_namespace=myapp.runtime:generated`. They are the
+  options `Namespace` and `RuntimeNamespace` from above.
+- The Windows script has not been run yet.
+
+To generate without MATLAB, e.g. in a build pipeline, let `protoc` write a descriptor set there
+and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB is available.
+
+## How proto types appear in MATLAB
+
+| proto | MATLAB |
+|---|---|
+| `double`, `float` | `double`, `single` |
+| `int32`, `sint32`, `sfixed32` | `int32` |
+| `int64`, `sint64`, `sfixed64` | `int64` |
+| `uint32`, `fixed32` / `uint64`, `fixed64` | `uint32` / `uint64` |
+| `bool` | `logical` |
+| `string` | string scalar |
+| `bytes` | `uint8` row |
+| enum | `int32` number; the enum class converts with `toName`, `fromName` and `values` |
+| message | struct, `[]` if not set |
+| field with presence, member of a `oneof` | value, `[]` if not set |
+| `repeated` number, bool, enum | column of the class above |
+| `repeated string` | string column |
+| `repeated bytes` | cell column of `uint8` rows |
+| `repeated` message | struct column |
+| `map<K, V>` | `dictionary`; `bytes` values are cells |
+| service | class with `rpcs()`, which lists the methods and their message classes |
+
+64-bit integers keep all their digits, also in JSON, because they are never converted to
+`double`.
+
+Nested types become classes whose name joins the names of the enclosing messages: the message
+`Outer.Inner` is the class `OuterInner`.
+
+Every message has the additional field `unknownFields`. It keeps the encoding of fields that the
+schema does not know, so that they are written back unchanged.
+
+## Supported
+
+- **Syntax:** proto2, proto3 and the editions 2023, 2024 and 2026. The generator works with the
+  features of editions internally and treats proto2 and proto3 as fixed sets of features.
+  The editions 2024 and 2026 kept the defaults of the features that decide about the encoding;
+  what they added (naming style, symbol visibility, size limits) is checked by `protoc` itself
+  and does not change the generated code. `protoc` must know the edition of your files: 27.0 for
+  2023, 32.0 for 2024, 36.0 for 2026.
+- **Fields:** all scalar types, enums, nested and recursive messages, imports, `repeated` fields
+  (packed and expanded, both accepted when reading), `optional`, `required`, `oneof`, maps,
+  groups and the delimited message encoding.
+- **Enums:** open and closed. A number that a closed enum does not name is kept as unknown
+  field, as the specification demands.
+- **Unknown fields** are preserved. This includes proto2 extensions, which have no fields of
+  their own.
+- **JSON:** the complete mapping including the well-known types `Timestamp`, `Duration`,
+  `FieldMask`, `Struct`, `Value`, `ListValue`, `Any` and the wrappers.
+- **Services:** described by a class per service; no transport.
+
+Not supported:
+
+- gRPC or any other transport for services
+- access to proto2 extensions by name (they survive as unknown fields)
+- default values of proto2 fields: an unset field is `[]`; the help text of the class shows the
+  default of the schema
+- several occurrences of a singular embedded message are not merged; the last one counts
+- options of your own (custom options) are not evaluated; this includes the JSON name of enum
+  values that edition 2026 allows to set with `(pb.enumvalue.json).string`
+
+## Performance
+
+Repeated numeric fields are decoded and encoded without loops over the values. A packed field
+with five million `sint64` values takes about half a second in each direction on a current
+laptop.
+
+## Development
+
+`buildtool` runs the Code Analyzer and the tests. GitHub Actions runs it on Linux, Windows and
+macOS with the latest MATLAB, and the tests alone with R2022b (`.github/workflows/ci.yml`).
+
+- `tests/GeneratorTest.m` generates code for the schemas in `tests/protos` and compares it with
+  the files in `tests/reference`. These were written by the Python library of protocol buffers
+  (`tests/tools/make_reference.py`); the generated code must decode them, write the same bytes
+  and read the reference JSON.
+- `protocRunsPlugin` lets `protoc` run `toolbox/bin/protoc-gen-matlab`, which starts a second
+  MATLAB and takes about 15 seconds. On GitHub Actions it is skipped, unless the repository has a
+  [batch licensing token](https://www.mathworks.com/support/batch-tokens.html) in the secret
+  `MLM_LICENSE_TOKEN`.
+- The schemas in the editions 2024 and 2026 need `protoc` 32 and 36. The tests prefer a `protoc`
+  that is unpacked to `build/protoc-<version>/bin` (the folder `build` is not committed) to the
+  installed one, and skip what the `protoc` they find is too old for.
+- The generator reads the schema that `protoc` provides with classes that it generated itself
+  from `google/protobuf/descriptor.proto` (`toolbox/+protogen/+descriptor`). After a change of
+  the generator or a new version of `protoc`, create them again, note the version of `protoc` in
+  `tests/reference/descriptor-protoc.txt` and commit the result:
+
+  ```matlab
+  protogen.generate("google/protobuf/descriptor.proto", OutputFolder="toolbox", ...
+      Namespace="protogen.descriptor", RuntimeNamespace="protogen.runtime");
+  ```
+
+  If these classes are missing, a small reader written by hand takes over
+  (`protogen.internal.bootstrapDescriptorSet`), which knows just enough to generate them.
+
+## License
+
+BSD 3-Clause, see [LICENSE](LICENSE). The generated code may be used under any terms; the copied
+runtime functions keep their license notice.
+
+MATLAB is a registered trademark of The MathWorks, Inc. This project is not affiliated with or
+endorsed by MathWorks.

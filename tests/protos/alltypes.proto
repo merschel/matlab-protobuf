@@ -1,0 +1,82 @@
+// Test schema with every kind of field that the generator supports.
+syntax = "proto3";
+
+package demo.alltypes;
+
+import "google/protobuf/timestamp.proto";
+
+enum Color {
+  COLOR_UNSPECIFIED = 0;
+  COLOR_RED = 1;
+  COLOR_BLUE = 5;
+}
+
+message AllTypes {
+  message Nested {
+    int32 id = 1;
+    string label = 2;
+    repeated Nested children = 3;
+  }
+  enum Mode {
+    MODE_UNSPECIFIED = 0;
+    MODE_FAST = 1;
+    MODE_SLOW = -1;
+  }
+
+  double f_double = 1;
+  float f_float = 2;
+  int32 f_int32 = 3;
+  int64 f_int64 = 4;
+  uint32 f_uint32 = 5;
+  uint64 f_uint64 = 6;
+  sint32 f_sint32 = 7;
+  sint64 f_sint64 = 8;
+  fixed32 f_fixed32 = 9;
+  fixed64 f_fixed64 = 10;
+  sfixed32 f_sfixed32 = 11;
+  sfixed64 f_sfixed64 = 12;
+  bool f_bool = 13;
+  string f_string = 14;
+  bytes f_bytes = 15;
+  Color f_color = 16;
+  Mode f_mode = 17;
+  Nested f_nested = 18;
+  google.protobuf.Timestamp f_time = 19;
+
+  repeated double r_double = 31;
+  repeated float r_float = 32;
+  repeated int32 r_int32 = 33;
+  repeated int64 r_int64 = 34;
+  repeated uint32 r_uint32 = 35;
+  repeated uint64 r_uint64 = 36;
+  repeated sint32 r_sint32 = 37;
+  repeated sint64 r_sint64 = 38;
+  repeated fixed32 r_fixed32 = 39;
+  repeated fixed64 r_fixed64 = 40;
+  repeated sfixed32 r_sfixed32 = 41;
+  repeated sfixed64 r_sfixed64 = 42;
+  repeated bool r_bool = 43;
+  repeated string r_string = 44;
+  repeated bytes r_bytes = 45;
+  repeated Color r_color = 46;
+  repeated Nested r_nested = 47;
+  repeated int32 r_unpacked = 48 [packed = false];
+
+  optional int32 o_int32 = 61;
+  optional string o_string = 62;
+  optional bool o_bool = 63;
+
+  oneof choice {
+    uint32 c_uint32 = 71;
+    string c_string = 72;
+    Nested c_nested = 73;
+    Color c_color = 74;
+  }
+
+  map<string, int32> m_counts = 81;
+
+  // A field number that needs a tag of several bytes.
+  int32 f_far = 100000;
+  // A MATLAB keyword as field name.
+  int32 end = 90;
+}

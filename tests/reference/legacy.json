@@ -1,0 +1,37 @@
+{
+  "id": "abc",
+  "count": 0,
+  "level": "LEVEL_LOW",
+  "levels": [
+    "LEVEL_HIGH",
+    "LEVEL_LOW"
+  ],
+  "expanded": [
+    1,
+    -2,
+    300
+  ],
+  "packed": [
+    4,
+    5
+  ],
+  "position": {
+    "x": 1.5,
+    "y": -2.0
+  },
+  "step": [
+    {
+      "name": "one"
+    },
+    {}
+  ],
+  "child": {
+    "id": "inner",
+    "position": {
+      "x": 0.0
+    }
+  },
+  "picked": "LEVEL_HIGH",
+  "payload": "AQI=",
+  "[demo.legacy.note]": "extended"
+}

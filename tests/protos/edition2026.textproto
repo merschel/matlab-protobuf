@@ -1,0 +1,9 @@
+explicit: 0
+implicit: 5
+packed: [1, 2, 3]
+expanded: [4, 5]
+delimited { size: 3 label: "d" }
+prefixed { size: 4 label: "" }
+shape: SHAPE_ROUND
+hidden { value: 9 }
+counts { key: "a" value: -9223372036854775808 }

@@ -1,0 +1,66 @@
+#!/bin/sh
+# protoc-gen-matlab  Plugin that lets protoc write MATLAB code.
+#
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+#
+# Usage, with this folder on the PATH:
+#   protoc --matlab_out=generated person.proto
+# or without:
+#   protoc --plugin=protoc-gen-matlab=/path/to/toolbox/bin/protoc-gen-matlab \
+#       --matlab_out=generated person.proto
+#
+# protoc writes a CodeGeneratorRequest to the standard input of this script and
+# reads a CodeGeneratorResponse from its standard output. MATLAB cannot read
+# binary data from standard input, so both travel through temporary files, see
+# protogen.plugin.
+#
+# The script starts MATLAB with the command in the environment variable
+# PROTOGEN_MATLAB, else with matlab from the PATH, else with the newest MATLAB
+# in /Applications (macOS). PROTOGEN_MATLAB may name matlab-batch, the program
+# that licenses MATLAB with a batch licensing token in build pipelines. The
+# variable is not called MATLAB_COMMAND, because the start script of MATLAB
+# sets a variable of that name, which protoc started from MATLAB would inherit.
+set -eu
+
+toolbox=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+
+matlab=${PROTOGEN_MATLAB:-}
+if [ -z "$matlab" ]; then
+    if command -v matlab >/dev/null 2>&1; then
+        matlab=matlab
+    else
+        for candidate in /Applications/MATLAB_R*.app/bin/matlab; do
+            if [ -x "$candidate" ]; then
+                matlab=$candidate
+            fi
+        done
+    fi
+fi
+if [ -z "$matlab" ]; then
+    echo "protoc-gen-matlab: MATLAB was not found. Put matlab on the PATH or set PROTOGEN_MATLAB." >&2
+    exit 1
+fi
+
+workFolder=$(mktemp -d "${TMPDIR:-/tmp}/protoc-gen-matlab.XXXXXX")
+trap 'rm -rf "$workFolder"' EXIT
+PROTOGEN_REQUEST="$workFolder/request.binpb"
+PROTOGEN_RESPONSE="$workFolder/response.binpb"
+export PROTOGEN_REQUEST PROTOGEN_RESPONSE
+
+cat > "$PROTOGEN_REQUEST"
+# The file names travel through the environment, so that they need no quoting.
+statement="protogen.plugin(getenv('PROTOGEN_REQUEST'), getenv('PROTOGEN_RESPONSE'))"
+# matlab-batch takes the statement as last argument, without the option -batch.
+case $(basename -- "$matlab") in
+    matlab-batch*) batchOption='' ;;
+    *) batchOption='-batch' ;;
+esac
+# Standard output is the response, so what MATLAB prints must not get there. It
+# is only shown if MATLAB fails; a startup.m may print a lot on every start.
+# batchOption is not quoted, so that it vanishes if it is empty.
+if ! "$matlab" -sd "$toolbox" $batchOption "$statement" \
+    < /dev/null > "$workFolder/matlab.log" 2>&1; then
+    cat "$workFolder/matlab.log" >&2
+    exit 1
+fi
+cat "$PROTOGEN_RESPONSE"
