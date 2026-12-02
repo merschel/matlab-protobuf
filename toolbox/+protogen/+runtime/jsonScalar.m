@@ -111,32 +111,72 @@ function value = integerOf(node, className, type)
         invalid(node, type);
     end
     digits = string(node);
-    if ~isempty(regexp(digits, "^-?\d+$", "once"))
-        % Plain integers are read with 64 bits, so that no digit is lost.
-        if className == "uint64" || (className == "uint32" && ~startsWith(digits, "-"))
-            wide = sscanf(digits, "%lu");
-            isExact = compose("%u", wide) == regexprep(digits, "^0+(?=\d)", "");
-        else
-            wide = sscanf(digits, "%ld");
-            isExact = compose("%d", wide) == regexprep(digits, "^(-?)0+(?=\d)", "$1") ...
-                || (wide == 0 && digits == "-0");
-        end
-        if ~isscalar(wide) || ~isExact
-            invalid(node, type);
-        end
-    else
+    if isempty(regexp(digits, "^-?\d+$", "once"))
         % Other notations such as 1e3 or 5.0 are valid if they are integral.
-        wide = str2double(digits);
-        if isnan(wide) || wide ~= fix(wide) || abs(wide) >= 2^53 ...
-                || isempty(regexp(digits, "^-?\d+(\.\d+)?([eE][+-]?\d+)?$", "once"))
+        % They are rewritten as plain digits, so that they keep all of them.
+        digits = plainDigits(digits);
+        if digits == ""
             invalid(node, type);
         end
+    end
+    % Plain integers are read with 64 bits, so that no digit is lost.
+    if className == "uint64" || (className == "uint32" && ~startsWith(digits, "-"))
+        wide = sscanf(digits, "%lu");
+        isExact = compose("%u", wide) == regexprep(digits, "^0+(?=\d)", "");
+    else
+        wide = sscanf(digits, "%ld");
+        isExact = compose("%d", wide) == regexprep(digits, "^(-?)0+(?=\d)", "$1") ...
+            || (wide == 0 && digits == "-0");
+    end
+    if ~isscalar(wide) || ~isExact
+        invalid(node, type);
     end
     value = cast(wide, className);
     % Integer conversions saturate, so a value that changed was out of range.
     if double(value) ~= double(wide) || (isinteger(wide) && cast(value, class(wide)) ~= wide)
         invalid(node, type);
     end
+end
+
+function digits = plainDigits(text)
+    %PLAINDIGITS  Integer in decimal or exponent notation as plain digits; "" if it is none.
+    %   "1.5e3" becomes "1500" and "-20.0" becomes "-20". A number with a
+    %   fraction, like "1.5" or "1e-1", yields "".
+
+    arguments
+        text (1,1) string
+    end
+
+    digits = "";
+    % Fraction and exponent match the empty text if they are missing, because
+    % regexp leaves out the token of a group that takes no part in the match.
+    tokens = regexp(text, "^(-?)(\d+)(\.\d+|)([eE][+-]?\d+|)$", "tokens", "once");
+    if isempty(tokens)
+        return
+    end
+    fraction = erase(tokens(3), ".");
+    mantissa = tokens(2) + fraction;
+    nShift = -strlength(fraction);
+    if strlength(tokens(4)) > 0
+        nShift = nShift + double(extractAfter(tokens(4), 1));
+    end
+    isZero = ~contains(mantissa, regexpPattern("[1-9]"));
+    if isZero
+        mantissa = "0";
+    elseif nShift > 20
+        % More digits than the largest 64-bit integer has; no need to write them out.
+        return
+    elseif nShift >= 0
+        mantissa = mantissa + string(repmat('0', 1, nShift));
+    else
+        % The digits behind the decimal point must all be zero.
+        nKept = strlength(mantissa) + nShift;
+        if nKept < 1 || contains(extractAfter(mantissa, nKept), regexpPattern("[1-9]"))
+            return
+        end
+        mantissa = extractBefore(mantissa, nKept + 1);
+    end
+    digits = tokens(1) + mantissa;
 end
 
 function bytes = decodeBase64(text)
@@ -147,7 +187,8 @@ function bytes = decodeBase64(text)
     end
 
     text = replace(replace(text, "-", "+"), "_", "/");
-    text = erase(text, "=");
+    % Padding only stands at the end; a = elsewhere is rejected below.
+    text = regexprep(text, "=+$", "");
     if ~isempty(regexp(text, "[^A-Za-z0-9+/]", "once")) || mod(strlength(text), 4) == 1
         invalid(text, "bytes");
     end
@@ -171,12 +212,13 @@ function invalid(node, type)
         shown = string(node);
     elseif islogical(node)
         shown = string(node);
-    elseif isempty(node)
-        shown = "null";
-    elseif iscell(node)
+    elseif iscell(node) || (isstruct(node) && ~isfield(node, "keys"))
+        % Arrays of numbers or plain strings arrive as a struct with one text.
         shown = "an array";
-    else
+    elseif isstruct(node)
         shown = "an object";
+    else
+        shown = "null";
     end
     throwAsCaller(MException("protobuf:json:invalidValue", ...
         "%s is not a valid JSON value for a field of the type %s.", shown, type));

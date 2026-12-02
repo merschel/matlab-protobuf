@@ -47,9 +47,18 @@ function tree = jsonParse(text)
     edges(idxStarts) = 1;
     edges(idxEnds + 1) = edges(idxEnds + 1) - 1;
     isInToken = cumsum(edges(1:end-1)) > 0;
-    idxBad = find(~isInToken & ~isspace(chars), 1);
+    % JSON knows four characters of white space; isspace knows more.
+    isWhite = chars == ' ' | chars == newline | chars == char(9) | chars == char(13);
+    idxBad = find(~isInToken & ~isWhite, 1);
     if ~isempty(idxBad)
         error("protobuf:json:malformed", "Unexpected character ""%s"" at position %d.", chars(idxBad), idxBad);
+    end
+    % Only strings can hold a control character, and there it must be escaped.
+    idxControl = find(isInToken & chars < ' ', 1);
+    if ~isempty(idxControl)
+        error("protobuf:json:malformed", ...
+            "The control character with the code %d at position %d must be escaped.", ...
+            double(chars(idxControl)), idxControl);
     end
     if nTokens == 0
         error("protobuf:json:malformed", "The JSON text is empty.");
@@ -220,7 +229,12 @@ function tree = jsonParse(text)
             %PARSESTRING  String of a token; escapes are resolved by jsondecode.
             token = chars(idxStarts(idxToken):idxEnds(idxToken));
             if any(token == '\')
-                value = string(jsondecode(token));
+                try
+                    value = string(jsondecode(token));
+                catch
+                    error("protobuf:json:malformed", "The string at position %d holds an invalid escape.", ...
+                        idxStarts(idxToken));
+                end
             else
                 value = string(token(2:end-1));
             end

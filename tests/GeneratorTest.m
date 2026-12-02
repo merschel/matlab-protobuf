@@ -533,6 +533,18 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 + """anyDuration"":{""@type"":""type.googleapis.com/google.protobuf.Duration"",""value"":""2s""}}");
         end
 
+        function fieldMaskMustReadBackUnchanged(testCase)
+            % fooBar would be written as fooBar and read back as foo_bar.
+            message = demo.wellknown.WellKnown.new();
+            for path = ["fooBar", "foo__bar", "foo_3"]
+                message.field_mask = struct("paths", path);
+                testCase.verifyError(@() demo.wellknown.WellKnown.toJson(message), "protobuf:json:invalidValue", ...
+                    path + " was written.");
+            end
+            testCase.verifyError(@() demo.wellknown.WellKnown.fromJson("{""fieldMask"": ""foo_bar""}"), ...
+                "protobuf:json:invalidValue");
+        end
+
         function readsTimestampWithOffset(testCase)
             text = "{""time"": ""2023-11-14T23:13:20.5+01:00""}";
 
@@ -584,6 +596,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(message.f_bytes, uint8([0 1 255]));
             testCase.verifyEmpty(message.f_nested);
             testCase.verifyEqual(message.r_float, single([Inf; 2.5]));
+            % Integers in exponent notation keep all digits of 64 bits.
+            large = demo.alltypes.AllTypes.fromJson("{""fUint64"": 1e19, ""fInt64"": ""9.223372036854775807e18"", " ...
+                + """fInt32"": 2.50e1, ""fSint64"": -0.0}");
+            testCase.verifyEqual(large.f_uint64, uint64(10000000000000000000));
+            testCase.verifyEqual(large.f_int64, intmax("int64"));
+            testCase.verifyEqual(large.f_int32, int32(25));
+            testCase.verifyEqual(large.f_sint64, int64(0));
         end
 
         function jsonRejectsInvalidInput(testCase)
@@ -604,6 +623,17 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() fromJson("{""fInt32"": 1"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""fInt32"": 1} x"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""rDouble"": [1,]}"), "protobuf:json:malformed");
+            % Padding inside base64 text, an invalid escape and a raw tab in a string.
+            testCase.verifyError(@() fromJson("{""fBytes"": ""QQ==QQ==""}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fString"": ""\q""}"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""fString"": ""a" + char(9) + "b""}"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""fInt64"": 1.5e0}"), "protobuf:json:invalidValue");
+            % The error names what arrived.
+            try
+                fromJson("{""fInt32"": [1, 2]}");
+            catch exception
+                testCase.verifySubstring(exception.message, "an array");
+            end
         end
 
         function jsonKnowsProtoNameOfRenamedField(testCase)

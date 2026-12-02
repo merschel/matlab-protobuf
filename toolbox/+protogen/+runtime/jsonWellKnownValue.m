@@ -124,6 +124,11 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             if ~isstring(node)
                 invalid(kind);
             end
+            if contains(node, "_")
+                % The JSON form holds no underscore; with one, the path
+                % would not be written back as it was read.
+                invalid(kind);
+            end
             if strlength(node) > 0
                 % Paths are read from lowerCamelCase: user.displayName -> user.display_name.
                 message.paths = regexprep(split(node, ","), "([A-Z])", "_${lower($1)}");

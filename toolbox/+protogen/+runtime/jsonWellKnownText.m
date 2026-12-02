@@ -91,7 +91,16 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             text = jsonJoin("[", elements, "]", isPretty, level + 1);
         case "FieldMask"
             % Paths are written in lowerCamelCase: user.display_name -> user.displayName.
-            paths = regexprep(string(message.paths(:)), "_([a-z])", "${upper($1)}");
+            snakePaths = string(message.paths(:));
+            paths = regexprep(snakePaths, "_([a-z])", "${upper($1)}");
+            % A path must read back as it was, which upper-case letters and
+            % underscores that are not followed by a letter do not.
+            isLossless = regexprep(paths, "([A-Z])", "_${lower($1)}") == snakePaths & ~contains(paths, "_");
+            if ~all(isLossless)
+                error("protobuf:json:invalidValue", ...
+                    "The path %s of a FieldMask has no JSON form that reads back unchanged.", ...
+                    snakePaths(find(~isLossless, 1)));
+            end
             text = jsonencode(join(paths, ","));
             if isempty(paths)
                 text = """""";

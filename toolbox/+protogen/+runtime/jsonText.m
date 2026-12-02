@@ -1,7 +1,7 @@
-function texts = jsonText(values, type, className)
+function texts = jsonText(values, type, className, typeName)
     %JSONTEXT  JSON text of the values of a scalar field.
     %
-    %   texts = jsonText(values, type, className) returns a string column with
+    %   texts = jsonText(values, type, className, typeName) returns a string column with
     %   the JSON text of every element of VALUES for the field type TYPE of the
     %   proto language, following the JSON mapping of protocol buffers:
     %
@@ -14,7 +14,10 @@ function texts = jsonText(values, type, className)
     %     bytes            base64 string; VALUES is a uint8 array (one value)
     %                      or a cell array of them
     %     enum             name of the value, looked up in the enum class
-    %                      CLASSNAME; a number without name stays a number
+    %                      CLASSNAME; a number without name stays a number.
+    %                      TYPENAME is the full proto name of the enum; it
+    %                      may be left out and only matters for
+    %                      google.protobuf.NullValue, which is written as null
     %
     %   See also protogen.runtime.jsonScalar, protogen.runtime.jsonWrite.
 
@@ -24,6 +27,7 @@ function texts = jsonText(values, type, className)
         values
         type (1,1) string
         className (1,1) string
+        typeName (1,1) string = ""
     end
 
     switch type
@@ -45,7 +49,9 @@ function texts = jsonText(values, type, className)
         case "bool"
             texts = string(logical(values(:)));
         case "enum"
-            if className == "google.protobuf.NullValue"
+            % The proto name, because the class has another name if
+            % struct.proto was generated with the option Namespace.
+            if typeName == "google.protobuf.NullValue"
                 texts = repmat("null", numel(values), 1);
                 return
             end
