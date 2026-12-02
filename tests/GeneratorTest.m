@@ -588,6 +588,14 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(message.f_int32, int32(3));
             testCase.verifyEqual(message.f_color, int32(0));
+            % In an array and in a map, the unknown name is left out; a zero
+            % in its place would be a value that nobody sent.
+            list = demo.alltypes.AllTypes.fromJson("{""rColor"": [""COLOR_RED"", ""COLOR_PINK"", ""COLOR_BLUE""]}", ...
+                IgnoreUnknownFields=true);
+            testCase.verifyEqual(list.r_color, int32([1; 5]));
+            map = demo.maps.Maps.fromJson("{""levels"": {""a"": ""LEVEL_LOW"", ""b"": ""LEVEL_HUGE""}}", ...
+                IgnoreUnknownFields=true);
+            testCase.verifyEqual(keys(map.levels), "a");
         end
 
         function serviceListsItsMethods(testCase)

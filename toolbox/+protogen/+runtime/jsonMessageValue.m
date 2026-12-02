@@ -97,11 +97,13 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         end
         nEntries = numel(node.keys);
         entries = struct("key", cell(nEntries, 1), "value", cell(nEntries, 1));
+        isSkipped = false(nEntries, 1);
         for idxEntry = 1:nEntries
             entries(idxEntry).key = keyValue(node.keys(idxEntry), field.keyType);
-            entries(idxEntry).value = singleValue(field.valueType, field.className, ...
+            [entries(idxEntry).value, isSkipped(idxEntry)] = singleValue(field.valueType, field.className, ...
                 node.values{idxEntry}, [], isIgnoringUnknown);
         end
+        entries = entries(~isSkipped);
         defaultValue = [];
         if field.valueType == "message"
             defaultValue = feval(field.className + ".new");
@@ -134,12 +136,15 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         end
         nElements = numel(node);
         elements = cell(nElements, 1);
+        isSkipped = false(nElements, 1);
         for idxElement = 1:nElements
-            elements{idxElement} = singleValue(field.type, field.className, node{idxElement}, [], isIgnoringUnknown);
+            [elements{idxElement}, isSkipped(idxElement)] = singleValue(field.type, field.className, ...
+                node{idxElement}, [], isIgnoringUnknown);
         end
+        elements = elements(~isSkipped);
         if field.type == "bytes"
             value = elements;
-        elseif nElements == 0
+        elseif isempty(elements)
             value = current;
         else
             value = vertcat(elements{:});
@@ -149,8 +154,10 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
     end
 end
 
-function value = singleValue(type, className, node, current, isIgnoringUnknown)
+function [value, isSkipped] = singleValue(type, className, node, current, isIgnoringUnknown)
     %SINGLEVALUE  Value of one message or scalar from its parsed JSON value.
+    %   ISSKIPPED is true for an unknown enum name that is ignored: VALUE is
+    %   then CURRENT, and an element of an array or a map is left out.
 
     arguments
         type (1,1) string
@@ -163,6 +170,7 @@ function value = singleValue(type, className, node, current, isIgnoringUnknown)
     import protogen.runtime.jsonMessageValue
     import protogen.runtime.jsonScalar
 
+    isSkipped = false;
     if type == "message"
         value = jsonMessageValue(className, node, isIgnoringUnknown);
     elseif type == "enum" && isempty(node) && isa(node, "double")
@@ -171,12 +179,13 @@ function value = singleValue(type, className, node, current, isIgnoringUnknown)
     elseif type == "enum" && isIgnoringUnknown && isstring(node)
         try
             value = jsonScalar(node, type, className);
-        catch
+        catch exception
+            if string(exception.identifier) ~= "protobuf:json:invalidValue"
+                rethrow(exception);
+            end
             % An unknown name of an enum leaves the field as it is.
             value = current;
-            if isempty(value)
-                value = int32(0);
-            end
+            isSkipped = true;
         end
     else
         value = jsonScalar(node, type, className);
