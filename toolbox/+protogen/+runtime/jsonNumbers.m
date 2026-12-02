@@ -12,6 +12,7 @@ function numbers = jsonNumbers(chars, type)
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
     arguments
+        % char, because the text may be large and sscanf reads it as it is.
         chars (1,:) char
         type (1,1) string
     end

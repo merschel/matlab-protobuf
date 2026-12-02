@@ -87,7 +87,6 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
     end
 
     import protogen.runtime.jsonElements
-    import protogen.runtime.jsonMessageValue
     import protogen.runtime.jsonNumbers
     import protogen.runtime.mapFromEntries
 

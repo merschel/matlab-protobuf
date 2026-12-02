@@ -51,6 +51,8 @@ function fields = describeFields(type, types)
         types (:,1) struct
     end
 
+    % The function calls itself for the entry message of a map field.
+    import protogen.internal.describeFields
     import protogen.internal.resolveFeatures
     import protogen.internal.valueOr
     import protogen.runtime.encodeVarints
@@ -135,7 +137,7 @@ function fields = describeFields(type, types)
                 enumValues = valueOr(referenced.descriptor, "value", struct.empty(0, 1));
                 field.enumNumbers = unique(reshape([enumValues.number], 1, []));
             elseif referenced.isMapEntry
-                entryFields = protogen.internal.describeFields(referenced, types);
+                entryFields = describeFields(referenced, types);
                 field.isMap = true;
                 field.keyType = entryFields(1).type;
                 field.valueField = entryFields(2);

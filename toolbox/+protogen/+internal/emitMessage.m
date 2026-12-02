@@ -388,8 +388,8 @@ function literal = typeArguments(field)
 end
 
 function lines = closedEnumFilter(field, target, unknown)
-    %CLOSEDENUMFILTER  Code that moves unnamed numbers of a repeated closed enum
-    %   to the unknown fields. Empty for all other fields.
+    %CLOSEDENUMFILTER  Code that keeps unnamed numbers of a repeated closed enum as unknown.
+    %   The numbers are moved to the unknown fields. Empty for all other fields.
 
     arguments
         field (1,1) struct
@@ -740,5 +740,6 @@ function lines = indent(lines, nSpaces)
     end
 
     isFilled = strlength(lines) > 0;
+    % char, because repmat of a string would not give one text of spaces.
     lines(isFilled) = string(repmat(' ', 1, nSpaces)) + lines(isFilled);
 end
