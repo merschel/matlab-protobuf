@@ -1,7 +1,7 @@
-function types = collectTypes(files, mainNamespace, mainPackage)
+function types = collectTypes(files, namespaceOption, mainPackage)
     %COLLECTTYPES  List all messages, enums and services with their MATLAB names.
     %
-    %   types = collectTypes(files, mainNamespace, mainPackage) flattens the
+    %   types = collectTypes(files, namespaceOption, mainPackage) flattens the
     %   nested messages and enums of FILES, a column of FileDescriptorProto
     %   structs, and adds their services. The result is a column struct array:
     %
@@ -10,8 +10,9 @@ function types = collectTypes(files, mainNamespace, mainPackage)
     %     protoName   full proto name without the dot, e.g. "pkg.Outer.Inner"
     %     kind        "message", "enum" or "service"
     %     namespace   MATLAB namespace of the class, e.g. "pkg"
-    %     className   class name without namespace, e.g. "OuterInner"
-    %     qualified   namespace and class name, e.g. "pkg.OuterInner"
+    %     shortName   class name without namespace, e.g. "OuterInner"; the
+    %                 name of the file of the class
+    %     className   MATLAB class with its namespace, e.g. "pkg.OuterInner"
     %     descriptor  DescriptorProto, EnumDescriptorProto or ServiceDescriptorProto
     %     fileName    proto file that defines the type
     %     features    resolved features of the type, see fileFeatures
@@ -20,7 +21,7 @@ function types = collectTypes(files, mainNamespace, mainPackage)
     %   The class name joins the names of the enclosing messages and the type
     %   itself, because MATLAB has no nested classes.
     %
-    %   The MATLAB namespace is the proto package. MAINNAMESPACE, if not "",
+    %   The MATLAB namespace is the proto package. NAMESPACEOPTION, if not "",
     %   replaces the package MAINPACKAGE in every file that has it; files with
     %   another package keep theirs.
     %
@@ -32,7 +33,7 @@ function types = collectTypes(files, mainNamespace, mainPackage)
 
     arguments
         files (:,1) struct
-        mainNamespace (1,1) string
+        namespaceOption (1,1) string
         mainPackage (1,1) string
     end
 
@@ -45,8 +46,8 @@ function types = collectTypes(files, mainNamespace, mainPackage)
         package = valueOr(file, "package", "");
         fileName = valueOr(file, "name", "");
         namespace = package;
-        if mainNamespace ~= "" && package == mainPackage
-            namespace = mainNamespace;
+        if namespaceOption ~= "" && package == mainPackage
+            namespace = namespaceOption;
         end
         if namespace == ""
             error("protogen:generate:missingNamespace", ...
@@ -56,34 +57,34 @@ function types = collectTypes(files, mainNamespace, mainPackage)
         if package ~= ""
             protoPrefix = "." + package + ".";
         end
-        template = struct("fullName", "", "protoName", "", "kind", "", "namespace", namespace, "className", "", ...
-            "qualified", "", "descriptor", [], "fileName", fileName, "features", fileFeatures(file), ...
+        template = struct("fullName", "", "protoName", "", "kind", "", "namespace", namespace, "shortName", "", ...
+            "className", "", "descriptor", [], "fileName", fileName, "features", fileFeatures(file), ...
             "isMapEntry", false);
 
         services = valueOr(file, "service", struct.empty(0, 1));
         serviceTypes = repmat(template, numel(services), 1);
         for idxService = 1:numel(services)
-            serviceTypes(idxService) = describe(template, "service", services(idxService), protoPrefix, "");
+            serviceTypes(idxService) = fillType(template, "service", services(idxService), protoPrefix, "");
         end
         parts{idxFile} = [
-            collect(valueOr(file, "message_type", struct.empty(0, 1)), ...
+            collectLevel(valueOr(file, "message_type", struct.empty(0, 1)), ...
             valueOr(file, "enum_type", struct.empty(0, 1)), protoPrefix, "", template)
             serviceTypes
             ];
     end
     types = vertcat(parts{:});
 
-    [~, idxUnique] = unique([types.qualified], "stable");
+    [~, idxUnique] = unique([types.className], "stable");
     if numel(idxUnique) < numel(types)
         idxClash = find(~ismember(1:numel(types), idxUnique), 1);
         error("protogen:generate:nameClash", ...
             "%s and another type both map to the MATLAB class %s.", ...
-            types(idxClash).fullName, types(idxClash).qualified);
+            types(idxClash).fullName, types(idxClash).className);
     end
 end
 
-function types = collect(messages, enums, protoPrefix, classPrefix, template)
-    %COLLECT  Types of one nesting level and, recursively, of the levels below.
+function types = collectLevel(messages, enums, protoPrefix, classPrefix, template)
+    %COLLECTLEVEL  Types of one nesting level and, recursively, of the levels below.
     %   TEMPLATE carries the features of the enclosing file or message.
 
     arguments
@@ -103,7 +104,7 @@ function types = collect(messages, enums, protoPrefix, classPrefix, template)
     own = repmat(template, nMessages + nEnums, 1);
     for idxMessage = 1:nMessages
         message = messages(idxMessage);
-        type = describe(template, "message", message, protoPrefix, classPrefix);
+        type = fillType(template, "message", message, protoPrefix, classPrefix);
         options = valueOr(message, "options", []);
         type.features = resolveFeatures(template.features, options);
         type.isMapEntry = valueOr(options, "map_entry", false);
@@ -111,12 +112,12 @@ function types = collect(messages, enums, protoPrefix, classPrefix, template)
 
         nestedTemplate = template;
         nestedTemplate.features = type.features;
-        parts{idxMessage + 1} = collect(valueOr(message, "nested_type", struct.empty(0, 1)), ...
+        parts{idxMessage + 1} = collectLevel(valueOr(message, "nested_type", struct.empty(0, 1)), ...
             valueOr(message, "enum_type", struct.empty(0, 1)), protoPrefix + message.name + ".", ...
             classPrefix + message.name, nestedTemplate);
     end
     for idxEnum = 1:nEnums
-        type = describe(template, "enum", enums(idxEnum), protoPrefix, classPrefix);
+        type = fillType(template, "enum", enums(idxEnum), protoPrefix, classPrefix);
         type.features = resolveFeatures(template.features, valueOr(enums(idxEnum), "options", []));
         own(nMessages + idxEnum) = type;
     end
@@ -124,8 +125,8 @@ function types = collect(messages, enums, protoPrefix, classPrefix, template)
     types = vertcat(parts{:});
 end
 
-function type = describe(type, kind, descriptor, protoPrefix, classPrefix)
-    %DESCRIBE  Fill the template for one message, enum or service.
+function type = fillType(type, kind, descriptor, protoPrefix, classPrefix)
+    %FILLTYPE  Fill the template for one message, enum or service.
 
     arguments
         type (1,1) struct
@@ -138,7 +139,7 @@ function type = describe(type, kind, descriptor, protoPrefix, classPrefix)
     type.fullName = protoPrefix + descriptor.name;
     type.protoName = extractAfter(type.fullName, 1);
     type.kind = kind;
-    type.className = classPrefix + descriptor.name;
-    type.qualified = type.namespace + "." + type.className;
+    type.shortName = classPrefix + descriptor.name;
+    type.className = type.namespace + "." + type.shortName;
     type.descriptor = descriptor;
 end

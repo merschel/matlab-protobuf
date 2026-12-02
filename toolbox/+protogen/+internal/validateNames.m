@@ -36,9 +36,9 @@ function validateNames(types, runtimeNamespace)
         memberNames = namesOf(valueOr(type.descriptor, memberFields(type.kind), []));
         oneofNames = namesOf(valueOr(type.descriptor, "oneof_decl", []));
         requireProtoNames([split(type.protoName, "."); memberNames; oneofNames], type);
-        requireMatlabNames([split(type.namespace, "."); type.className], ...
+        requireMatlabNames([split(type.namespace, "."); type.shortName], ...
             "The " + type.kind + " " + type.protoName + " would become the MATLAB class " ...
-            + type.qualified);
+            + type.className);
     end
     requireMatlabNames(split(runtimeNamespace, "."), "The namespace of the runtime functions is " + runtimeNamespace);
 
@@ -50,7 +50,7 @@ function validateNames(types, runtimeNamespace)
         parents{idxNamespace} = arrayfun(@(nParts) join(parts(1:nParts), "."), (1:numel(parts))');
     end
     namespaces = unique(vertcat(parents{:}));
-    classes = reshape([types.qualified], [], 1);
+    classes = reshape([types.className], [], 1);
     names = [classes; namespaces];
     [~, idxFirst] = unique(lower(names), "stable");
     if numel(idxFirst) < numel(names)

@@ -35,7 +35,7 @@ function lines = emitMessage(type, types, runtimeNamespace)
         % belongs as a whole to the unknown fields of that message.
         [fields.isClosedEnum] = deal(false);
     end
-    self = type.qualified;
+    self = type.className;
     protoName = type.protoName;
     % Field of the struct that keeps the encoding of unknown fields.
     unknownName = "unknownFields";
@@ -94,8 +94,8 @@ function lines = emitMessage(type, types, runtimeNamespace)
     encodeBody = vertcat(strings(0, 1), requiredChecks, encodeParts{:});
 
     lines = [
-        "classdef " + type.className
-        "    %" + upper(type.className) + "  Message " + protoName + "."
+        "classdef " + type.shortName
+        "    %" + upper(type.shortName) + "  Message " + protoName + "."
         "    %"
         helpFor(fields, type, unknownName)
         "    %"
@@ -253,7 +253,7 @@ function lines = decodeField(field, unknown)
     if field.isMap
         entryDefault = "[]";
         if field.valueField.isMessage
-            entryDefault = field.valueField.qualified + ".new()";
+            entryDefault = field.valueField.className + ".new()";
         end
         lines = [
             decodeItems(field, "entries")
@@ -280,7 +280,7 @@ function lines = decodeField(field, unknown)
         lines = [
             "idxField = find(" + tagValueTest(field) + ", 1, ""last"");"
             "if ~isempty(idxField)"
-            "    " + target + " = " + field.qualified + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
+            "    " + target + " = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
             "end"
             ];
     else
@@ -306,10 +306,10 @@ function lines = decodeItems(field, variable)
         "idxItems = find(" + tagValueTest(field) + ");"
         "nItems = numel(idxItems);"
         "if nItems > 0"
-        "    " + variable + " = repmat(" + field.qualified + ".new(), nItems, 1);"
+        "    " + variable + " = repmat(" + field.className + ".new(), nItems, 1);"
         "    for idxItem = 1:nItems"
         "        idxField = idxItems(idxItem);"
-        "        " + variable + "(idxItem) = " + field.qualified + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
+        "        " + variable + "(idxItem) = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
         "    end"
         ];
 end
@@ -328,7 +328,7 @@ function lines = decodeOneof(members, unknown)
         member = members(idxMember);
         target = "message." + member.name;
         if member.isMessage
-            body = target + " = " + member.qualified + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));";
+            body = target + " = " + member.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));";
         else
             body = readScalarCode(member, target, "[]", unknown);
         end
@@ -489,7 +489,7 @@ function lines = encodeField(field, idxPart)
             "nItems = numel(entries);"
             "itemParts = cell(1, nItems);"
             "for idxItem = 1:nItems"
-            "    itemParts{idxItem} = writeDelimited(" + tag + ", " + field.qualified + ".encode(entries(idxItem)));"
+            "    itemParts{idxItem} = writeDelimited(" + tag + ", " + field.className + ".encode(entries(idxItem)));"
             "end"
             part + " = [itemParts{:}];"
             ];
@@ -520,7 +520,7 @@ function lines = encodeField(field, idxPart)
             % Key and value of a map entry: a missing message value is written empty.
             lines = statement;
             if field.isMessage
-                lines = ["if isempty(" + source + ")"; "    " + source + " = " + field.qualified + ".new();"; "end"; statement];
+                lines = ["if isempty(" + source + ")"; "    " + source + " = " + field.className + ".new();"; "end"; statement];
             end
             return
         end
@@ -556,7 +556,7 @@ function statement = messageWriter(field, tag, source)
         source (1,1) string
     end
 
-    encoded = field.qualified + ".encode(" + source + ")";
+    encoded = field.className + ".encode(" + source + ")";
     if field.isDelimited
         statement = "writeGroup(" + tag + ", " + tagLiteral(field.endTag) + ", " + encoded + ");";
     else
@@ -588,7 +588,7 @@ function lines = schemaCode(fields, type, unknownName)
             described = field.valueField;
             valueTypes(idxField) = described.type;
         end
-        classNames(idxField) = described.qualified;
+        classNames(idxField) = described.className;
         if described.typeName ~= ""
             typeNames(idxField) = extractAfter(described.typeName, 1);
         end
@@ -615,7 +615,7 @@ function lines = schemaCode(fields, type, unknownName)
     lines = [
         "info = struct();"
         "info.fullName = " + textLiteral(type.protoName) + ";"
-        "info.className = " + textLiteral(type.qualified) + ";"
+        "info.className = " + textLiteral(type.className) + ";"
         "info.unknownName = " + textLiteral(unknownName) + ";"
         "info.fields = struct( ..."
         rows

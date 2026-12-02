@@ -32,8 +32,8 @@ function lines = emitEnum(type)
     protoName = type.protoName;
 
     lines = [
-        "classdef " + type.className
-        "    %" + upper(type.className) + "  Enum " + protoName + "."
+        "classdef " + type.shortName
+        "    %" + upper(type.shortName) + "  Enum " + protoName + "."
         "    %"
         "    %   Enum fields of messages hold the number of the value as int32."
         "    %   This class converts between the numbers and their names:"

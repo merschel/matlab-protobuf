@@ -20,7 +20,7 @@ function lines = emitRegistry(types, runtimeNamespace)
 
     messages = types([types.kind] == "message" & ~[types.isMapEntry]);
     names = [messages.protoName]';
-    classes = [messages.qualified]';
+    classes = [messages.className]';
     if isempty(messages)
         body = "registry = dictionary(string.empty(0, 1), string.empty(0, 1));";
     else

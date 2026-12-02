@@ -143,7 +143,7 @@ function writtenFiles = generate(protoFiles, opts)
     typeFiles = strings(nTypes, 1);
     for idxType = 1:nTypes
         folder = namespaceFolder(opts.OutputFolder, types(idxType).namespace);
-        typeFiles(idxType) = fullfile(folder, types(idxType).className + ".m");
+        typeFiles(idxType) = fullfile(folder, types(idxType).shortName + ".m");
         writelines(sources{idxType}, typeFiles(idxType), Encoding="UTF-8");
     end
     writtenFiles = [typeFiles; runtimeFiles];

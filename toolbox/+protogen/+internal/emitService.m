@@ -43,8 +43,8 @@ function lines = emitService(type, types)
             error("protogen:generate:unknownType", ...
                 "A message type of the method %s of %s is not in the descriptor set.", method.name, protoName);
         end
-        inputClasses(idxMethod) = types(idxInput).qualified;
-        outputClasses(idxMethod) = types(idxOutput).qualified;
+        inputClasses(idxMethod) = types(idxInput).className;
+        outputClasses(idxMethod) = types(idxOutput).className;
         isClientStreaming(idxMethod) = valueOr(method, "client_streaming", false);
         isServerStreaming(idxMethod) = valueOr(method, "server_streaming", false);
     end
@@ -60,8 +60,8 @@ function lines = emitService(type, types)
     end
 
     lines = [
-        "classdef " + type.className
-        "    %" + upper(type.className) + "  Service " + protoName + "."
+        "classdef " + type.shortName
+        "    %" + upper(type.shortName) + "  Service " + protoName + "."
         "    %"
         "    %   The service has the methods"
         "    %"

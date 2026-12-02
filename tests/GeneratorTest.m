@@ -937,8 +937,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
                     lines = protogen.internal.emitEnum(type);
                 end
                 % readlines returns a last empty element for the final line break.
-                expected = readlines(fullfile(ownFolder, type.className + ".m"));
-                testCase.verifyEqual(lines, expected(1:end - 1), type.className + " differs.");
+                expected = readlines(fullfile(ownFolder, type.shortName + ".m"));
+                testCase.verifyEqual(lines, expected(1:end - 1), type.shortName + " differs.");
             end
         end
 
