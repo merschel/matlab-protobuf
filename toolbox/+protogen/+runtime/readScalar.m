@@ -8,8 +8,9 @@ function value = readScalar(current, bytes, idxStart, idxEnd, wireType, type)
     %   decodeValues, string fields as string scalar and bytes fields as uint8
     %   row.
     %
-    %   CURRENT is returned if the wire type does not fit TYPE, because such an
-    %   occurrence is skipped like an unknown field.
+    %   CURRENT is returned if the wire type does not fit TYPE. The generated
+    %   code does not pass such an occurrence: it keeps it with the unknown
+    %   fields, like a field that the schema does not have.
     %
     %   See also protogen.runtime.splitFields, protogen.runtime.readRepeated.
 

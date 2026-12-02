@@ -51,8 +51,11 @@ classdef FeatureSet
 
             message = protogen.descriptor.FeatureSet.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5 6 7 8 9]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 16 24 32 40 48 56 64 72]));
+            idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 3]))
@@ -61,7 +64,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -70,7 +73,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -79,7 +82,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 2 3]))
@@ -88,7 +91,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -97,7 +100,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -106,7 +109,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 7, 1, "last");
+            idxField = find(tagValues == 56, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 3]))
@@ -115,7 +118,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 8, 1, "last");
+            idxField = find(tagValues == 64, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 3 4]))
@@ -124,7 +127,7 @@ classdef FeatureSet
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 9, 1, "last");
+            idxField = find(tagValues == 72, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))

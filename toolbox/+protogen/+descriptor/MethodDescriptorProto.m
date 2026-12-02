@@ -45,28 +45,31 @@ classdef MethodDescriptorProto
 
             message = protogen.descriptor.MethodDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5 6]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 40 48]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
                 message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
                 message.input_type = readScalar(message.input_type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
                 message.output_type = readScalar(message.output_type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 4 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 34, 1, "last");
             if ~isempty(idxField)
                 message.options = protogen.descriptor.MethodOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 message.client_streaming = readScalar(message.client_streaming, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 message.server_streaming = readScalar(message.server_streaming, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end

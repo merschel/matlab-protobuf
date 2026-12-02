@@ -39,16 +39,19 @@ classdef DescriptorProtoExtensionRange
 
             message = protogen.descriptor.DescriptorProtoExtensionRange.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 16 26]));
+            idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
                 message.start = readScalar(message.start, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)
                 message.end_ = readScalar(message.end_, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 3 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
                 message.options = protogen.descriptor.ExtensionRangeOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end

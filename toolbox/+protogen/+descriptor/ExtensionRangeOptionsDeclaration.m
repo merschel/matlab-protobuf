@@ -43,24 +43,27 @@ classdef ExtensionRangeOptionsDeclaration
 
             message = protogen.descriptor.ExtensionRangeOptionsDeclaration.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 5 6]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 18 26 40 48]));
+            idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
                 message.number = readScalar(message.number, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
                 message.full_name = readScalar(message.full_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
                 message.type = readScalar(message.type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 message.reserved = readScalar(message.reserved, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 message.repeated = readScalar(message.repeated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end

@@ -37,12 +37,15 @@ classdef FieldOptionsEditionDefault
 
             message = protogen.descriptor.FieldOptionsEditionDefault.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [2 3]));
-            idxField = find(numbers == 2, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [18 24]));
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
                 message.value = readScalar(message.value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))

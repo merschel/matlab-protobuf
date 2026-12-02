@@ -41,8 +41,11 @@ classdef ExtensionRangeOptions
 
             message = protogen.descriptor.ExtensionRangeOptions.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [2 3 50 999]));
-            idxItems = find(numbers == 2 & wireTypes == 2);
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [18 24 402 7994]));
+            idxItems = find(tagValues == 18);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.ExtensionRangeOptionsDeclaration.new(), nItems, 1);
@@ -52,7 +55,7 @@ classdef ExtensionRangeOptions
                 end
                 message.declaration = items;
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1]))
@@ -61,11 +64,11 @@ classdef ExtensionRangeOptions
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 50 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 402, 1, "last");
             if ~isempty(idxField)
                 message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end
-            idxItems = find(numbers == 999 & wireTypes == 2);
+            idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.UninterpretedOption.new(), nItems, 1);

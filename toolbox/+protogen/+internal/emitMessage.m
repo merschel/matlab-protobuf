@@ -80,7 +80,10 @@ function lines = emitMessage(type, types, runtimeNamespace)
             ""
             "message = " + self + ".new();"
             "[numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);"
-            unknown + " = collectUnknown(bytes, idxTags, ~ismember(numbers, " + numberList([fields.number]) + "));"
+            "% A field is recognized by its number and its wire type together. An"
+            "% occurrence with another wire type is unknown, like another number."
+            "tagValues = numbers * 8 + wireTypes;"
+            unknown + " = collectUnknown(bytes, idxTags, ~ismember(tagValues, " + tagValueList(fields) + "));"
             decodeBody
             ];
     end
@@ -233,31 +236,26 @@ function lines = decodeField(field, unknown)
     end
 
     target = "message." + field.name;
-    number = string(field.number);
-    wireType = "2";
-    if field.isDelimited
-        wireType = "3";
-    end
     if field.isMap
         entryDefault = "[]";
         if field.valueField.isMessage
             entryDefault = field.valueField.qualified + ".new()";
         end
         lines = [
-            decodeItems(field, "entries", number, wireType)
+            decodeItems(field, "entries")
             indent(unnamedEntryFilter(field, unknown), 4)
             "    " + target + " = mapFromEntries(" + target + ", entries, " + entryDefault + ");"
             "end"
             ];
     elseif field.isRepeated && field.isMessage
         lines = [
-            decodeItems(field, "items", number, wireType)
+            decodeItems(field, "items")
             "    " + target + " = items;"
             "end"
             ];
     elseif field.isRepeated
         lines = [
-            "isField = numbers == " + number + ";"
+            "isField = " + tagValueTest(field) + ";"
             "if any(isField)"
             "    " + target + " = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ..."
             "        wireTypes(isField), """ + field.type + """);"
@@ -266,14 +264,14 @@ function lines = decodeField(field, unknown)
             ];
     elseif field.isMessage
         lines = [
-            "idxField = find(numbers == " + number + " & wireTypes == " + wireType + ", 1, ""last"");"
+            "idxField = find(" + tagValueTest(field) + ", 1, ""last"");"
             "if ~isempty(idxField)"
             "    " + target + " = " + field.qualified + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
             "end"
             ];
     else
         lines = [
-            "idxField = find(numbers == " + number + ", 1, ""last"");"
+            "idxField = find(" + tagValueTest(field) + ", 1, ""last"");"
             "if ~isempty(idxField)"
             indent(readScalarCode(field, target, target, unknown), 4)
             "end"
@@ -281,19 +279,17 @@ function lines = decodeField(field, unknown)
     end
 end
 
-function lines = decodeItems(field, variable, number, wireType)
-    %DECODEITEMS  Code that decodes all occurrences of a repeated message field
-    %   into VARIABLE. The caller adds the use of VARIABLE and the closing end.
+function lines = decodeItems(field, variable)
+    %DECODEITEMS  Code that decodes all occurrences of a repeated message field into VARIABLE.
+    %   The caller adds the use of VARIABLE and the closing end.
 
     arguments
         field (1,1) struct
         variable (1,1) string
-        number (1,1) string
-        wireType (1,1) string
     end
 
     lines = [
-        "idxItems = find(numbers == " + number + " & wireTypes == " + wireType + ");"
+        "idxItems = find(" + tagValueTest(field) + ");"
         "nItems = numel(idxItems);"
         "if nItems > 0"
         "    " + variable + " = repmat(" + field.qualified + ".new(), nItems, 1);"
@@ -318,22 +314,14 @@ function lines = decodeOneof(members, unknown)
         member = members(idxMember);
         target = "message." + member.name;
         if member.isMessage
-            wireType = "2";
-            if member.isDelimited
-                wireType = "3";
-            end
-            body = [
-                "if wireTypes(idxField) == " + wireType
-                "    " + target + " = " + member.qualified + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
-                "end"
-                ];
+            body = target + " = " + member.qualified + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));";
         else
             body = readScalarCode(member, target, "[]", unknown);
         end
         cases{idxMember} = ["    case " + member.number; indent(body, 8)];
     end
     lines = [
-        "idxField = find(ismember(numbers, " + numberList([members.number]) + "), 1, ""last"");"
+        "idxField = find(ismember(tagValues, " + tagValueList(members) + "), 1, ""last"");"
         "if ~isempty(idxField)"
         "    switch numbers(idxField)"
         indent(vertcat(cases{:}), 4)
@@ -635,6 +623,33 @@ function literal = plainCells(expressions)
         literal = "cell(0, 1)";
     else
         literal = "{" + join(expressions, "; ") + "}";
+    end
+end
+
+function literal = tagValueList(fields)
+    %TAGVALUELIST  Literal of the tag values that fields accept, in ascending order.
+    %   The tag value of an occurrence is its field number times 8 plus its
+    %   wire type; a repeated numeric field accepts two of them.
+
+    arguments
+        fields (:,1) struct
+    end
+
+    parts = arrayfun(@(field) field.number * 8 + field.wireTypes, fields, UniformOutput=false);
+    literal = numberList(sort([parts{:}]));
+end
+
+function expression = tagValueTest(field)
+    %TAGVALUETEST  Expression that marks the occurrences of a field among tagValues.
+
+    arguments
+        field (1,1) struct
+    end
+
+    if isscalar(field.wireTypes)
+        expression = "tagValues == " + tagValueList(field);
+    else
+        expression = "ismember(tagValues, " + tagValueList(field) + ")";
     end
 end
 

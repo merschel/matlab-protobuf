@@ -39,8 +39,11 @@ classdef FeatureSetDefaults
 
             message = protogen.descriptor.FeatureSetDefaults.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 4 5]));
-            idxItems = find(numbers == 1 & wireTypes == 2);
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 32 40]));
+            idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.new(), nItems, 1);
@@ -50,7 +53,7 @@ classdef FeatureSetDefaults
                 end
                 message.defaults = items;
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))
@@ -59,7 +62,7 @@ classdef FeatureSetDefaults
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))

@@ -257,13 +257,22 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.encode(message), [known, unknown]);
         end
 
-        function skipsFieldWithWrongWireType(testCase)
-            % Field 3 (f_int32) arrives as string.
-            bytes = protogen.runtime.writeScalar(uint8(26), "text", "string");
+        function fieldWithWrongWireTypeIsUnknown(testCase)
+            % Field 3 (f_int32) arrives as number and then as string. The
+            % string does not hide the number and is kept as unknown field.
+            valid = protogen.runtime.writeScalar(uint8(24), 5, "int32");
+            mismatch = protogen.runtime.writeScalar(uint8(26), "text", "string");
 
-            message = demo.alltypes.AllTypes.decode(bytes);
+            message = demo.alltypes.AllTypes.decode([valid, mismatch]);
 
-            testCase.verifyEqual(message.f_int32, int32(0));
+            testCase.verifyEqual(message.f_int32, int32(5));
+            testCase.verifyEqual(message.unknownFields, mismatch);
+            testCase.verifyEqual(demo.alltypes.AllTypes.encode(message), [valid, mismatch]);
+            % The same for field 9 of Modern, a closed enum, which arrives as bytes.
+            needed = protogen.runtime.writeScalar(uint8(26), "x", "string");
+            decoded = demo.modern.Modern.decode([needed, uint8([74 1 65])]);
+            testCase.verifyEmpty(decoded.shape);
+            testCase.verifyEqual(decoded.unknownFields, uint8([74 1 65]));
         end
 
         function truncatedMessageIsRejected(testCase)

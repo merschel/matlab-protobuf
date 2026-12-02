@@ -55,20 +55,23 @@ classdef FieldDescriptorProto
 
             message = protogen.descriptor.FieldDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5 6 7 8 9 10 17]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 24 32 40 50 58 66 72 82 136]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
                 message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
                 message.extendee = readScalar(message.extendee, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 message.number = readScalar(message.number, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([1 2 3]))
@@ -77,7 +80,7 @@ classdef FieldDescriptorProto
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18]))
@@ -86,27 +89,27 @@ classdef FieldDescriptorProto
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 50, 1, "last");
             if ~isempty(idxField)
                 message.type_name = readScalar(message.type_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 7, 1, "last");
+            idxField = find(tagValues == 58, 1, "last");
             if ~isempty(idxField)
                 message.default_value = readScalar(message.default_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 8 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
                 message.options = protogen.descriptor.FieldOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end
-            idxField = find(numbers == 9, 1, "last");
+            idxField = find(tagValues == 72, 1, "last");
             if ~isempty(idxField)
                 message.oneof_index = readScalar(message.oneof_index, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 10, 1, "last");
+            idxField = find(tagValues == 82, 1, "last");
             if ~isempty(idxField)
                 message.json_name = readScalar(message.json_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 17, 1, "last");
+            idxField = find(tagValues == 136, 1, "last");
             if ~isempty(idxField)
                 message.proto3_optional = readScalar(message.proto3_optional, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end

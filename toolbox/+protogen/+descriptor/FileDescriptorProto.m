@@ -62,21 +62,24 @@ classdef FileDescriptorProto
 
             message = protogen.descriptor.FileDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5 6 7 8 9 10 11 12 14 15]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 42 50 58 66 74 80 82 88 90 98 112 122]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
                 message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
                 message.package = readScalar(message.package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            isField = numbers == 3;
+            isField = tagValues == 26;
             if any(isField)
                 message.dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "string");
             end
-            idxItems = find(numbers == 4 & wireTypes == 2);
+            idxItems = find(tagValues == 34);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.DescriptorProto.new(), nItems, 1);
@@ -86,7 +89,7 @@ classdef FileDescriptorProto
                 end
                 message.message_type = items;
             end
-            idxItems = find(numbers == 5 & wireTypes == 2);
+            idxItems = find(tagValues == 42);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.EnumDescriptorProto.new(), nItems, 1);
@@ -96,7 +99,7 @@ classdef FileDescriptorProto
                 end
                 message.enum_type = items;
             end
-            idxItems = find(numbers == 6 & wireTypes == 2);
+            idxItems = find(tagValues == 50);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.ServiceDescriptorProto.new(), nItems, 1);
@@ -106,7 +109,7 @@ classdef FileDescriptorProto
                 end
                 message.service = items;
             end
-            idxItems = find(numbers == 7 & wireTypes == 2);
+            idxItems = find(tagValues == 58);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.FieldDescriptorProto.new(), nItems, 1);
@@ -116,29 +119,29 @@ classdef FileDescriptorProto
                 end
                 message.extension = items;
             end
-            idxField = find(numbers == 8 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
                 message.options = protogen.descriptor.FileOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end
-            idxField = find(numbers == 9 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 74, 1, "last");
             if ~isempty(idxField)
                 message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end
-            isField = numbers == 10;
+            isField = ismember(tagValues, [80 82]);
             if any(isField)
                 message.public_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            isField = numbers == 11;
+            isField = ismember(tagValues, [88 90]);
             if any(isField)
                 message.weak_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            idxField = find(numbers == 12, 1, "last");
+            idxField = find(tagValues == 98, 1, "last");
             if ~isempty(idxField)
                 message.syntax = readScalar(message.syntax, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 14, 1, "last");
+            idxField = find(tagValues == 112, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))
@@ -147,7 +150,7 @@ classdef FileDescriptorProto
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            isField = numbers == 15;
+            isField = tagValues == 122;
             if any(isField)
                 message.option_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "string");

@@ -34,8 +34,11 @@ classdef SourceCodeInfo
 
             message = protogen.descriptor.SourceCodeInfo.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, 1));
-            idxItems = find(numbers == 1 & wireTypes == 2);
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, 10));
+            idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.SourceCodeInfoLocation.new(), nItems, 1);

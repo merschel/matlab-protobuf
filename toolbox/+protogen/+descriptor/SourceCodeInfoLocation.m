@@ -44,26 +44,29 @@ classdef SourceCodeInfoLocation
 
             message = protogen.descriptor.SourceCodeInfoLocation.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 6]));
-            isField = numbers == 1;
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 10 16 18 26 34 50]));
+            isField = ismember(tagValues, [8 10]);
             if any(isField)
                 message.path = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            isField = numbers == 2;
+            isField = ismember(tagValues, [16 18]);
             if any(isField)
                 message.span = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
                 message.leading_comments = readScalar(message.leading_comments, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 34, 1, "last");
             if ~isempty(idxField)
                 message.trailing_comments = readScalar(message.trailing_comments, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            isField = numbers == 6;
+            isField = tagValues == 50;
             if any(isField)
                 message.leading_detached_comments = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "string");

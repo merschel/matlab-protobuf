@@ -47,8 +47,11 @@ classdef UninterpretedOption
 
             message = protogen.descriptor.UninterpretedOption.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [2 3 4 5 6 7 8]));
-            idxItems = find(numbers == 2 & wireTypes == 2);
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [18 26 32 40 49 58 66]));
+            idxItems = find(tagValues == 18);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.UninterpretedOptionNamePart.new(), nItems, 1);
@@ -58,27 +61,27 @@ classdef UninterpretedOption
                 end
                 message.name = items;
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
                 message.identifier_value = readScalar(message.identifier_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
                 message.positive_int_value = readScalar(message.positive_int_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "uint64");
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 message.negative_int_value = readScalar(message.negative_int_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int64");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 49, 1, "last");
             if ~isempty(idxField)
                 message.double_value = readScalar(message.double_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "double");
             end
-            idxField = find(numbers == 7, 1, "last");
+            idxField = find(tagValues == 58, 1, "last");
             if ~isempty(idxField)
                 message.string_value = readScalar(message.string_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bytes");
             end
-            idxField = find(numbers == 8, 1, "last");
+            idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
                 message.aggregate_value = readScalar(message.aggregate_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end

@@ -46,12 +46,15 @@ classdef EnumDescriptorProto
 
             message = protogen.descriptor.EnumDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5 6]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 42 48]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
                 message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
             end
-            idxItems = find(numbers == 2 & wireTypes == 2);
+            idxItems = find(tagValues == 18);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.EnumValueDescriptorProto.new(), nItems, 1);
@@ -61,11 +64,11 @@ classdef EnumDescriptorProto
                 end
                 message.value = items;
             end
-            idxField = find(numbers == 3 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
                 message.options = protogen.descriptor.EnumOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
             end
-            idxItems = find(numbers == 4 & wireTypes == 2);
+            idxItems = find(tagValues == 34);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.EnumDescriptorProtoEnumReservedRange.new(), nItems, 1);
@@ -75,12 +78,12 @@ classdef EnumDescriptorProto
                 end
                 message.reserved_range = items;
             end
-            isField = numbers == 5;
+            isField = tagValues == 42;
             if any(isField)
                 message.reserved_name = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "string");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))

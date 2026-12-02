@@ -29,6 +29,9 @@ function fields = describeFields(type, types)
     %     valueField     description of the value field of a map entry, or []
     %     isAlwaysWritten  true for the key and value of a map entry, which
     %                    are written even at their default value
+    %     wireTypes      wire types that a reader accepts for the field as row:
+    %                    one, or two for repeated numeric fields, which may
+    %                    arrive packed (2) or with one tag per value
     %     tag            encoded tag as uint8 row
     %     endTag         encoded end tag of a group as uint8 row, else empty
     %     default        MATLAB expression of the default value
@@ -70,7 +73,7 @@ function fields = describeFields(type, types)
         "isDelimited", false, "isRequired", false, "hasPresence", false, "idxOneof", [], ...
         "oneofName", "", "qualified", "", "typeName", "", "isClosedEnum", false, ...
         "enumNumbers", zeros(1, 0, "int32"), "isMap", false, "keyType", "", "valueField", [], ...
-        "isAlwaysWritten", type.isMapEntry, ...
+        "isAlwaysWritten", type.isMapEntry, "wireTypes", zeros(1, 0), ...
         "tag", zeros(1, 0, "uint8"), "endTag", zeros(1, 0, "uint8"), "default", "", "description", "");
     fields = repmat(template, nFields, 1);
     for idxField = 1:nFields
@@ -153,10 +156,16 @@ function fields = describeFields(type, types)
         field.isPacked = field.isRepeated && field.isNumeric && valueOr(options, "packed", isPackedByFeature);
 
         wireType = wireTypeOf(field.type);
+        field.wireTypes = wireType;
+        if field.isRepeated && field.isNumeric
+            % Readers accept both encodings, whatever the schema declares.
+            field.wireTypes = [wireType, 2];
+        end
         if field.isPacked
             wireType = 2;
         elseif field.isDelimited
             wireType = 3;
+            field.wireTypes = 3;
             field.endTag = encodeVarints(uint64(field.number * 8 + 4));
         end
         field.tag = encodeVarints(uint64(field.number * 8 + wireType));
