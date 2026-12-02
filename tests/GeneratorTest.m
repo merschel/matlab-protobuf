@@ -56,8 +56,18 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 else
                     testCase.Protoc = protogen.internal.findProtoc(fullfile(bundled(end).folder, bundled(end).name));
                 end
-            catch
+            catch err
+                % Only a missing protoc skips the tests; any other error is a bug.
+                if string(err.identifier) ~= "protogen:protoc:notFound"
+                    rethrow(err);
+                end
                 testCase.Protoc = "";
+            end
+            % A runner of the CI downloads protoc. There it must not be missing,
+            % because skipped tests would leave the build green.
+            if string(getenv("GITHUB_ACTIONS")) == "true"
+                testCase.assertNotEqual(testCase.Protoc, "", ...
+                    "The runner must provide protoc, see .github/download-protoc.sh.");
             end
             testCase.assumeNotEqual(testCase.Protoc, "", "protoc is not installed.");
             [~, versionText] = system(protogen.internal.shellQuote(testCase.Protoc) + " --version");
