@@ -563,6 +563,31 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(protogen.internal.findProtoc(testCase.Protoc), testCase.Protoc);
         end
 
+        function namespaceReplacesPackageOfNamedFiles(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % protoc lists imported files first, whatever the order of the
+            % call. The option Namespace must follow the named files instead.
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            writelines(["syntax = ""proto3"";"; "package one;"; "message A { int32 x = 1; }"], fullfile(folder, "a.proto"));
+            writelines(["syntax = ""proto3"";"; "package two;"; "import ""a.proto"";"; ...
+                "message B { one.A a = 1; }"], fullfile(folder, "b.proto"));
+            writelines(["syntax = ""proto3"";"; "package one;"; "message C { int32 x = 1; }"], fullfile(folder, "c.proto"));
+
+            testCase.verifyEqual(classesFor("b.proto", "first"), ["+one/A.m"; "+x/B.m"]);
+            % a.proto and c.proto share the package that is replaced.
+            testCase.verifyEqual(classesFor(["c.proto", "a.proto"], "second"), ["+x/A.m"; "+x/C.m"]);
+            testCase.verifyError(@() classesFor(["b.proto", "a.proto"], "third"), ...
+                "protogen:generate:ambiguousNamespace");
+
+            function names = classesFor(protoNames, outputName)
+                outputFolder = fullfile(folder, outputName);
+                protogen.generate(fullfile(folder, protoNames), Namespace="x", OutputFolder=outputFolder, ...
+                    Protoc=testCase.Protoc);
+                names = testCase.generatedNames(outputFolder);
+                names = names(~contains(names, "runtime"));
+            end
+        end
+
         function shellQuoteProtectsArguments(testCase)
             quote = @protogen.internal.shellQuote;
 
@@ -793,7 +818,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
             %PLUGINREQUEST  CodeGeneratorRequest of protoc for the proto files of the tests.
             %   Writes the file into FOLDER and returns its name. The request is
             %   built from a descriptor set: it holds the same proto files, but
-            %   as field 15 instead of field 1, and PARAMETER as field 2.
+            %   as field 15 instead of field 1, their names as field 1 and
+            %   PARAMETER as field 2.
             descriptorFile = fullfile(folder, "request-files.binpb");
             testCase.writeDescriptorSet(descriptorFile, testCase.ProtoFiles);
 
@@ -804,7 +830,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 parts{idxPart} = protogen.runtime.writeDelimited(uint8(122), ...
                     descriptorSet(idxStarts(idxPart):idxEnds(idxPart)));
             end
-            request = [protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
+            % Field 1, file_to_generate, holds the names as protoc was given them.
+            [~, names, extensions] = fileparts(testCase.ProtoFiles);
+            request = [protogen.runtime.writeRepeated(uint8(10), names + extensions, "string"), ...
+                protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
             requestFile = fullfile(folder, "request.binpb");
             testCase.writeBytes(requestFile, request);
         end

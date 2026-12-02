@@ -14,7 +14,8 @@ function plugin(requestFile, responseFile)
     %
     %   The response holds what protogen.generate writes for the same files:
     %   the classes of all files of the request, including the imported ones,
-    %   and the runtime functions. The registry of the runtime lists the types
+    %   and the runtime functions. The files that protoc was given
+    %   (file_to_generate) are the named files of protogen.generate. The registry of the runtime lists the types
     %   of one request, so all proto files of a project belong into one call
     %   of protoc.
     %
@@ -106,6 +107,13 @@ function [names, contents] = generateFiles(request)
         parameter = readScalar("", request, idxStarts(idxParameter), idxEnds(idxParameter), 2, "string");
     end
     [namespace, runtimeNamespace] = parseParameter(parameter);
+    % Field 1, file_to_generate, names the files that protoc was given.
+    idxNamed = find(numbers == 1 & wireTypes == 2);
+    namedFiles = strings(1, numel(idxNamed));
+    for idxFile = 1:numel(idxNamed)
+        idxField = idxNamed(idxFile);
+        namedFiles(idxFile) = readScalar("", request, idxStarts(idxField), idxEnds(idxField), 2, "string");
+    end
 
     workFolder = string(tempname);
     mkdir(workFolder);
@@ -116,7 +124,7 @@ function [names, contents] = generateFiles(request)
     fclose(fileId);
     outputFolder = fullfile(workFolder, "output");
 
-    writtenFiles = generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder, ...
+    writtenFiles = generate(namedFiles, DescriptorSet=descriptorFile, OutputFolder=outputFolder, ...
         Namespace=namespace, RuntimeNamespace=runtimeNamespace);
 
     names = replace(extractAfter(writtenFiles, strlength(outputFolder) + 1), filesep, "/");

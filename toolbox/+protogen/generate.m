@@ -21,16 +21,21 @@ function writtenFiles = generate(protoFiles, opts)
     %   protogen.generate(___, Name=Value) sets options:
     %     OutputFolder   folder that receives the namespace folders (default ".")
     %     Namespace      MATLAB namespace that replaces the package of
-    %                    PROTOFILES, e.g. "myapp.pb"; imported files keep theirs
+    %                    PROTOFILES, e.g. "myapp.pb", in every file that has
+    %                    this package; files with another package keep
+    %                    theirs. PROTOFILES must then share one package.
     %     ProtoPath      folders in which protoc searches for imports (default:
     %                    the folders of PROTOFILES)
     %     Protoc         file of protoc, or its name on the system path
     %                    (default: found automatically)
     %     DescriptorSet  file written by protoc --include_imports
-    %                    --descriptor_set_out; if given, PROTOFILES is ignored
-    %                    and protoc is not needed
+    %                    --descriptor_set_out; if given, protoc is not needed.
+    %                    PROTOFILES then names files of the set as protoc
+    %                    named them, e.g. "person.proto" (default: the last
+    %                    file of the set, the last one that protoc was given)
     %     RuntimeNamespace  namespace that receives the runtime functions
-    %                    (default: the namespace of PROTOFILES + ".runtime")
+    %                    (default: the namespace of the last of PROTOFILES
+    %                    + ".runtime")
     %
     %   writtenFiles = protogen.generate(___) returns the names of the written
     %   files as string column.
@@ -89,14 +94,22 @@ function writtenFiles = generate(protoFiles, opts)
         error("protogen:generate:noFiles", "The descriptor set holds no proto file.");
     end
 
-    types = collectTypes(files, opts.Namespace);
-    isMain = [types.fileName] == valueOr(files(end), "name", "");
-    if any(isMain)
-        mainNamespace = types(find(isMain, 1)).namespace;
-    elseif opts.Namespace ~= ""
-        mainNamespace = opts.Namespace;
-    else
-        mainNamespace = valueOr(files(end), "package", "");
+    % The option Namespace and the default of RuntimeNamespace refer to the
+    % files that were named, not to the files that these import.
+    idxNamed = findNamedFiles(files, protoFiles);
+    namedPackages = strings(1, numel(idxNamed));
+    for idxFile = 1:numel(idxNamed)
+        namedPackages(idxFile) = valueOr(files(idxNamed(idxFile)), "package", "");
+    end
+    if opts.Namespace ~= "" && numel(unique(namedPackages)) > 1
+        error("protogen:generate:ambiguousNamespace", ...
+            "The option Namespace replaces one package, but the named files have the packages %s. " ...
+            + "Generate them without the option or in one call per package.", join(unique(namedPackages), ", "));
+    end
+    types = collectTypes(files, opts.Namespace, namedPackages(end));
+    mainNamespace = opts.Namespace;
+    if mainNamespace == ""
+        mainNamespace = namedPackages(end);
     end
     runtimeNamespace = opts.RuntimeNamespace;
     if runtimeNamespace == ""
@@ -127,6 +140,44 @@ function writtenFiles = generate(protoFiles, opts)
         writelines(lines, typeFiles(idxType), Encoding="UTF-8");
     end
     writtenFiles = [typeFiles; runtimeFiles];
+end
+
+function idxNamed = findNamedFiles(files, protoFiles)
+    %FINDNAMEDFILES  Indices of the files of a descriptor set that were named.
+    %   PROTOFILES are the names that the caller gave: files on disk, or the
+    %   names of protoc. A descriptor set holds every file under its name
+    %   relative to the proto path, e.g. "sub/person.proto", so a file on disk
+    %   is found by the end of its name; of several candidates the longest
+    %   wins. Without PROTOFILES, the last file of the set is the named one.
+
+    arguments
+        files (:,1) struct
+        protoFiles (1,:) string
+    end
+
+    import protogen.internal.valueOr
+
+    if isempty(protoFiles)
+        idxNamed = numel(files);
+        return
+    end
+    setNames = strings(numel(files), 1);
+    for idxFile = 1:numel(files)
+        setNames(idxFile) = valueOr(files(idxFile), "name", "");
+    end
+    given = replace(protoFiles, "\", "/");
+    idxNamed = zeros(1, numel(given));
+    for idxGiven = 1:numel(given)
+        % endsWith with several patterns is true if any of them fits, hence one call per name.
+        isSuffix = arrayfun(@(setName) endsWith(given(idxGiven), "/" + setName), setNames);
+        isCandidate = setNames ~= "" & (setNames == given(idxGiven) | isSuffix);
+        if ~any(isCandidate)
+            error("protogen:generate:fileNotFound", "The descriptor set holds no file %s.", protoFiles(idxGiven));
+        end
+        idxCandidates = find(isCandidate);
+        [~, idxLongest] = max(strlength(setNames(idxCandidates)));
+        idxNamed(idxGiven) = idxCandidates(idxLongest);
+    end
 end
 
 function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)

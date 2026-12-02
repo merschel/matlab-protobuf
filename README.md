@@ -71,11 +71,11 @@ Options of `protogen.generate`:
 | Option | Meaning |
 |---|---|
 | `OutputFolder` | folder that receives the namespace folders (default: current folder) |
-| `Namespace` | MATLAB namespace that replaces the proto package, e.g. `"myapp.pb"` |
-| `RuntimeNamespace` | namespace that receives the runtime functions (default: `<Namespace>.runtime`) |
+| `Namespace` | MATLAB namespace that replaces the package of the named files, e.g. `"myapp.pb"`, in every file that has this package; the named files must share one package |
+| `RuntimeNamespace` | namespace that receives the runtime functions (default: the namespace of the last named file + `.runtime`) |
 | `ProtoPath` | folders in which `protoc` searches for imports |
 | `Protoc` | file of `protoc`, or its name on the system path (default: found automatically); an error if it does not run |
-| `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc` |
+| `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc`; the proto files then name files of the set (default: its last file) |
 
 ### As a plugin of `protoc`
 

@@ -1,9 +1,9 @@
-function types = collectTypes(files, mainNamespace)
+function types = collectTypes(files, mainNamespace, mainPackage)
     %COLLECTTYPES  List all messages, enums and services with their MATLAB names.
     %
-    %   types = collectTypes(files, mainNamespace) flattens the nested messages
-    %   and enums of FILES, a column of FileDescriptorProto structs, and adds
-    %   their services. The result is a column struct array:
+    %   types = collectTypes(files, mainNamespace, mainPackage) flattens the
+    %   nested messages and enums of FILES, a column of FileDescriptorProto
+    %   structs, and adds their services. The result is a column struct array:
     %
     %     fullName    full proto name with leading dot, e.g. ".pkg.Outer.Inner"
     %     kind        "message", "enum" or "service"
@@ -19,8 +19,8 @@ function types = collectTypes(files, mainNamespace)
     %   itself, because MATLAB has no nested classes.
     %
     %   The MATLAB namespace is the proto package. MAINNAMESPACE, if not "",
-    %   replaces the package of the last file, which is the file that protoc
-    %   was asked to translate; imported files keep their package.
+    %   replaces the package MAINPACKAGE in every file that has it; files with
+    %   another package keep theirs.
     %
     %   Throws protogen:generate:missingNamespace for a file without package
     %   and without replacement, and protogen:generate:nameClash if two types
@@ -31,12 +31,12 @@ function types = collectTypes(files, mainNamespace)
     arguments
         files (:,1) struct
         mainNamespace (1,1) string
+        mainPackage (1,1) string
     end
 
     import protogen.internal.fileFeatures
     import protogen.internal.valueOr
 
-    mainPackage = valueOr(files(end), "package", "");
     parts = cell(numel(files), 1);
     for idxFile = 1:numel(files)
         file = files(idxFile);
