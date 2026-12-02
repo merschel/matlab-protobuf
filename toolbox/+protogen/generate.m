@@ -137,6 +137,7 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
 
     import protogen.internal.findProtoc
     import protogen.internal.readBytes
+    import protogen.internal.shellQuote
 
     if isempty(protoFiles)
         error("protogen:generate:noFiles", "Name at least one proto file or a descriptor set.");
@@ -164,8 +165,10 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
     protoc = findProtoc(protoc);
     descriptorFile = string(tempname) + ".binpb";
     removeFile = onCleanup(@() deleteIfPresent(descriptorFile));
-    command = """" + protoc + """ --include_imports --descriptor_set_out=""" + descriptorFile + """" ...
-        + join([" --proto_path=""" + protoPath + """", ""], "") + join(" """ + protoFiles + """", "");
+    % Every name is quoted, so that the shell neither splits nor expands it.
+    command = join([shellQuote(protoc), "--include_imports", ...
+        "--descriptor_set_out=" + shellQuote(descriptorFile), ...
+        "--proto_path=" + shellQuote(protoPath), shellQuote(protoFiles)], " ");
     [status, output] = system(command);
     if status ~= 0
         error("protogen:protoc:failed", "protoc reported an error:\n%s", output);

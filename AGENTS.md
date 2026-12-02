@@ -162,6 +162,8 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
   implementations do the same and byte comparisons depend on it.
 - `join` of an empty string array is not `""`; build padding with `repmat` of chars.
 - Regular expressions live in MATLAB strings unescaped: write `"\d"`, not `"\\d"`.
+- Names of files and folders reach a command line of `system` only through `shellQuote`. In
+  double quotes, a shell of Unix still replaces `$NAME` and `$(command)`.
 
 - The start script of MATLAB sets the environment variable `MATLAB_COMMAND`, and a process that
   MATLAB starts on Linux inherits it. Do not use that name for anything else.

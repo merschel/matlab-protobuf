@@ -60,7 +60,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 testCase.Protoc = "";
             end
             testCase.assumeNotEqual(testCase.Protoc, "", "protoc is not installed.");
-            [~, versionText] = system("""" + testCase.Protoc + """ --version");
+            [~, versionText] = system(protogen.internal.shellQuote(testCase.Protoc) + " --version");
             testCase.ProtocVersion = strip(string(versionText));
             majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
 
@@ -464,6 +464,29 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(field.className, "google.protobuf.Duration");
         end
 
+        function shellQuoteProtectsArguments(testCase)
+            quote = @protogen.internal.shellQuote;
+
+            testCase.verifyEqual(quote(["a b", "it's $(x)"], false), ["'a b'", "'it'\''s $(x)'"]);
+            testCase.verifyEqual(quote(["a b", "C:\dir\"], true), ["""a b""", """C:\dir\\"""]);
+            testCase.verifyError(@() quote("a""b", true), "protogen:protoc:invalidArgument");
+        end
+
+        function shellDoesNotExpandNames(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % In double quotes, a shell of Unix would replace $(exit 1) by
+            % nothing and protoc would not find the file.
+            folder = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "it's $(exit 1) $HOME");
+            mkdir(folder);
+            protoFile = fullfile(folder, "probe.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.shell;"; "message Probe { int32 a = 1; }"], protoFile);
+
+            files = protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), Protoc=testCase.Protoc);
+
+            testCase.verifyTrue(all(isfile(files)));
+            testCase.verifyTrue(any(endsWith(files, "Probe.m")));
+        end
+
         function textsOfSchemaAreEscaped(testCase)
             % A schema may hold any text as JSON name or default value. A
             % quote or a line break in it must not end the string literal or
@@ -535,10 +558,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 testCase.addTeardown(@setenv, "PROTOGEN_MATLAB", "");
             end
             outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
-            command = """" + testCase.Protoc + """ --plugin=protoc-gen-matlab=""" + script ...
-                + """ --matlab_out=""" + outputFolder + """ --matlab_opt=runtime_namespace=demo.runtime" ...
-                + " --proto_path=""" + fullfile(testCase.TestsFolder, "protos") + """" ...
-                + join(" """ + testCase.ProtoFiles + """", "");
+            quote = @protogen.internal.shellQuote;
+            command = join([quote(testCase.Protoc), "--plugin=protoc-gen-matlab=" + quote(script), ...
+                "--matlab_out=" + quote(outputFolder), "--matlab_opt=runtime_namespace=demo.runtime", ...
+                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), ...
+                quote(testCase.ProtoFiles)], " ");
 
             [status, output] = system(command);
 
@@ -593,9 +617,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
             %MODERNDESCRIPTORSET  Descriptor set of modern.proto with another edition.
             %   Writes the file into FOLDER and returns its name.
             descriptorFile = fullfile(folder, "modern.binpb");
-            command = """" + testCase.Protoc + """ --include_imports --descriptor_set_out=""" ...
-                + descriptorFile + """ --proto_path=""" + fullfile(testCase.TestsFolder, "protos") ...
-                + """ modern.proto";
+            quote = @protogen.internal.shellQuote;
+            command = join([quote(testCase.Protoc), "--include_imports", ...
+                "--descriptor_set_out=" + quote(descriptorFile), ...
+                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), "modern.proto"], " ");
             [status, output] = system(command);
             testCase.assertEqual(status, 0, output);
 
@@ -615,9 +640,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
             %   built from a descriptor set: it holds the same proto files, but
             %   as field 15 instead of field 1, and PARAMETER as field 2.
             descriptorFile = fullfile(folder, "request-files.binpb");
-            command = """" + testCase.Protoc + """ --include_imports --descriptor_set_out=""" ...
-                + descriptorFile + """ --proto_path=""" + fullfile(testCase.TestsFolder, "protos") + """" ...
-                + join(" """ + testCase.ProtoFiles + """", "");
+            quote = @protogen.internal.shellQuote;
+            command = join([quote(testCase.Protoc), "--include_imports", ...
+                "--descriptor_set_out=" + quote(descriptorFile), ...
+                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), ...
+                quote(testCase.ProtoFiles)], " ");
             [status, output] = system(command);
             testCase.assertEqual(status, 0, output);
 

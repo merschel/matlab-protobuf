@@ -15,11 +15,13 @@ function protoc = findProtoc(preferred)
         preferred (1,1) string = ""
     end
 
+    import protogen.internal.shellQuote
+
     candidates = [preferred, string(getenv("PROTOC")), "protoc", ...
         "/opt/homebrew/bin/protoc", "/usr/local/bin/protoc", "/usr/bin/protoc"];
     candidates = candidates(candidates ~= "");
     for candidate = candidates
-        [status, ~] = system("""" + candidate + """ --version");
+        [status, ~] = system(shellQuote(candidate) + " --version");
         if status == 0
             protoc = candidate;
             return
