@@ -159,6 +159,24 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(protogen.runtime.jsonParse(unclosed + """"), string(repmat('"', 1, 1e5)));
         end
 
+        function nestingAndFieldNumbersAreLimited(testCase)
+            splitFields = @protogen.runtime.splitFields;
+            groups = @(nLevels) [repmat(uint8(11), 1, nLevels), repmat(uint8(12), 1, nLevels)];
+            arrays = @(nLevels) string([repmat('[', 1, nLevels), repmat(']', 1, nLevels)]);
+
+            testCase.verifyEqual(splitFields(groups(100)), 1);
+            testCase.verifyError(@() splitFields(groups(101)), "protobuf:wire:malformed");
+            testCase.verifyEqual(protogen.runtime.jsonParse(arrays(1)), cell(0, 1));
+            testCase.verifyClass(protogen.runtime.jsonParse(arrays(100)), "cell");
+            testCase.verifyError(@() protogen.runtime.jsonParse(arrays(101)), "protobuf:json:malformed");
+            % 536870911 is the largest field number; the next one and a tag
+            % beyond 2^53, which a double cannot hold, are rejected.
+            testCase.verifyEqual(splitFields(uint8([248 255 255 255 15 1])), 536870911);
+            testCase.verifyError(@() splitFields(uint8([128 128 128 128 16 1])), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([138 128 128 128 128 128 128 128 128 1 0])), ...
+                "protobuf:wire:malformed");
+        end
+
         function gathersRangesInOrder(testCase)
             bytes = uint8(1:10);
 

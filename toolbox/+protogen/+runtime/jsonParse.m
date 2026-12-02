@@ -68,6 +68,11 @@ function tree = jsonParse(text)
     % Nesting level of every token: brackets carry the level of their content.
     levels = cumsum(isOpen) - cumsum(isClose);
     levels(isClose) = levels(isClose) + 1;
+    % The limit of other implementations. Without one, deeply nested arrays
+    % would exhaust the stack of MATLAB in the recursive functions below.
+    if any(levels > 100)
+        error("protobuf:json:malformed", "The JSON text is nested deeper than 100 levels.");
+    end
 
     % On one level, opening and closing brackets alternate, so the k-th opening
     % bracket of a level belongs to the k-th closing one.
