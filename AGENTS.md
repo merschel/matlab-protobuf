@@ -40,6 +40,9 @@ tests/
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
+.github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
+.github/use-license-token.sh               passes a batch licensing token on to the later steps
+.github/dependabot.yml                     proposes newer commits of the actions
 build/                not committed; may hold build/protoc-<version>/bin/protoc
 ```
 
