@@ -225,6 +225,8 @@ function description = describeType(field, className, shownType, defaultText)
         defaultText (1,1) string
     end
 
+    import protogen.internal.commentText
+
     if field.isMap
         valueType = field.valueField.type;
         if field.valueField.isMessage || valueType == "enum"
@@ -252,8 +254,9 @@ function description = describeType(field, className, shownType, defaultText)
             shape = shape + ", [] if not set";
         end
         if defaultText ~= ""
-            % The schema default is what a reader should assume for an unset field.
-            shape = shape + ", schema default " + defaultText;
+            % The schema default is what a reader should assume for an unset
+            % field. It is any text, also one with line breaks.
+            shape = shape + ", schema default " + commentText(defaultText);
         end
         description = shownType + " (" + shape + ")";
     end

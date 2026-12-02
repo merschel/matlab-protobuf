@@ -64,7 +64,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.ProtocVersion = strip(string(versionText));
             majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
 
-            names = ["alltypes", "legacy", "modern", "wellknown"];
+            names = ["alltypes", "legacy", "modern", "wellknown", "escapes"];
             if majorVersion(1) >= 32
                 names(end + 1) = "edition2024";
             end
@@ -462,6 +462,19 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyTrue(field.isMap);
             testCase.verifyEqual(field.keyType, "string");
             testCase.verifyEqual(field.className, "google.protobuf.Duration");
+        end
+
+        function textsOfSchemaAreEscaped(testCase)
+            % A schema may hold any text as JSON name or default value. A
+            % quote or a line break in it must not end the string literal or
+            % the comment of the generated code that holds it.
+            info = demo.escapes.Escapes.schema();
+            source = readlines(which("demo.escapes.Escapes"));
+
+            testCase.verifyEqual([info.fields.jsonName], ["separator", "say ""hi""", "line" + newline + "break"]);
+            message = demo.escapes.Escapes.fromJson("{""say \""hi\"""": 1, ""line\nbreak"": 2}");
+            testCase.verifyEqual([message.quoted, message.broken], int32([1, 2]));
+            testCase.verifyTrue(any(contains(source, "schema default one\ntwo)")));
         end
 
         function generatedCodeHasNoCodeIssues(testCase)

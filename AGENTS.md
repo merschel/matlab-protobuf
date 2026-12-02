@@ -83,6 +83,10 @@ occurrences of each field (`numbers == N`) instead of looping over the wire, so 
 are decoded in one vectorized call. Unset fields with presence are `[]`. Every message has the
 field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
 
+A schema may hold any text (`json_name`, default values, file names). The emitters write such
+text only through `textLiteral` (string literal) or `commentText` (comment), never with
+`"""" + text + """"`, else a quote or a line break in the schema becomes code.
+
 **JSON.** `jsonParse` returns a tree: objects are structs with `keys` and `values`, strings are
 string scalars, numbers are char rows with the original text, arrays are cells. Arrays of only
 numbers or only plain strings stay one text (`numbers`, `texts`) so that millions of values are

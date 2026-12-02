@@ -1,0 +1,11 @@
+// Texts that must not reach the generated code as they are: a quote would end
+// a string literal, a line break would end a comment or a literal.
+syntax = "proto2";
+
+package demo.escapes;
+
+message Escapes {
+  optional string separator = 1 [default = "one\ntwo"];
+  optional int32 quoted = 2 [json_name = "say \"hi\""];
+  optional int32 broken = 3 [json_name = "line\nbreak"];
+}

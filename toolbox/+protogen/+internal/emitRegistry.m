@@ -16,6 +16,8 @@ function lines = emitRegistry(types, runtimeNamespace)
         runtimeNamespace (1,1) string
     end
 
+    import protogen.internal.textLiteral
+
     messages = types([types.kind] == "message" & ~[types.isMapEntry]);
     names = extractAfter([messages.fullName]', 1);
     classes = [messages.qualified]';
@@ -24,8 +26,8 @@ function lines = emitRegistry(types, runtimeNamespace)
     else
         body = [
             "registry = dictionary( ..."
-            "    [" + join("""" + names + """", ", ..." + newline + "    ") + "], ..."
-            "    [" + join("""" + classes + """", ", ..." + newline + "    ") + "]);"
+            "    [" + join(textLiteral(names), ", ..." + newline + "    ") + "], ..."
+            "    [" + join(textLiteral(classes), ", ..." + newline + "    ") + "]);"
             ];
     end
     lines = [

@@ -6,6 +6,7 @@
 | `legacy.proto` | proto2: required fields, defaults, groups, closed enums, extensions |
 | `modern.proto` | edition 2023 with features on file and field level |
 | `wellknown.proto` | well-known types, maps and a service |
+| `escapes.proto` | quotes and line breaks in texts that reach the generated code; no reference message |
 
 The `*.textproto` files hold one test message each. `tests/tools/make_reference.py` turns them
 into the binary and JSON files in `tests/reference` with the Python library of protocol buffers.
