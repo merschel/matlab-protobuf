@@ -524,6 +524,26 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(message.time.nanos, int32(500000000));
         end
 
+        function timestampAndDurationAreValidated(testCase)
+            % What fromJson reads, toJson must be able to write: dates that
+            % exist, in the years 0001 to 9999, and durations of up to 10000 years.
+            fromJson = @(name, text) demo.wellknown.WellKnown.fromJson("{""" + name + """: """ + text + """}");
+            invalidTimes = ["2023-13-01T00:00:00Z", "2023-02-29T00:00:00Z", "2023-01-00T00:00:00Z", ...
+                "2023-01-01T24:00:00Z", "2023-01-01T00:60:00Z", "2023-01-01T00:00:60Z", "0000-01-01T00:00:00Z", ...
+                "2023-11-14t22:13:20Z", "2023-11-14T22:13:20z", "9999-12-31T23:59:59-01:00", ...
+                "2023-01-01T00:00:00+24:00"];
+
+            for text = invalidTimes
+                testCase.verifyError(@() fromJson("time", text), "protobuf:json:invalidValue", text + " was accepted.");
+            end
+            testCase.verifyEqual(fromJson("time", "2024-02-29T23:59:59Z").time.seconds, int64(1709251199));
+            testCase.verifyEqual(fromJson("time", "0001-01-01T00:00:00Z").time.seconds, int64(-62135596800));
+            testCase.verifyEqual(fromJson("time", "9999-12-31T23:59:59Z").time.seconds, int64(253402300799));
+            testCase.verifyError(@() fromJson("duration", "315576000001s"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("duration", "-315576000001s"), "protobuf:json:invalidValue");
+            testCase.verifyEqual(fromJson("duration", "-315576000000.5s").duration.seconds, int64(-315576000000));
+        end
+
         function anyOfUnknownTypeIsRejected(testCase)
             text = "{""anyItem"": {""@type"": ""type.googleapis.com/demo.Missing"", ""x"": 1}}";
 

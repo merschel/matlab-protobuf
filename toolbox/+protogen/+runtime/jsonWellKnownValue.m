@@ -38,24 +38,42 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
     switch kind
         case "Timestamp"
             tokens = textTokens(node, kind, ...
-                "^(\d{4})-(\d\d)-(\d\d)[Tt](\d\d):(\d\d):(\d\d)(\.\d{1,9})?([Zz]|[+-]\d\d:\d\d)$");
+                "^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$");
             parts = double(tokens(1:6));
+            % datetime would carry a month 13 or an hour 25 over into the next
+            % year or day instead of rejecting it.
+            isDate = parts(1) >= 1 && parts(2) >= 1 && parts(2) <= 12 && parts(3) >= 1;
+            if ~isDate || parts(3) > eomday(parts(1), parts(2)) || parts(4) > 23 || parts(5) > 59 || parts(6) > 59
+                invalid(kind);
+            end
             time = datetime(parts(1), parts(2), parts(3), parts(4), parts(5), parts(6), TimeZone="UTC");
             seconds = posixtime(time);
-            if tokens(8) ~= "Z" && tokens(8) ~= "z"
+            if tokens(8) ~= "Z"
                 % The text gives local time; an offset of +01:00 is one hour ahead of UTC.
                 offset = double(split(extractAfter(tokens(8), 1), ":"));
+                if offset(1) > 23 || offset(2) > 59
+                    invalid(kind);
+                end
                 offsetSeconds = offset(1) * 3600 + offset(2) * 60;
                 if startsWith(tokens(8), "-")
                     offsetSeconds = -offsetSeconds;
                 end
                 seconds = seconds - offsetSeconds;
             end
+            % 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z, as in jsonWellKnownText:
+            % what is read can be written again.
+            if seconds < -62135596800 || seconds > 253402300799
+                invalid(kind);
+            end
             message.seconds = int64(seconds);
             message.nanos = int32(nanosOf(tokens(7)));
         case "Duration"
             tokens = textTokens(node, kind, "^(-?)(\d+)(\.\d{1,9})?s$");
             seconds = jsonScalar(tokens(2), "int64", "");
+            % About 10000 years, as in jsonWellKnownText.
+            if seconds > 315576000000
+                invalid(kind);
+            end
             nanos = nanosOf(tokens(3));
             if tokens(1) == "-"
                 seconds = -seconds;
