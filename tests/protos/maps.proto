@@ -1,0 +1,17 @@
+// Edition 2023 file whose features must not reach the entries of its maps.
+edition = "2023";
+
+package demo.maps;
+
+option features.message_encoding = DELIMITED;
+
+message Maps {
+  // An entry and its value are never written as group, whatever the file says.
+  map<string, Part> parts = 1;
+  // An ordinary message field follows the file and is a group.
+  Part direct = 2;
+
+  message Part {
+    int32 amount = 1;
+  }
+}

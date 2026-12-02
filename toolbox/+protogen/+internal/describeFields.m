@@ -134,7 +134,10 @@ function fields = describeFields(type, types)
         isExplicit = features.field_presence ~= 2 || isProto3Optional;
         field.isRequired = features.field_presence == 3 || label == 2;
         field.hasPresence = ~field.isRepeated && (field.isMessage || isExplicit || ~isempty(field.idxOneof));
-        field.isDelimited = field.isMessage && ~field.isMap && (isGroup || features.message_encoding == 2);
+        % Neither a map field nor the value of its entries is ever a group,
+        % whatever message_encoding the file or the message sets.
+        field.isDelimited = field.isMessage && ~field.isMap && ~type.isMapEntry ...
+            && (isGroup || features.message_encoding == 2);
         isPackedByFeature = features.repeated_field_encoding == 1;
         field.isPacked = field.isRepeated && field.isNumeric && valueOr(options, "packed", isPackedByFeature);
 

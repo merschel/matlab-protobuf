@@ -64,7 +64,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.ProtocVersion = strip(string(versionText));
             majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
 
-            names = ["alltypes", "legacy", "modern", "wellknown", "escapes"];
+            names = ["alltypes", "legacy", "modern", "wellknown", "escapes", "maps"];
             if majorVersion(1) >= 32
                 names(end + 1) = "edition2024";
             end
@@ -336,6 +336,19 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEmpty(decoded.shape);
             testCase.verifyEqual(decoded.open_shape, int32(7));
             testCase.verifyEqual(decoded.unknownFields, uint8([72 7]));
+        end
+
+        function mapEntriesAreNeverGroups(testCase)
+            % The file sets message_encoding = DELIMITED. protoc wrote these
+            % bytes for parts { key: "k" value { amount: 1 } } direct { amount: 2 }:
+            % the value of the entry has a length prefix, the field direct is a group.
+            bytes = uint8([10 7 10 1 107 18 2 8 1, 19 8 2 20]);
+
+            message = demo.maps.Maps.decode(bytes);
+
+            testCase.verifyEqual(message.parts("k").amount, int32(1));
+            testCase.verifyEqual(message.direct.amount, int32(2));
+            testCase.verifyEqual(demo.maps.Maps.encode(message), bytes);
         end
 
         function newerEditionGeneratesSameCode(testCase, NewerEdition) %#ok<naming.variable.casing> must match the name of the TestParameter property
