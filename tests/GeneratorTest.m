@@ -746,6 +746,35 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function bootstrapReaderYieldsDescriptorClasses(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The reader written by hand takes over when the descriptor
+            % classes are missing. Nothing else calls it, so it is compared
+            % here: read with it, descriptor.proto must give the same classes.
+            madeWith = strip(readlines(fullfile(testCase.TestsFolder, "reference", "descriptor-protoc.txt")));
+            testCase.assumeEqual(testCase.ProtocVersion, madeWith(1), ...
+                "The descriptor classes were generated with " + madeWith(1) + ".");
+            descriptorFile = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "descriptor.binpb");
+            testCase.writeDescriptorSet(descriptorFile, "google/protobuf/descriptor.proto");
+            ownFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox", "+protogen", "+descriptor");
+
+            fileSet = protogen.internal.bootstrapDescriptorSet(protogen.internal.readBytes(descriptorFile));
+            types = protogen.internal.collectTypes(fileSet.file, "protogen.descriptor", "google.protobuf");
+
+            testCase.verifyNotEmpty(types);
+            for idxType = 1:numel(types)
+                type = types(idxType);
+                if type.kind == "message"
+                    lines = protogen.internal.emitMessage(type, types, "protogen.runtime");
+                else
+                    lines = protogen.internal.emitEnum(type);
+                end
+                % readlines returns a last empty element for the final line break.
+                expected = readlines(fullfile(ownFolder, type.className + ".m"));
+                testCase.verifyEqual(lines, expected(1:end - 1), type.className + " differs.");
+            end
+        end
+
         function descriptorClassesAreUpToDate(testCase)
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The generator reads schemas with classes that it generated
