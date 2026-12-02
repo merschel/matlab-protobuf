@@ -524,17 +524,18 @@ function lines = encodeField(field, idxPart)
         elseif field.hasPresence || field.type == "bytes"
             condition = "~isempty(" + source + ")";
         elseif field.type == "string"
-            condition = "~isempty(" + source + ") && strlength(" + source + ") > 0";
+            condition = "~isempty(" + source + ") && any(strlength(" + source + ") > 0)";
         elseif field.type == "bool"
-            condition = source;
+            condition = "any(" + source + ")";
         elseif field.type == "double" || field.type == "float"
             % Negative zero is not the default: it equals 0, but its
-            % reciprocal is -Inf. any keeps a field that was cleared with []
-            % from being written.
+            % reciprocal is -Inf.
             condition = "any(" + source + " ~= 0 | 1 ./ " + source + " < 0)";
         else
-            condition = source + " ~= 0";
+            condition = "any(" + source + " ~= 0)";
         end
+        % any lets an array reach writeScalar, which rejects it with an error
+        % of its own, and keeps a field that was cleared with [] from being written.
         lines = ["if " + condition; "    " + statement; "end"];
     end
 end

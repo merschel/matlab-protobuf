@@ -28,7 +28,8 @@ function texts = jsonText(values, type, className)
 
     switch type
         case "string"
-            values = string(values(:));
+            % A char array is one text, not one text per character.
+            values = reshape(string(values), [], 1);
             texts = strings(numel(values), 1);
             for idxValue = 1:numel(values)
                 texts(idxValue) = jsonencode(values(idxValue));
@@ -53,8 +54,11 @@ function texts = jsonText(values, type, className)
             isNamed = ~matches(names, regexpPattern("-?\d+"));
             texts = names;
             texts(isNamed) = """" + names(isNamed) + """";
-        case {"int32", "sint32", "sfixed32", "uint32", "fixed32"}
-            texts = compose("%d", double(values(:)));
+        case {"int32", "sint32", "sfixed32"}
+            % The class of the field rounds and saturates, as the binary encoding does.
+            texts = compose("%d", int32(values(:)));
+        case {"uint32", "fixed32"}
+            texts = compose("%u", uint32(values(:)));
         case {"int64", "sint64", "sfixed64"}
             texts = """" + compose("%d", int64(values(:))) + """";
         case {"uint64", "fixed64"}

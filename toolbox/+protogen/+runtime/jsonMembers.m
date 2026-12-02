@@ -21,6 +21,7 @@ function members = jsonMembers(info, message, isPretty, level)
         level (1,1) double
     end
 
+    import protogen.runtime.checkSingular
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonText
@@ -80,6 +81,9 @@ function members = jsonMembers(info, message, isPretty, level)
                 % Not set, or a field without presence that was cleared with [].
                 % An empty uint8 array is the empty value of a bytes field.
                 continue
+            end
+            if field.type ~= "message"
+                checkSingular(value, field.type);
             end
             if ~field.hasPresence && isDefault(value, field.type)
                 continue

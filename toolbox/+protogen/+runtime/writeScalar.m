@@ -4,7 +4,8 @@ function bytes = writeScalar(tag, value, type)
     %   bytes = writeScalar(tag, value, type) returns the encoded TAG followed
     %   by the encoding of VALUE for the field type TYPE, as uint8 row. TYPE is
     %   a field type of the proto language, "enum" for enum fields. Text is
-    %   written as UTF-8.
+    %   written as UTF-8. A VALUE that is not one value of the field throws
+    %   protobuf:message:invalidValue, see checkSingular.
     %
     %   See also protogen.runtime.writePacked, protogen.runtime.writeRepeated.
 
@@ -16,9 +17,11 @@ function bytes = writeScalar(tag, value, type)
         type (1,1) string
     end
 
+    import protogen.runtime.checkSingular
     import protogen.runtime.encodeValues
     import protogen.runtime.writeDelimited
 
+    checkSingular(value, type);
     if type == "string"
         bytes = writeDelimited(tag, reshape(unicode2native(char(value), "UTF-8"), 1, []));
     elseif type == "bytes"

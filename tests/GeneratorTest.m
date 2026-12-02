@@ -230,6 +230,24 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(decoded, expected);
         end
 
+        function writersRejectArraysInSingularFields(testCase)
+            encode = @demo.alltypes.AllTypes.encode;
+            toJson = @demo.alltypes.AllTypes.toJson;
+
+            % One tag with two values would be bytes that nothing can read.
+            testCase.verifyError(@() encode(struct("f_int32", [1 2])), "protobuf:message:invalidValue");
+            testCase.verifyError(@() toJson(struct("f_int32", [1 2])), "protobuf:message:invalidValue");
+            testCase.verifyError(@() encode(struct("f_string", ["a", "b"])), "protobuf:message:invalidValue");
+            testCase.verifyError(@() toJson(struct("o_bool", [true false])), "protobuf:message:invalidValue");
+            % Both writers take text as char and convert a number to the class of the field.
+            testCase.verifyEqual(encode(struct("f_string", 'abc')), encode(struct("f_string", "abc")));
+            testCase.verifyEqual(toJson(struct("f_string", 'abc')), "{""fString"":""abc""}");
+            testCase.verifyEqual(toJson(struct("f_int32", 1.5)), "{""fInt32"":2}");
+            testCase.verifyEqual(encode(struct("f_int32", 1.5)), encode(struct("f_int32", 2)));
+            % [] in a repeated bytes field is no element.
+            testCase.verifyEmpty(encode(struct("r_bytes", [])));
+        end
+
         function encodeRejectsMisspelledField(testCase)
             message = struct("f_strnig", "typo");
 

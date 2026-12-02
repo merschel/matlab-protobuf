@@ -4,7 +4,8 @@ function bytes = writeRepeated(tag, values, type)
     %   bytes = writeRepeated(tag, values, type) returns one length-delimited
     %   field with TAG per element of VALUES, as uint8 row. For the TYPE
     %   "string", VALUES is a string array or a cell array of text; for
-    %   "bytes", it is a cell array of uint8 arrays.
+    %   "bytes", it is a cell array of uint8 arrays, or one uint8 array for a
+    %   single element. Empty VALUES, also [], yield no field.
     %
     %   See also protogen.runtime.writeScalar, protogen.runtime.writePacked.
 
@@ -18,6 +19,10 @@ function bytes = writeRepeated(tag, values, type)
 
     import protogen.runtime.writeScalar
 
+    if isempty(values)
+        bytes = zeros(1, 0, "uint8");
+        return
+    end
     if type == "string"
         values = cellstr(values);
     elseif ~iscell(values)
