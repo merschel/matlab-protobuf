@@ -115,7 +115,9 @@ library versions; that is not an error.
 of `protocRunsPlugin` therefore needs a batch licensing token in the secret `MLM_LICENSE_TOKEN`;
 without it the test is skipped, and the scripts in `toolbox/bin` are not run by the CI at all.
 The runners download the `protoc` named in `tests/reference/descriptor-protoc.txt`, so
-changing that file also changes the version in the CI. The tests must keep running with R2022b:
+changing that file also changes the version in the CI; the checksums of the new archives then
+belong into `.github/protoc-sha256.txt`, else the download is rejected. The workflow names the
+actions by commit; `.github/dependabot.yml` proposes newer ones. The tests must keep running with R2022b:
 no test fixtures or functions that are newer.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer

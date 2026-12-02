@@ -1,0 +1,10 @@
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+#
+# The workflows name the actions by commit, so that a moved tag cannot change
+# what runs. Dependabot proposes the newer commits.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
