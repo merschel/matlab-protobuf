@@ -11,8 +11,9 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
     %   protobuf encoding allows. string fields are returned as string column,
     %   bytes fields as cell column of uint8 rows.
     %
-    %   Occurrences with a wire type that does not fit TYPE are skipped, like
-    %   unknown fields.
+    %   Occurrences with a wire type that does not fit TYPE are skipped. A
+    %   packed occurrence that does not hold whole values throws
+    %   protobuf:wire:malformed.
     %
     %   See also protogen.runtime.splitFields, protogen.runtime.readScalar.
 
@@ -51,6 +52,22 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
 
     % The payload of a packed occurrence has the same layout as unpacked values
     % without their tags, so all occurrences can be decoded in one go.
-    isUsable = wireTypes == wireTypeOf(type) | wireTypes == 2;
-    values = decodeValues(gatherBytes(bytes, idxStarts(isUsable), idxEnds(isUsable)), type);
+    ownWireType = wireTypeOf(type);
+    isUsable = wireTypes == ownWireType | wireTypes == 2;
+    idxStarts = idxStarts(isUsable);
+    idxEnds = idxEnds(isUsable);
+    % Every packed occurrence must hold whole values of its own. Decoded as one
+    % stream, a payload that ends within a value would otherwise be completed
+    % by the first bytes of the next occurrence and go unnoticed.
+    isPacked = wireTypes(isUsable) == 2 & idxEnds >= idxStarts;
+    if ownWireType == 0
+        isBroken = bytes(idxEnds(isPacked)) >= 128;
+    else
+        nBytesPerValue = 4 + 4 * (ownWireType == 1);
+        isBroken = mod(idxEnds(isPacked) - idxStarts(isPacked) + 1, nBytesPerValue) ~= 0;
+    end
+    if any(isBroken)
+        error("protobuf:wire:malformed", "A packed field ends within a value.");
+    end
+    values = decodeValues(gatherBytes(bytes, idxStarts, idxEnds), type);
 end

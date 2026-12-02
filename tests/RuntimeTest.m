@@ -123,6 +123,15 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() protogen.runtime.decodeVarints(uint8([1 128])), "protobuf:wire:malformed");
             testCase.verifyError(@() protogen.runtime.decodeValues(uint8([1 2 3]), "fixed32"), ...
                 "protobuf:wire:malformed");
+            % Two packed occurrences that are only whole when read as one stream:
+            % a varint that ends in the next one, and 3 + 5 bytes of fixed32.
+            readRepeated = @protogen.runtime.readRepeated;
+            testCase.verifyError(@() readRepeated(uint8([128 1]), [1; 2], [1; 2], [2; 2], "int32"), ...
+                "protobuf:wire:malformed");
+            testCase.verifyError(@() readRepeated(uint8(1:8), [1; 4], [3; 8], [2; 2], "fixed32"), ...
+                "protobuf:wire:malformed");
+            testCase.verifyEqual(readRepeated(uint8(1:8), [1; 5], [4; 8], [2; 5], "fixed32"), ...
+                typecast(uint8(1:8), "uint32")');
         end
 
         function numberArrayRejectsTrailingComma(testCase)
