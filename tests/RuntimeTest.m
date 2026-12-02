@@ -149,6 +149,16 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() jsonNumbers('1e40', "float"), "protobuf:json:invalidValue");
         end
 
+        function unclosedStringDoesNotStallParser(testCase)
+            % A string without closing quote that holds many escaped quotes
+            % took quadratic time: minutes for a text of this size.
+            unclosed = """" + string(repmat('\"', 1, 1e5));
+
+            testCase.verifyError(@() protogen.runtime.jsonParse(unclosed), "protobuf:json:malformed");
+            testCase.verifyError(@() protogen.runtime.jsonParse(unclosed + "\"), "protobuf:json:malformed");
+            testCase.verifyEqual(protogen.runtime.jsonParse(unclosed + """"), string(repmat('"', 1, 1e5)));
+        end
+
         function gathersRangesInOrder(testCase)
             bytes = uint8(1:10);
 

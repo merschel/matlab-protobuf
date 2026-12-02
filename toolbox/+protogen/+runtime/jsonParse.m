@@ -34,7 +34,11 @@ function tree = jsonParse(text)
     % The text is processed as char vector, because it is cut at character
     % positions and may be large.
     chars = char(text);
-    pattern = '"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[\[\]{}:,]';
+    % The second alternative takes a string that is never closed as one token
+    % up to the end of the text. Without it, the search would start again at
+    % every escaped quote of such a string and take quadratic time.
+    pattern = ['"(?:[^"\\]|\\.)*"|"(?:[^"\\]|\\.)*\\?$|', ...
+        '-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[\[\]{}:,]'];
     [idxStarts, idxEnds] = regexp(chars, pattern, "start", "end");
     nTokens = numel(idxStarts);
 
@@ -49,6 +53,11 @@ function tree = jsonParse(text)
     end
     if nTokens == 0
         error("protobuf:json:malformed", "The JSON text is empty.");
+    end
+    % Only the last token can be a string that is not closed.
+    lastToken = chars(idxStarts(end):idxEnds(end));
+    if lastToken(1) == '"' && isempty(regexp(lastToken, '^"(?:[^"\\]|\\.)*"$', "once"))
+        error("protobuf:json:malformed", "The string at position %d is not closed.", idxStarts(end));
     end
 
     firstChars = chars(idxStarts);
