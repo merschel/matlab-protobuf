@@ -204,6 +204,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.toJson(message), "{}");
         end
 
+        function negativeZeroIsWritten(testCase)
+            % -0 equals 0 but is not the default value; protoc writes it.
+            message = struct("f_double", -0, "f_float", single(-0));
+
+            bytes = demo.alltypes.AllTypes.encode(message);
+            text = demo.alltypes.AllTypes.toJson(message);
+
+            testCase.verifyEqual(bytes, uint8([9 0 0 0 0 0 0 0 128, 21 0 0 0 128]));
+            decoded = demo.alltypes.AllTypes.decode(bytes);
+            testCase.verifyEqual(1 ./ [decoded.f_double, double(decoded.f_float)], [-Inf, -Inf]);
+            fromText = demo.alltypes.AllTypes.fromJson(text);
+            testCase.verifyEqual(1 ./ [fromText.f_double, double(fromText.f_float)], [-Inf, -Inf]);
+            testCase.verifyEmpty(demo.alltypes.AllTypes.encode(struct("f_double", 0, "f_float", single(0))));
+        end
+
         function encodeAcceptsPartialMessage(testCase)
             partial = struct("f_string", "only this", "r_int32", [1 2 3]);
 

@@ -505,6 +505,11 @@ function lines = encodeField(field, idxPart)
             condition = "~isempty(" + source + ") && strlength(" + source + ") > 0";
         elseif field.type == "bool"
             condition = source;
+        elseif field.type == "double" || field.type == "float"
+            % Negative zero is not the default: it equals 0, but its
+            % reciprocal is -Inf. any keeps a field that was cleared with []
+            % from being written.
+            condition = "any(" + source + " ~= 0 | 1 ./ " + source + " < 0)";
         else
             condition = source + " ~= 0";
         end

@@ -111,6 +111,9 @@ function isAtDefault = isDefault(value, type)
             isAtDefault = isempty(value);
         case "bool"
             isAtDefault = ~value;
+        case {"double", "float"}
+            % Negative zero equals 0, but it is not the default value.
+            isAtDefault = value == 0 && 1 / value > 0;
         otherwise
             isAtDefault = value == 0;
     end
