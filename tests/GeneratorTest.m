@@ -484,6 +484,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() fromJson("{""fBool"": 1}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""fColor"": ""COLOR_PINK""}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""rInt64"": [1, 9223372036854775808]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rUint64"": [-5]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rInt32"": [""1"", ""2x""]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rInt64"": ["" 7""]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rFloat"": [1e40]}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""cString"": ""a"", ""cUint32"": 1}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""fInt32"": 1"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""fInt32"": 1} x"), "protobuf:json:malformed");

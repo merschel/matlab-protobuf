@@ -135,6 +135,20 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() protogen.runtime.jsonScalar('', "double", ""), "protobuf:json:invalidValue");
         end
 
+        function numberListIsCheckedLikeSingleNumbers(testCase)
+            jsonNumbers = @protogen.runtime.jsonNumbers;
+
+            testCase.verifyEqual(jsonNumbers('1, -2 ,3', "sint32"), int32([1; -2; 3]));
+            testCase.verifyEqual(jsonNumbers('7,18446744073709551615', "uint64"), [uint64(7); intmax("uint64")]);
+            testCase.verifyEqual(jsonNumbers('1e+2, -0.5', "float"), single([100; -0.5]));
+            % sscanf alone would read these as -5 with the bits of uint64, 2, 1, 7 and Inf.
+            testCase.verifyError(@() jsonNumbers('-5', "uint64"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('1,2x', "int32"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('1-2', "int32"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('+7', "int64"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('1e40', "float"), "protobuf:json:invalidValue");
+        end
+
         function gathersRangesInOrder(testCase)
             bytes = uint8(1:10);
 

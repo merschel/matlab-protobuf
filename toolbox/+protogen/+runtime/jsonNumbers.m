@@ -20,26 +20,35 @@ function values = jsonNumbers(chars, type)
 
     nNumbers = nnz(chars == ',') + 1;
     isFloat = type == "double" || type == "float";
+    isUnsigned64 = ismember(type, ["uint64", "fixed64"]);
     if isFloat
-        values = sscanf(chars, "%f ,");
-        if type == "float"
-            values = single(values);
-        end
-    elseif ismember(type, ["uint64", "fixed64"])
-        values = sscanf(chars, "%lu ,");
-    elseif ismember(type, ["int64", "sint64", "sfixed64"])
-        values = sscanf(chars, "%ld ,");
+        [values, ~, ~, idxNext] = sscanf(chars, "%f ,");
+        % sscanf also reads a plus sign in front of a number, which JSON only
+        % allows in an exponent.
+        isForeign = chars == '+' & ~[false, chars(1:end-1) == 'e' | chars(1:end-1) == 'E'];
+    elseif isUnsigned64
+        % sscanf reads a negative number as the unsigned number with the same bits.
+        [values, ~, ~, idxNext] = sscanf(chars, "%lu ,");
+        isForeign = chars == '.' | chars == 'e' | chars == 'E' | chars == '+' | chars == '-';
     else
         % 32-bit integers and enum numbers are read with 64 bits and narrowed below.
-        values = sscanf(chars, "%ld ,");
+        [values, ~, ~, idxNext] = sscanf(chars, "%ld ,");
+        isForeign = chars == '.' | chars == 'e' | chars == 'E' | chars == '+';
     end
 
     % sscanf stops at text that is no plain number of the expected kind, e.g.
-    % at an exponent in an integer, and saturates integers beyond 64 bits. Both
-    % are left to the careful conversion of single numbers.
-    isPlain = numel(values) == nNumbers && (isFloat || ~any(chars == '.' | chars == 'e' | chars == 'E'));
+    % at an exponent in an integer or at a letter, and saturates integers
+    % beyond 64 bits. The fast way is only taken if sscanf read the text to its
+    % end and found as many numbers as the commas announce; everything else is
+    % left to the careful conversion of single numbers.
+    isPlain = numel(values) == nNumbers && all(isspace(chars(idxNext:end))) && ~any(isForeign);
     if isPlain && ~isFloat
         isPlain = ~any(values == intmax(class(values)) | values == intmin(class(values)));
+    end
+    if type == "float"
+        % A number beyond the range of single is no valid float.
+        isPlain = isPlain && ~any(isfinite(values) & abs(values) > realmax("single"));
+        values = single(values);
     end
     if isPlain && ismember(type, ["int32", "sint32", "sfixed32", "enum", "uint32", "fixed32"])
         className = "int32";
