@@ -16,7 +16,8 @@ function fields = describeFields(type, types)
     %     isDelimited    true for message fields in group encoding
     %     isRequired     true for fields that must be set (proto2 required)
     %     hasPresence    true if an unset field is [] (fields with explicit
-    %                    presence, members of a oneof, message fields)
+    %                    presence, members of a oneof, message fields; never
+    %                    the key or a scalar value of a map entry)
     %     idxOneof       one-based index of the oneof of the message, or []
     %     oneofName      name of that oneof, or ""
     %     qualified      MATLAB class of a message or enum field, else ""
@@ -133,7 +134,10 @@ function fields = describeFields(type, types)
         % group, [packed] and optional say what features say in editions.
         isExplicit = features.field_presence ~= 2 || isProto3Optional;
         field.isRequired = features.field_presence == 3 || label == 2;
-        field.hasPresence = ~field.isRepeated && (field.isMessage || isExplicit || ~isempty(field.idxOneof));
+        % Key and value of a map entry have no presence, whatever the file
+        % says: an entry may omit them, and they then hold their default.
+        hasScalarPresence = (isExplicit || ~isempty(field.idxOneof)) && ~type.isMapEntry;
+        field.hasPresence = ~field.isRepeated && (field.isMessage || hasScalarPresence);
         % Neither a map field nor the value of its entries is ever a group,
         % whatever message_encoding the file or the message sets.
         field.isDelimited = field.isMessage && ~field.isMap && ~type.isMapEntry ...

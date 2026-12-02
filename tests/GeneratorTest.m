@@ -351,6 +351,32 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.maps.Maps.encode(message), bytes);
         end
 
+        function mapEntriesMayOmitKeyAndValue(testCase)
+            % The entries of counts: "a" without value, "b" with 5 and one
+            % without key that holds 7. The explicit presence of the edition
+            % does not apply to them; what is missing has its default.
+            bytes = uint8([26 3 10 1 97, 26 5 10 1 98 16 5, 26 2 16 7]);
+
+            message = demo.maps.Maps.decode(bytes);
+
+            testCase.verifyEqual(message.counts(["a"; "b"; ""]), int32([0; 5; 7]));
+        end
+
+        function mapOfClosedEnumKeepsUnnamedAsUnknown(testCase)
+            % The entries of levels: "z" with 9, which the closed enum does
+            % not name, and "y" with LEVEL_LOW. protoc keeps the entry of "z"
+            % as a whole in the unknown fields of the message.
+            unnamed = uint8([34 5 10 1 122 16 9]);
+            named = uint8([34 5 10 1 121 16 1]);
+
+            message = demo.maps.Maps.decode([unnamed, named]);
+
+            testCase.verifyEqual(keys(message.levels), "y");
+            testCase.verifyEqual(message.levels("y"), int32(1));
+            testCase.verifyEqual(message.unknownFields, unnamed);
+            testCase.verifyEqual(demo.maps.Maps.encode(message), [named, unnamed]);
+        end
+
         function newerEditionGeneratesSameCode(testCase, NewerEdition) %#ok<naming.variable.casing> must match the name of the TestParameter property
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The editions 2024 and 2026 did not change the features that

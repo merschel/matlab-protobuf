@@ -29,6 +29,12 @@ function lines = emitMessage(type, types, runtimeNamespace)
 
     fields = describeFields(type, types);
     nFields = numel(fields);
+    if type.isMapEntry && nFields > 0
+        % The map field of the enclosing message checks the values of a closed
+        % enum itself, see unnamedEntryFilter: an entry with an unnamed number
+        % belongs as a whole to the unknown fields of that message.
+        [fields.isClosedEnum] = deal(false);
+    end
     self = type.qualified;
     protoName = extractAfter(type.fullName, 1);
     % Field of the struct that keeps the encoding of unknown fields.
@@ -239,6 +245,7 @@ function lines = decodeField(field, unknown)
         end
         lines = [
             decodeItems(field, "entries", number, wireType)
+            indent(unnamedEntryFilter(field, unknown), 4)
             "    " + target + " = mapFromEntries(" + target + ", entries, " + entryDefault + ");"
             "end"
             ];
@@ -386,6 +393,30 @@ function lines = closedEnumFilter(field, target, unknown)
         "if ~all(isNamed)"
         "    " + unknown + " = [" + unknown + ", writeUnpacked(" + tag + ", " + target + "(~isNamed), ""enum"")];"
         "    " + target + " = " + target + "(isNamed);"
+        "end"
+        ];
+end
+
+function lines = unnamedEntryFilter(field, unknown)
+    %UNNAMEDENTRYFILTER  Code that keeps map entries with an unnamed closed enum value as unknown.
+    %   The entries are moved to the unknown fields as they were encoded, as
+    %   the specification demands. Empty for all other map fields.
+
+    arguments
+        field (1,1) struct
+        unknown (1,1) string
+    end
+
+    lines = strings(0, 1);
+    if ~field.valueField.isClosedEnum
+        return
+    end
+    lines = [
+        "isNamed = ismember([entries.value]', " + enumList(field.valueField) + ");"
+        "if ~all(isNamed)"
+        "    idxUnnamed = idxItems(~isNamed);"
+        "    " + unknown + " = [" + unknown + ", gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];"
+        "    entries = entries(isNamed);"
         "end"
         ];
 end
@@ -641,7 +672,7 @@ function lines = importsFor(body, runtimeNamespace, always)
         always (1,:) string
     end
 
-    candidates = ["collectUnknown", "mapFromEntries", "mapToEntries", "mergeDefaults", "readRepeated", ...
+    candidates = ["collectUnknown", "gatherBytes", "mapFromEntries", "mapToEntries", "mergeDefaults", "readRepeated", ...
         "readScalar", "splitFields", "writeDelimited", "writeGroup", "writePacked", "writeRepeated", ...
         "writeScalar", "writeUnpacked"];
     text = "";
