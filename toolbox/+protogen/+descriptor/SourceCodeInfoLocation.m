@@ -60,16 +60,16 @@ classdef SourceCodeInfoLocation
             end
             idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
-                message.leading_comments = readScalar(message.leading_comments, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.leading_comments = readScalar(message.leading_comments, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 34, 1, "last");
             if ~isempty(idxField)
-                message.trailing_comments = readScalar(message.trailing_comments, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.trailing_comments = readScalar(message.trailing_comments, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             isField = tagValues == 50;
             if any(isField)
                 message.leading_detached_comments = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
-                    wireTypes(isField), "string");
+                    wireTypes(isField), "string", false);
             end
         end
 

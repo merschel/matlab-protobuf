@@ -68,16 +68,16 @@ classdef FileDescriptorProto
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 42 50 58 66 74 80 82 88 90 98 112 122]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.package = readScalar(message.package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.package = readScalar(message.package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             isField = tagValues == 26;
             if any(isField)
                 message.dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
-                    wireTypes(isField), "string");
+                    wireTypes(isField), "string", false);
             end
             idxItems = find(tagValues == 34);
             nItems = numel(idxItems);
@@ -139,7 +139,7 @@ classdef FileDescriptorProto
             end
             idxField = find(tagValues == 98, 1, "last");
             if ~isempty(idxField)
-                message.syntax = readScalar(message.syntax, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.syntax = readScalar(message.syntax, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 112, 1, "last");
             if ~isempty(idxField)
@@ -153,7 +153,7 @@ classdef FileDescriptorProto
             isField = tagValues == 122;
             if any(isField)
                 message.option_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
-                    wireTypes(isField), "string");
+                    wireTypes(isField), "string", false);
             end
         end
 

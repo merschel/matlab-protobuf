@@ -51,15 +51,15 @@ classdef MethodDescriptorProto
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 40 48]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.input_type = readScalar(message.input_type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.input_type = readScalar(message.input_type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
-                message.output_type = readScalar(message.output_type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.output_type = readScalar(message.output_type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 34, 1, "last");
             if ~isempty(idxField)

@@ -43,7 +43,7 @@ classdef UninterpretedOptionNamePart
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 16]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name_part = readScalar(message.name_part, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name_part = readScalar(message.name_part, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)

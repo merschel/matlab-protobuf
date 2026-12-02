@@ -61,11 +61,11 @@ classdef FieldDescriptorProto
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 24 32 40 50 58 66 72 82 136]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.extendee = readScalar(message.extendee, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.extendee = readScalar(message.extendee, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
@@ -91,11 +91,11 @@ classdef FieldDescriptorProto
             end
             idxField = find(tagValues == 50, 1, "last");
             if ~isempty(idxField)
-                message.type_name = readScalar(message.type_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.type_name = readScalar(message.type_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 58, 1, "last");
             if ~isempty(idxField)
-                message.default_value = readScalar(message.default_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.default_value = readScalar(message.default_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
@@ -107,7 +107,7 @@ classdef FieldDescriptorProto
             end
             idxField = find(tagValues == 82, 1, "last");
             if ~isempty(idxField)
-                message.json_name = readScalar(message.json_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.json_name = readScalar(message.json_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 136, 1, "last");
             if ~isempty(idxField)

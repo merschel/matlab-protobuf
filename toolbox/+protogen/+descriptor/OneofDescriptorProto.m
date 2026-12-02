@@ -43,7 +43,7 @@ classdef OneofDescriptorProto
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)

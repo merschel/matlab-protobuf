@@ -164,6 +164,9 @@ Not supported:
 - default values of proto2 fields: an unset field is `[]`; the help text of the class shows the
   default of the schema
 - several occurrences of a singular embedded message are not merged; the last one counts
+- bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
+  the message is read, because a MATLAB string cannot keep them; proto3 and editions files
+  reject such a message, as their specification demands
 - options of your own (custom options) are not evaluated; this includes the JSON name of enum
   values that edition 2026 allows to set with `(pb.enumvalue.json).string`
 

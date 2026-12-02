@@ -265,7 +265,7 @@ function lines = decodeField(field, unknown)
             "isField = " + tagValueTest(field) + ";"
             "if any(isField)"
             "    " + target + " = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ..."
-            "        wireTypes(isField), """ + field.type + """);"
+            "        wireTypes(isField), " + typeArguments(field) + ");"
             indent(closedEnumFilter(field, target, unknown), 4)
             "end"
             ];
@@ -350,7 +350,7 @@ function lines = readScalarCode(field, target, current, unknown)
         unknown (1,1) string
     end
 
-    callArguments = "bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), """ + field.type + """);";
+    callArguments = "bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), " + typeArguments(field) + ");";
     if field.isClosedEnum
         lines = [
             "value = readScalar([], " + callArguments
@@ -362,6 +362,21 @@ function lines = readScalarCode(field, target, current, unknown)
             ];
     else
         lines = target + " = readScalar(" + current + ", " + callArguments;
+    end
+end
+
+function literal = typeArguments(field)
+    %TYPEARGUMENTS  Last arguments of readScalar and readRepeated: the type of the field.
+    %   A string field that does not check its UTF-8 says so with a second
+    %   argument; checking is the default of the runtime functions.
+
+    arguments
+        field (1,1) struct
+    end
+
+    literal = """" + field.type + """";
+    if field.type == "string" && ~field.isUtf8Checked
+        literal = literal + ", false";
     end
 end
 

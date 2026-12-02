@@ -174,4 +174,5 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 
 gRPC or any transport, access to proto2 extensions by name, custom options (including the JSON
 name of enum values of edition 2026), merging of repeated occurrences of a singular message,
-proto2 default values at runtime (an unset field is `[]`).
+proto2 default values at runtime (an unset field is `[]`), keeping invalid UTF-8 of proto2
+`string` fields (it becomes U+FFFD; proto3 and editions reject it, see `readText`).

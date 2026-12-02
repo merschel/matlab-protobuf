@@ -1,4 +1,4 @@
-function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
+function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type, isUtf8Checked)
     %READREPEATED  Decode all occurrences of a repeated field.
     %
     %   values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
@@ -15,6 +15,10 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
     %   packed occurrence that does not hold whole values throws
     %   protobuf:wire:malformed.
     %
+    %   values = readRepeated(___, isUtf8Checked) says whether a string field
+    %   rejects bytes that are no valid UTF-8 (true, the default) or replaces
+    %   them, see readText.
+    %
     %   See also protogen.runtime.splitFields, protogen.runtime.readScalar.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
@@ -25,10 +29,12 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
         idxEnds (:,1) double
         wireTypes (:,1) double
         type (1,1) string
+        isUtf8Checked (1,1) logical = true
     end
 
     import protogen.runtime.decodeValues
     import protogen.runtime.gatherBytes
+    import protogen.runtime.readText
     import protogen.runtime.wireTypeOf
 
     if type == "string" || type == "bytes"
@@ -39,7 +45,7 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
         if type == "string"
             values = strings(nValues, 1);
             for idxValue = 1:nValues
-                values(idxValue) = native2unicode(bytes(idxStarts(idxValue):idxEnds(idxValue)), "UTF-8");
+                values(idxValue) = readText(bytes(idxStarts(idxValue):idxEnds(idxValue)), isUtf8Checked);
             end
         else
             values = cell(nValues, 1);

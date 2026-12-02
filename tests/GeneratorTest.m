@@ -290,6 +290,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(decoded.unknownFields, uint8([74 1 65]));
         end
 
+        function utf8IsCheckedWhereTheSchemaDemandsIt(testCase)
+            % proto3 and the editions verify the UTF-8 of string fields; proto2
+            % does not, there the invalid byte becomes the replacement character.
+            invalid = uint8(255);
+            proto3 = protogen.runtime.writeDelimited(uint8(114), invalid);
+            proto3Repeated = protogen.runtime.writeDelimited(uint8([226 2]), invalid);
+            edition = protogen.runtime.writeDelimited(uint8(26), invalid);
+            proto2 = [uint8([8 1]), protogen.runtime.writeDelimited(uint8(18), invalid)];
+
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(proto3), "protobuf:wire:malformed");
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(proto3Repeated), "protobuf:wire:malformed");
+            testCase.verifyError(@() demo.modern.Modern.decode(edition), "protobuf:wire:malformed");
+            testCase.verifyEqual(demo.presence.Texts.decode(proto2).label, string(char(65533)));
+        end
+
         function truncatedMessageIsRejected(testCase)
             bytes = testCase.referenceBytes("alltypes");
 
@@ -741,7 +756,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % A schema with a single message, like the example of the README,
             % gets a registry with one entry, which needs no brackets.
             singleFolder = fullfile(workFolder, "single");
-            protogen.generate(fullfile(testCase.TestsFolder, "protos", "presence.proto"), ...
+            protogen.generate(fullfile(testCase.TestsFolder, "protos", "escapes.proto"), ...
                 OutputFolder=singleFolder, Protoc=testCase.Protoc);
             singleIssues = codeIssues(singleFolder);
             testCase.verifyEmpty(singleIssues.Issues, formattedDisplayText(singleIssues.Issues));

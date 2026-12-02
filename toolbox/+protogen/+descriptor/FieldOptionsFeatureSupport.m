@@ -67,7 +67,7 @@ classdef FieldOptionsFeatureSupport
             end
             idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
-                message.deprecation_warning = readScalar(message.deprecation_warning, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.deprecation_warning = readScalar(message.deprecation_warning, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
@@ -80,7 +80,7 @@ classdef FieldOptionsFeatureSupport
             end
             idxField = find(tagValues == 42, 1, "last");
             if ~isempty(idxField)
-                message.removal_error = readScalar(message.removal_error, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.removal_error = readScalar(message.removal_error, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
         end
 

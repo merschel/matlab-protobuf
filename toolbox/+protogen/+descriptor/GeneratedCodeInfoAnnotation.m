@@ -55,7 +55,7 @@ classdef GeneratedCodeInfoAnnotation
             end
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.source_file = readScalar(message.source_file, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.source_file = readScalar(message.source_file, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)

@@ -1,4 +1,4 @@
-function value = readScalar(current, bytes, idxStart, idxEnd, wireType, type)
+function value = readScalar(current, bytes, idxStart, idxEnd, wireType, type, isUtf8Checked)
     %READSCALAR  Decode one occurrence of a singular field.
     %
     %   value = readScalar(current, bytes, idxStart, idxEnd, wireType, type)
@@ -12,6 +12,10 @@ function value = readScalar(current, bytes, idxStart, idxEnd, wireType, type)
     %   code does not pass such an occurrence: it keeps it with the unknown
     %   fields, like a field that the schema does not have.
     %
+    %   value = readScalar(___, isUtf8Checked) says whether a string field
+    %   rejects bytes that are no valid UTF-8 (true, the default) or replaces
+    %   them, see readText.
+    %
     %   See also protogen.runtime.splitFields, protogen.runtime.readRepeated.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
@@ -23,15 +27,17 @@ function value = readScalar(current, bytes, idxStart, idxEnd, wireType, type)
         idxEnd (1,1) double
         wireType (1,1) double
         type (1,1) string
+        isUtf8Checked (1,1) logical = true
     end
 
     import protogen.runtime.decodeValues
+    import protogen.runtime.readText
     import protogen.runtime.wireTypeOf
 
     value = current;
     if type == "string"
         if wireType == 2
-            value = string(native2unicode(bytes(idxStart:idxEnd), "UTF-8"));
+            value = readText(bytes(idxStart:idxEnd), isUtf8Checked);
         end
     elseif type == "bytes"
         if wireType == 2

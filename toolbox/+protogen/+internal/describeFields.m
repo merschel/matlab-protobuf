@@ -24,6 +24,8 @@ function fields = describeFields(type, types)
     %     typeName       full proto name of a message or enum field, else ""
     %     isClosedEnum   true for fields of an enum that only accepts its values
     %     enumNumbers    numbers of a closed enum as int32 row
+    %     isUtf8Checked  true for string fields that reject invalid UTF-8
+    %                    (feature utf8_validation = VERIFY)
     %     isMap          true for map fields
     %     keyType        type of the keys of a map field, else ""
     %     valueField     description of the value field of a map entry, or []
@@ -73,7 +75,7 @@ function fields = describeFields(type, types)
         "isDelimited", false, "isRequired", false, "hasPresence", false, "idxOneof", [], ...
         "oneofName", "", "qualified", "", "typeName", "", "isClosedEnum", false, ...
         "enumNumbers", zeros(1, 0, "int32"), "isMap", false, "keyType", "", "valueField", [], ...
-        "isAlwaysWritten", type.isMapEntry, "wireTypes", zeros(1, 0), ...
+        "isAlwaysWritten", type.isMapEntry, "wireTypes", zeros(1, 0), "isUtf8Checked", false, ...
         "tag", zeros(1, 0, "uint8"), "endTag", zeros(1, 0, "uint8"), "default", "", "description", "");
     fields = repmat(template, nFields, 1);
     for idxField = 1:nFields
@@ -152,6 +154,7 @@ function fields = describeFields(type, types)
         % whatever message_encoding the file or the message sets.
         field.isDelimited = field.isMessage && ~field.isMap && ~type.isMapEntry ...
             && (isGroup || features.message_encoding == 2);
+        field.isUtf8Checked = field.type == "string" && features.utf8_validation == 2;
         isPackedByFeature = features.repeated_field_encoding == 1;
         field.isPacked = field.isRepeated && field.isNumeric && valueOr(options, "packed", isPackedByFeature);
 

@@ -81,11 +81,11 @@ classdef FileOptions
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 66 72 80 90 128 136 144 160 184 216 248 290 298 314 322 330 354 362 402 7994]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.java_package = readScalar(message.java_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.java_package = readScalar(message.java_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
-                message.java_outer_classname = readScalar(message.java_outer_classname, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.java_outer_classname = readScalar(message.java_outer_classname, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 72, 1, "last");
             if ~isempty(idxField)
@@ -102,7 +102,7 @@ classdef FileOptions
             end
             idxField = find(tagValues == 90, 1, "last");
             if ~isempty(idxField)
-                message.go_package = readScalar(message.go_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.go_package = readScalar(message.go_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 128, 1, "last");
             if ~isempty(idxField)
@@ -134,31 +134,31 @@ classdef FileOptions
             end
             idxField = find(tagValues == 290, 1, "last");
             if ~isempty(idxField)
-                message.objc_class_prefix = readScalar(message.objc_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.objc_class_prefix = readScalar(message.objc_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 298, 1, "last");
             if ~isempty(idxField)
-                message.csharp_namespace = readScalar(message.csharp_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.csharp_namespace = readScalar(message.csharp_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 314, 1, "last");
             if ~isempty(idxField)
-                message.swift_prefix = readScalar(message.swift_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.swift_prefix = readScalar(message.swift_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 322, 1, "last");
             if ~isempty(idxField)
-                message.php_class_prefix = readScalar(message.php_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.php_class_prefix = readScalar(message.php_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 330, 1, "last");
             if ~isempty(idxField)
-                message.php_namespace = readScalar(message.php_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.php_namespace = readScalar(message.php_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 354, 1, "last");
             if ~isempty(idxField)
-                message.php_metadata_namespace = readScalar(message.php_metadata_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.php_metadata_namespace = readScalar(message.php_metadata_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 362, 1, "last");
             if ~isempty(idxField)
-                message.ruby_package = readScalar(message.ruby_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.ruby_package = readScalar(message.ruby_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 402, 1, "last");
             if ~isempty(idxField)

@@ -53,11 +53,11 @@ classdef ExtensionRangeOptionsDeclaration
             end
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.full_name = readScalar(message.full_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.full_name = readScalar(message.full_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
-                message.type = readScalar(message.type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.type = readScalar(message.type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)

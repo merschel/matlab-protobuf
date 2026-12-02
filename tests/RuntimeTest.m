@@ -200,5 +200,22 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(bytes, uint8([10 5 195 159 228 184 150]));
             testCase.verifyEqual(protogen.runtime.readScalar("", bytes, 3, 7, 2, "string"), "ß世");
         end
+
+        function invalidUtf8IsRejectedOrReplaced(testCase)
+            readScalar = @protogen.runtime.readScalar;
+            readRepeated = @protogen.runtime.readRepeated;
+            replacement = string(char(65533));
+            % A lone byte 255, an overlong encoding and half a surrogate pair.
+            for invalid = {uint8(255), uint8([192 128]), uint8([237 160 128])}
+                bytes = invalid{1};
+                nBytes = numel(bytes);
+                testCase.verifyError(@() readScalar("", bytes, 1, nBytes, 2, "string"), "protobuf:wire:malformed");
+                testCase.verifyError(@() readRepeated(bytes, 1, nBytes, 2, "string"), "protobuf:wire:malformed");
+                testCase.verifyTrue(contains(readScalar("", bytes, 1, nBytes, 2, "string", false), replacement));
+                testCase.verifyTrue(contains(readRepeated(bytes, 1, nBytes, 2, "string", false), replacement));
+            end
+            % The replacement character itself is valid text.
+            testCase.verifyEqual(readScalar("", uint8([239 191 189]), 1, 3, 2, "string"), replacement);
+        end
     end
 end

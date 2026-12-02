@@ -43,7 +43,7 @@ classdef FieldOptionsEditionDefault
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [18 24]));
             idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.value = readScalar(message.value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.value = readScalar(message.value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)

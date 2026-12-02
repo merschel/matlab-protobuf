@@ -63,7 +63,7 @@ classdef UninterpretedOption
             end
             idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
-                message.identifier_value = readScalar(message.identifier_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.identifier_value = readScalar(message.identifier_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
@@ -83,7 +83,7 @@ classdef UninterpretedOption
             end
             idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
-                message.aggregate_value = readScalar(message.aggregate_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.aggregate_value = readScalar(message.aggregate_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
         end
 

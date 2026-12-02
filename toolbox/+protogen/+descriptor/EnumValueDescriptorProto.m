@@ -45,7 +45,7 @@ classdef EnumValueDescriptorProto
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 16 26]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)

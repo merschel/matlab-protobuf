@@ -3,6 +3,12 @@ syntax = "proto2";
 
 package demo.presence;
 
+// proto2 does not verify the UTF-8 of its string fields.
+message Texts {
+  required int32 id = 1;
+  optional string label = 2;
+}
+
 message Blobs {
   required bytes data = 1;
   optional bytes extra = 2;

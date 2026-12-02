@@ -62,7 +62,7 @@ classdef DescriptorProto
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 42 50 58 66 74 82 88]));
             idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
             idxItems = find(tagValues == 18);
             nItems = numel(idxItems);
@@ -141,7 +141,7 @@ classdef DescriptorProto
             isField = tagValues == 82;
             if any(isField)
                 message.reserved_name = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
-                    wireTypes(isField), "string");
+                    wireTypes(isField), "string", false);
             end
             idxField = find(tagValues == 88, 1, "last");
             if ~isempty(idxField)
