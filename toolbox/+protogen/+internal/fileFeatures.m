@@ -13,6 +13,11 @@ function features = fileFeatures(file)
     %     message_encoding         1 LENGTH_PREFIXED, 2 DELIMITED
     %     json_format              1 ALLOW, 2 LEGACY_BEST_EFFORT
     %
+    %   All six are resolved, so that the struct mirrors the FeatureSet of the
+    %   specification. The generator reads five of them: json_format only says
+    %   how strictly protoc checks the JSON names of a file and does not
+    %   change the generated code.
+    %
     %   proto2 and proto3 are treated as editions with fixed features, as the
     %   protobuf documentation defines them (https://protobuf.dev/editions/
     %   features/). The editions 2023, 2024 and 2026 have the same defaults for

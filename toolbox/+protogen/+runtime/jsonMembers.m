@@ -39,9 +39,6 @@ function members = jsonMembers(info, message, isPretty, level)
     isWritten = false(nFields, 1);
     for idxField = 1:nFields
         field = fields(idxField);
-        if ~isfield(message, field.name)
-            continue
-        end
         value = message.(field.name);
         if field.isMap
             if ~isConfigured(value) || numEntries(value) == 0
