@@ -43,7 +43,12 @@ function values = jsonNumbers(chars, type)
     % left to the careful conversion of single numbers.
     isPlain = numel(values) == nNumbers && all(isspace(chars(idxNext:end))) && ~any(isForeign);
     if isPlain && ~isFloat
-        isPlain = ~any(values == intmax(class(values)) | values == intmin(class(values)));
+        % The limits may be saturated values. The lower limit of an unsigned
+        % type is 0, an ordinary value, and a minus sign was excluded above.
+        isPlain = ~any(values == intmax(class(values)));
+        if ~isUnsigned64
+            isPlain = isPlain && ~any(values == intmin(class(values)));
+        end
     end
     if type == "float"
         % A number beyond the range of single is no valid float.

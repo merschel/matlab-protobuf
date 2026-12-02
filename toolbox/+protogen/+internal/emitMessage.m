@@ -191,7 +191,14 @@ function lines = emitMessage(type, types, runtimeNamespace)
         "            %   and of JSON (jsonName). The JSON mapping works with this"
         "            %   description."
         ""
-        indent(schemaCode(fields, type, unknownName), 12)
+        "            % The description is built once per session; the JSON mapping"
+        "            % asks for it with every message that it reads or writes."
+        "            persistent cached"
+        "            if isempty(cached)"
+        indent(schemaCode(fields, type, unknownName), 16)
+        "                cached = info;"
+        "            end"
+        "            info = cached;"
         "        end"
         "    end"
         "end"

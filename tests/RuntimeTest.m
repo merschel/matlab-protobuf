@@ -149,6 +149,7 @@ classdef RuntimeTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(jsonNumbers('1, -2 ,3', "sint32"), int32([1; -2; 3]));
             testCase.verifyEqual(jsonNumbers('7,18446744073709551615', "uint64"), [uint64(7); intmax("uint64")]);
+            testCase.verifyEqual(jsonNumbers('0,5', "uint64"), uint64([0; 5]));
             testCase.verifyEqual(jsonNumbers('1e+2, -0.5', "float"), single([100; -0.5]));
             % sscanf alone would read these as -5 with the bits of uint64, 2, 1, 7 and Inf.
             testCase.verifyError(@() jsonNumbers('-5', "uint64"), "protobuf:json:invalidValue");
@@ -184,6 +185,22 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() splitFields(uint8([128 128 128 128 16 1])), "protobuf:wire:malformed");
             testCase.verifyError(@() splitFields(uint8([138 128 128 128 128 128 128 128 128 1 0])), ...
                 "protobuf:wire:malformed");
+        end
+
+        function unpackedValuesGetOneTagEach(testCase)
+            writeUnpacked = @protogen.runtime.writeUnpacked;
+            writeScalar = @protogen.runtime.writeScalar;
+            % The tag of field 33 takes two bytes; the varints take 1, 2, 10 and 1 bytes.
+            tag = uint8([136 2]);
+            numbers = int32([1; 300; -1; 0]);
+            oneByOne = @(type) [writeScalar(tag, numbers(1), type), writeScalar(tag, numbers(2), type), ...
+                writeScalar(tag, numbers(3), type), writeScalar(tag, numbers(4), type)];
+
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "int32"), oneByOne("int32"));
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "sint64"), oneByOne("sint64"));
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "sfixed32"), oneByOne("sfixed32"));
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "double"), oneByOne("double"));
+            testCase.verifyEqual(writeUnpacked(tag, zeros(0, 1, "int32"), "int32"), zeros(1, 0, "uint8"));
         end
 
         function gathersRangesInOrder(testCase)
