@@ -88,7 +88,9 @@ A schema may hold any text (`json_name`, default values, file names). The emitte
 text only through `textLiteral` (string literal) or `commentText` (comment), never with
 `"""" + text + """"`, else a quote or a line break in the schema becomes code.
 
-**JSON.** `jsonParse` returns a tree: objects are structs with `keys` and `values`, strings are
+**JSON.** The functions come in pairs for the two directions: `...Text` writes JSON,
+`...Value` reads it (`jsonScalarText`/`jsonScalarValue`, `jsonMessageText`/`jsonMessageValue`,
+`jsonWellKnownText`/`jsonWellKnownValue`). `jsonParse` returns a tree: objects are structs with `keys` and `values`, strings are
 string scalars, numbers are char rows with the original text, arrays are cells. Arrays of only
 numbers or only plain strings stay one text (`numbers`, `texts`) so that millions of values are
 converted in one call; `jsonElements` expands them. `jsondecode` is not used, because it renames

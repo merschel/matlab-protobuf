@@ -1,7 +1,7 @@
-function texts = jsonText(elements, type, className, typeName)
-    %JSONTEXT  JSON text of the values of a scalar field.
+function texts = jsonScalarText(elements, type, className, typeName)
+    %JSONSCALARTEXT  JSON text of the values of a scalar field.
     %
-    %   texts = jsonText(elements, type, className, typeName) returns a string column with
+    %   texts = jsonScalarText(elements, type, className, typeName) returns a string column with
     %   the JSON text of every element of ELEMENTS for the field type TYPE of the
     %   proto language, following the JSON mapping of protocol buffers:
     %
@@ -19,7 +19,7 @@ function texts = jsonText(elements, type, className, typeName)
     %                      may be left out and only matters for
     %                      google.protobuf.NullValue, which is written as null
     %
-    %   See also protogen.runtime.jsonScalar, protogen.runtime.jsonWrite.
+    %   See also protogen.runtime.jsonScalarValue, protogen.runtime.jsonWrite.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 

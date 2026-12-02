@@ -20,7 +20,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
 
     import protogen.runtime.jsonElements
     import protogen.runtime.jsonMessageValue
-    import protogen.runtime.jsonScalar
+    import protogen.runtime.jsonScalarValue
     import protogen.runtime.jsonWellKnownNames
     import protogen.runtime.typeRegistry
 
@@ -69,7 +69,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             message.nanos = int32(nanosOf(tokens(7)));
         case "Duration"
             tokens = textTokens(node, kind, "^(-?)(\d+)(\.\d{1,9})?s$");
-            seconds = jsonScalar(tokens(2), "int64", "");
+            seconds = jsonScalarValue(tokens(2), "int64", "");
             % About 10000 years, as in jsonWellKnownText.
             if seconds > 315576000000
                 invalid(kind);
@@ -103,7 +103,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             elseif islogical(node)
                 message.bool_value = node;
             elseif ischar(node)
-                message.number_value = jsonScalar(node, "double", "");
+                message.number_value = jsonScalarValue(node, "double", "");
             else
                 message.null_value = int32(0);
             end
@@ -169,7 +169,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             message.value = feval(packedClass + ".encode", packed);
         otherwise
             % The wrappers: the JSON value is the wrapped value itself.
-            message.value = jsonScalar(node, info.fields(1).type, "");
+            message.value = jsonScalarValue(node, info.fields(1).type, "");
     end
 end
 

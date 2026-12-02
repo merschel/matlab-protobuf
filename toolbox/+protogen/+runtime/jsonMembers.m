@@ -24,7 +24,7 @@ function members = jsonMembers(info, message, isPretty, level)
     import protogen.runtime.checkSingular
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMessageText
-    import protogen.runtime.jsonText
+    import protogen.runtime.jsonScalarText
 
     separator = ":";
     elementSeparator = ",";
@@ -53,10 +53,10 @@ function members = jsonMembers(info, message, isPretty, level)
                     valueTexts(idxEntry) = jsonMessageText(field.className, mapValues(idxEntry), isPretty, level + 2);
                 end
             else
-                valueTexts = jsonText(mapValues, field.valueType, field.className, field.typeName);
+                valueTexts = jsonScalarText(mapValues, field.valueType, field.className, field.typeName);
             end
             % Keys are always written as strings.
-            keyTexts = jsonText(string(mapKeys), "string", "");
+            keyTexts = jsonScalarText(string(mapKeys), "string", "");
             valueText = jsonJoin("{", keyTexts + separator + valueTexts, "}", isPretty, level + 2);
         elseif field.isRepeated
             if isempty(value)
@@ -70,7 +70,7 @@ function members = jsonMembers(info, message, isPretty, level)
                 valueText = jsonJoin("[", elementTexts, "]", isPretty, level + 2);
             else
                 % Scalars stay on one line, also in the pretty form.
-                valueText = "[" + join(jsonText(value, field.type, field.className, field.typeName), elementSeparator) + "]";
+                valueText = "[" + join(jsonScalarText(value, field.type, field.className, field.typeName), elementSeparator) + "]";
             end
         else
             isEmptyBytes = field.type == "bytes" && isa(value, "uint8");
@@ -88,7 +88,7 @@ function members = jsonMembers(info, message, isPretty, level)
             if field.type == "message"
                 valueText = jsonMessageText(field.className, value, isPretty, level + 1);
             else
-                valueText = jsonText(value, field.type, field.className, field.typeName);
+                valueText = jsonScalarText(value, field.type, field.className, field.typeName);
             end
         end
         members(idxField) = jsonencode(field.jsonName) + separator + valueText;

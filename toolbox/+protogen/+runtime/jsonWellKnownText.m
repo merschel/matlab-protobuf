@@ -33,7 +33,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMembers
     import protogen.runtime.jsonMessageText
-    import protogen.runtime.jsonText
+    import protogen.runtime.jsonScalarText
     import protogen.runtime.jsonWellKnownNames
     import protogen.runtime.typeRegistry
 
@@ -65,7 +65,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             text = """" + signText + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
         case {"DoubleValue", "FloatValue", "Int64Value", "UInt64Value", "Int32Value", "UInt32Value", ...
                 "BoolValue", "StringValue", "BytesValue"}
-            text = jsonText(message.value, info.fields(1).type, "");
+            text = jsonScalarText(message.value, info.fields(1).type, "");
         case "Struct"
             map = message.fields;
             if ~isConfigured(map) || numEntries(map) == 0
@@ -142,18 +142,18 @@ function text = valueText(info, message, isPretty, level)
     end
 
     import protogen.runtime.jsonMessageText
-    import protogen.runtime.jsonText
+    import protogen.runtime.jsonScalarText
 
     fieldNames = [info.fields.name];
     if ~isempty(message.number_value)
         if ~isfinite(message.number_value)
             error("protobuf:json:invalidValue", "A Value cannot hold NaN or an infinite number in JSON.");
         end
-        text = jsonText(message.number_value, "double", "");
+        text = jsonScalarText(message.number_value, "double", "");
     elseif ~isempty(message.string_value)
-        text = jsonText(message.string_value, "string", "");
+        text = jsonScalarText(message.string_value, "string", "");
     elseif ~isempty(message.bool_value)
-        text = jsonText(message.bool_value, "bool", "");
+        text = jsonScalarText(message.bool_value, "bool", "");
     elseif ~isempty(message.struct_value)
         text = jsonMessageText(info.fields(fieldNames == "struct_value").className, message.struct_value, ...
             isPretty, level);

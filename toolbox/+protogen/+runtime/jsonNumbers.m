@@ -7,7 +7,7 @@ function numbers = jsonNumbers(chars, type)
     %   digits. A number that is not valid for TYPE throws
     %   protobuf:json:invalidValue.
     %
-    %   See also protogen.runtime.jsonParse, protogen.runtime.jsonScalar.
+    %   See also protogen.runtime.jsonParse, protogen.runtime.jsonScalarValue.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
@@ -17,7 +17,7 @@ function numbers = jsonNumbers(chars, type)
         type (1,1) string
     end
 
-    import protogen.runtime.jsonScalar
+    import protogen.runtime.jsonScalarValue
 
     nNumbers = nnz(chars == ',') + 1;
     isFloat = type == "double" || type == "float";
@@ -72,7 +72,7 @@ function numbers = jsonNumbers(chars, type)
     tokens = strip(split(string(chars), ","));
     parts = cell(nNumbers, 1);
     for idxNumber = 1:nNumbers
-        parts{idxNumber} = jsonScalar(char(tokens(idxNumber)), type, "");
+        parts{idxNumber} = jsonScalarValue(char(tokens(idxNumber)), type, "");
     end
     numbers = vertcat(parts{:});
 end

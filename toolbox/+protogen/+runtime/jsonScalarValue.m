@@ -1,7 +1,7 @@
-function value = jsonScalar(node, type, className)
-    %JSONSCALAR  Convert a parsed JSON value to the value of a scalar field.
+function value = jsonScalarValue(node, type, className)
+    %JSONSCALARVALUE  Convert a parsed JSON value to the value of a scalar field.
     %
-    %   value = jsonScalar(node, type, className) converts NODE, a value of
+    %   value = jsonScalarValue(node, type, className) converts NODE, a value of
     %   jsonParse, for the field type TYPE of the proto language, following the
     %   JSON mapping of protocol buffers:
     %

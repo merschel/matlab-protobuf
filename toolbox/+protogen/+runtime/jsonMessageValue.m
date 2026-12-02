@@ -167,7 +167,7 @@ function [value, isSkipped] = singleValue(type, className, node, current, isIgno
     end
 
     import protogen.runtime.jsonMessageValue
-    import protogen.runtime.jsonScalar
+    import protogen.runtime.jsonScalarValue
 
     isSkipped = false;
     if type == "message"
@@ -177,7 +177,7 @@ function [value, isSkipped] = singleValue(type, className, node, current, isIgno
         value = int32(0);
     elseif type == "enum" && isIgnoringUnknown && isstring(node)
         try
-            value = jsonScalar(node, type, className);
+            value = jsonScalarValue(node, type, className);
         catch exception
             if string(exception.identifier) ~= "protobuf:json:invalidValue"
                 rethrow(exception);
@@ -187,7 +187,7 @@ function [value, isSkipped] = singleValue(type, className, node, current, isIgno
             isSkipped = true;
         end
     else
-        value = jsonScalar(node, type, className);
+        value = jsonScalarValue(node, type, className);
     end
 end
 
@@ -199,7 +199,7 @@ function key = keyValue(text, keyType)
         keyType (1,1) string
     end
 
-    import protogen.runtime.jsonScalar
+    import protogen.runtime.jsonScalarValue
 
     if keyType == "string"
         key = text;
@@ -209,6 +209,6 @@ function key = keyValue(text, keyType)
         end
         key = text == "true";
     else
-        key = jsonScalar(text, keyType, "");
+        key = jsonScalarValue(text, keyType, "");
     end
 end

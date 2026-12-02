@@ -141,7 +141,7 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() jsonParse("[1,]"), "protobuf:json:malformed");
             testCase.verifyError(@() jsonParse("[1, 2,]"), "protobuf:json:malformed");
             % An empty text is not a number that silently becomes NaN.
-            testCase.verifyError(@() protogen.runtime.jsonScalar('', "double", ""), "protobuf:json:invalidValue");
+            testCase.verifyError(@() protogen.runtime.jsonScalarValue('', "double", ""), "protobuf:json:invalidValue");
         end
 
         function numberListIsCheckedLikeSingleNumbers(testCase)
@@ -201,6 +201,10 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(writeUnpacked(tag, numbers, "sfixed32"), oneByOne("sfixed32"));
             testCase.verifyEqual(writeUnpacked(tag, numbers, "double"), oneByOne("double"));
             testCase.verifyEqual(writeUnpacked(tag, zeros(0, 1, "int32"), "int32"), zeros(1, 0, "uint8"));
+            % writeRepeated is the counterpart of readRepeated for every type.
+            testCase.verifyEqual(protogen.runtime.writeRepeated(tag, numbers, "int32"), oneByOne("int32"));
+            testCase.verifyEqual(protogen.runtime.writeRepeated(uint8(10), ["a", "bc"], "string"), ...
+                uint8([10 1 97 10 2 98 99]));
         end
 
         function gathersRangesInOrder(testCase)
