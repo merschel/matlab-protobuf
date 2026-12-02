@@ -24,7 +24,8 @@ function writtenFiles = generate(protoFiles, opts)
     %                    PROTOFILES, e.g. "myapp.pb"; imported files keep theirs
     %     ProtoPath      folders in which protoc searches for imports (default:
     %                    the folders of PROTOFILES)
-    %     Protoc         command that starts protoc (default: found automatically)
+    %     Protoc         file of protoc, or its name on the system path
+    %                    (default: found automatically)
     %     DescriptorSet  file written by protoc --include_imports
     %                    --descriptor_set_out; if given, PROTOFILES is ignored
     %                    and protoc is not needed

@@ -556,6 +556,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(field.className, "google.protobuf.Duration");
         end
 
+        function namedProtocIsNotReplaced(testCase)
+            % A protoc that is named but does not run must not be replaced
+            % silently by another one, which may be another version.
+            testCase.verifyError(@() protogen.internal.findProtoc("/no/such/protoc"), "protogen:protoc:notFound");
+            testCase.verifyEqual(protogen.internal.findProtoc(testCase.Protoc), testCase.Protoc);
+        end
+
         function shellQuoteProtectsArguments(testCase)
             quote = @protogen.internal.shellQuote;
 
