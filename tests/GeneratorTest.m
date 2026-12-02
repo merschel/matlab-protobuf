@@ -289,6 +289,20 @@ classdef GeneratorTest < matlab.unittest.TestCase
             numbers = demo.alltypes.Color.values();
             testCase.verifyEqual(numbers("COLOR_BLUE"), int32(5));
             testCase.verifyError(@() demo.alltypes.Color.fromName("COLOR_PINK"), "protobuf:enum:unknownName");
+            % Only the plain text of an int32 number counts as number.
+            testCase.verifyEqual(demo.alltypes.Color.fromName("-2147483648"), intmin("int32"));
+            for name = ["inf", "1e3", " 5", "i", "1.0", "2147483648"]
+                testCase.verifyError(@() demo.alltypes.Color.fromName(name), "protobuf:enum:unknownName", ...
+                    name + " was accepted.");
+            end
+            % The error names the text that is unknown, not the first one.
+            try
+                demo.alltypes.Color.fromName(["7", "BOGUS"]);
+            catch exception
+                testCase.verifySubstring(exception.message, "BOGUS");
+            end
+            testCase.verifyError(@() demo.alltypes.AllTypes.fromJson("{""fColor"": ""1e10""}"), ...
+                "protobuf:json:invalidValue");
         end
 
         function mapsAreDictionaries(testCase)
