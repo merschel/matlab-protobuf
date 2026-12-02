@@ -35,8 +35,15 @@ function lines = emitService(type, types)
         names(idxMethod) = method.name;
         inputTypes(idxMethod) = extractAfter(method.input_type, 1);
         outputTypes(idxMethod) = extractAfter(method.output_type, 1);
-        inputClasses(idxMethod) = types(find(fullNames == method.input_type, 1)).qualified;
-        outputClasses(idxMethod) = types(find(fullNames == method.output_type, 1)).qualified;
+        idxInput = find(fullNames == method.input_type, 1);
+        idxOutput = find(fullNames == method.output_type, 1);
+        if isempty(idxInput) || isempty(idxOutput)
+            % E.g. a descriptor set that was written without --include_imports.
+            error("protogen:generate:unknownType", ...
+                "A message type of the method %s of %s is not in the descriptor set.", method.name, protoName);
+        end
+        inputClasses(idxMethod) = types(idxInput).qualified;
+        outputClasses(idxMethod) = types(idxOutput).qualified;
         isClientStreaming(idxMethod) = valueOr(method, "client_streaming", false);
         isServerStreaming(idxMethod) = valueOr(method, "server_streaming", false);
     end

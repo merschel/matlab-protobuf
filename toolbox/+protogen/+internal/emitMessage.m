@@ -69,8 +69,12 @@ function lines = emitMessage(type, types, runtimeNamespace)
     requiredChecks = requiredCode(fields, protoName);
     if nFields == 0
         decodeBody = [
+            "import " + runtimeNamespace + ".splitFields"
+            ""
             "message = " + self + ".new();"
             "% The message has no fields, so all of the encoding is unknown."
+            "% splitFields is called to reject bytes that are no message."
+            "splitFields(bytes);"
             unknown + " = bytes;"
             ];
     else

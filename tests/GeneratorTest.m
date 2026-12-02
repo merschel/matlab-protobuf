@@ -653,6 +653,26 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyTrue(any(endsWith(files, "Probe.m")));
         end
 
+        function errorLeavesNoPartialOutput(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The field delimited of Modern refers to a type that the set does
+            % not hold any more. Nothing must be written then, not even the
+            % runtime, and a message without fields still checks its bytes.
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            descriptorFile = testCase.editedDescriptorSet(folder, @removeNestedTypes);
+            outputFolder = fullfile(folder, "out");
+
+            testCase.verifyError(@() protogen.generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder), ...
+                "protogen:generate:unknownType");
+            testCase.verifyFalse(isfolder(outputFolder));
+            testCase.verifyError(@() google.protobuf.Empty.decode(uint8(255)), "protobuf:wire:malformed");
+            testCase.verifyEqual(google.protobuf.Empty.decode(uint8([8 1])).unknownFields, uint8([8 1]));
+
+            function fileSet = removeNestedTypes(fileSet)
+                fileSet.file(end).message_type(1).nested_type = [];
+            end
+        end
+
         function namesOfSchemaAreValidated(testCase)
             import matlab.unittest.fixtures.TemporaryFolderFixture
             folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
@@ -883,7 +903,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.writeDescriptorSet(descriptorFile, "modern.proto");
 
             fileSet = edit(protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile)));
-            testCase.writeBytes(descriptorFile, protogen.descriptor.FileDescriptorSet.encode(fileSet));
+            protogen.internal.writeBytes(descriptorFile, protogen.descriptor.FileDescriptorSet.encode(fileSet));
         end
 
         function requestFile = pluginRequest(testCase, folder, parameter)
@@ -907,7 +927,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             request = [protogen.runtime.writeRepeated(uint8(10), names + extensions, "string"), ...
                 protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
             requestFile = fullfile(folder, "request.binpb");
-            testCase.writeBytes(requestFile, request);
+            protogen.internal.writeBytes(requestFile, request);
         end
 
         function text = referenceJson(testCase, name)
@@ -918,14 +938,6 @@ classdef GeneratorTest < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
-        function writeBytes(file, bytes)
-            %WRITEBYTES  Write a uint8 array to a file.
-            fileId = fopen(file, "w");
-            assert(fileId >= 0, "The file %s cannot be written.", file);
-            closeFile = onCleanup(@() fclose(fileId));
-            fwrite(fileId, bytes);
-        end
-
         function [names, contents, message] = pluginResponse(responseFile)
             %PLUGINRESPONSE  Files and error text of a CodeGeneratorResponse.
             %   NAMES is a string column, CONTENTS a cell column of uint8 rows

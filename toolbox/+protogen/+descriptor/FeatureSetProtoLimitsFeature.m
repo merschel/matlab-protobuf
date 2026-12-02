@@ -23,8 +23,12 @@ classdef FeatureSetProtoLimitsFeature
                 bytes (1,:) uint8
             end
 
+            import protogen.runtime.splitFields
+
             message = protogen.descriptor.FeatureSetProtoLimitsFeature.new();
             % The message has no fields, so all of the encoding is unknown.
+            % splitFields is called to reject bytes that are no message.
+            splitFields(bytes);
             message.unknownFields = bytes;
         end
 

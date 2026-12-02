@@ -117,27 +117,34 @@ function writtenFiles = generate(protoFiles, opts)
     end
     validateNames(types, runtimeNamespace);
 
+    % All code is created before the first file is written, so that an error
+    % in one type does not leave an output folder that only looks complete.
     nTypes = numel(types);
+    sources = cell(nTypes, 1);
+    for idxType = 1:nTypes
+        type = types(idxType);
+        if type.kind == "message"
+            sources{idxType} = emitMessage(type, types, runtimeNamespace);
+        elseif type.kind == "enum"
+            sources{idxType} = emitEnum(type);
+        else
+            sources{idxType} = emitService(type, types);
+        end
+    end
+    registry = emitRegistry(types, runtimeNamespace);
+
     % The generator's own runtime is used as it is, e.g. by its descriptor classes.
     runtimeFiles = strings(0, 1);
     if runtimeNamespace ~= "protogen.runtime"
         runtimeFiles = copyRuntime(opts.OutputFolder, runtimeNamespace);
         registryFile = fullfile(namespaceFolder(opts.OutputFolder, runtimeNamespace), "typeRegistry.m");
-        writelines(emitRegistry(types, runtimeNamespace), registryFile, Encoding="UTF-8");
+        writelines(registry, registryFile, Encoding="UTF-8");
     end
     typeFiles = strings(nTypes, 1);
     for idxType = 1:nTypes
-        type = types(idxType);
-        if type.kind == "message"
-            lines = emitMessage(type, types, runtimeNamespace);
-        elseif type.kind == "enum"
-            lines = emitEnum(type);
-        else
-            lines = emitService(type, types);
-        end
-        folder = namespaceFolder(opts.OutputFolder, type.namespace);
-        typeFiles(idxType) = fullfile(folder, type.className + ".m");
-        writelines(lines, typeFiles(idxType), Encoding="UTF-8");
+        folder = namespaceFolder(opts.OutputFolder, types(idxType).namespace);
+        typeFiles(idxType) = fullfile(folder, types(idxType).className + ".m");
+        writelines(sources{idxType}, typeFiles(idxType), Encoding="UTF-8");
     end
     writtenFiles = [typeFiles; runtimeFiles];
 end

@@ -38,6 +38,7 @@ function plugin(requestFile, responseFile)
     end
 
     import protogen.internal.readBytes
+    import protogen.internal.writeBytes
     import protogen.runtime.encodeVarints
     import protogen.runtime.writeDelimited
     import protogen.runtime.writeScalar
@@ -66,12 +67,7 @@ function plugin(requestFile, responseFile)
         response = [writeScalar(uint8(10), exception.message, "string"), header];
     end
 
-    fileId = fopen(responseFile, "w");
-    if fileId < 0
-        error("protogen:generate:fileNotWritable", "The file %s cannot be written.", responseFile);
-    end
-    closeFile = onCleanup(@() fclose(fileId));
-    fwrite(fileId, response);
+    writeBytes(responseFile, response);
 end
 
 function [names, contents] = generateFiles(request)
@@ -85,6 +81,7 @@ function [names, contents] = generateFiles(request)
 
     import protogen.generate
     import protogen.internal.readBytes
+    import protogen.internal.writeBytes
     import protogen.runtime.readScalar
     import protogen.runtime.splitFields
     import protogen.runtime.writeDelimited
@@ -119,9 +116,7 @@ function [names, contents] = generateFiles(request)
     mkdir(workFolder);
     removeFolder = onCleanup(@() rmdir(workFolder, "s"));
     descriptorFile = fullfile(workFolder, "request.binpb");
-    fileId = fopen(descriptorFile, "w");
-    fwrite(fileId, descriptorSet);
-    fclose(fileId);
+    writeBytes(descriptorFile, descriptorSet);
     outputFolder = fullfile(workFolder, "output");
 
     writtenFiles = generate(namedFiles, DescriptorSet=descriptorFile, OutputFolder=outputFolder, ...
