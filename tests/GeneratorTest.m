@@ -71,7 +71,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
             if majorVersion(1) >= 36
                 names(end + 1) = "edition2026";
             end
-            testCase.OutputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            % The code gets a folder of its own, so that the Code Analyzer
+            % configuration of the project can be put next to it, see
+            % generatedCodeHasNoCodeIssues.
+            testCase.OutputFolder = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "generated");
             testCase.ProtoFiles = fullfile(testCase.TestsFolder, "protos", names + ".proto");
             protogen.generate(testCase.ProtoFiles, OutputFolder=testCase.OutputFolder, ...
                 RuntimeNamespace="demo.runtime", Protoc=testCase.Protoc);
@@ -563,6 +566,24 @@ classdef GeneratorTest < matlab.unittest.TestCase
         end
 
         function generatedCodeHasNoCodeIssues(testCase)
+            % The Code Analyzer applies the rules of the project only to
+            % files below the folder that holds resources, which a temporary
+            % folder is not. A copy next to the generated code makes them
+            % apply. Releases before R2025a do not know all of the rules.
+            workFolder = fileparts(testCase.OutputFolder);
+            if ~isMATLABReleaseOlderThan("R2025a")
+                mkdir(fullfile(workFolder, "resources"));
+                copyfile(fullfile(fileparts(testCase.TestsFolder), "resources", "codeAnalyzerConfiguration.json"), ...
+                    fullfile(workFolder, "resources"));
+                % A file that breaks a rule of the project shows that they apply.
+                mkdir(fullfile(workFolder, "probe"));
+                writelines(["function y = probe(x)"; "    i = x + 1;"; "    y = i;"; "end"], ...
+                    fullfile(workFolder, "probe", "probe.m"));
+                probeIssues = codeIssues(fullfile(workFolder, "probe"));
+                testCase.assertTrue(ismember("NoImaginaryUnitVars", probeIssues.Issues.CheckID), ...
+                    "The Code Analyzer configuration of the project does not apply to the generated code.");
+            end
+
             issues = codeIssues(testCase.OutputFolder);
 
             testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
