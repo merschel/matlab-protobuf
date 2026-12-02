@@ -92,7 +92,7 @@ function fields = describeFields(type, types)
         if strlength(field.name) >= 63
             error("protogen:generate:invalidName", ...
                 "The name of the field %s of %s is too long for a field of a MATLAB struct (63 characters).", ...
-                descriptor.name, extractAfter(type.fullName, 1));
+                descriptor.name, type.protoName);
         end
         if ~isvarname(field.name)
             % Names that MATLAB cannot use as field name, e.g. keywords.
@@ -191,7 +191,7 @@ function fields = describeFields(type, types)
     if numel(idxFirst) < nFields
         idxClash = find(~ismember(1:nFields, idxFirst), 1);
         error("protogen:generate:nameClash", "Two fields of %s map to the field %s of the MATLAB struct.", ...
-            extractAfter(type.fullName, 1), fields(idxClash).name);
+            type.protoName, fields(idxClash).name);
     end
 
     [~, idxSorted] = sort([fields.number]);

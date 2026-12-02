@@ -25,6 +25,7 @@ function values = decodeValues(bytes, type)
 
     import protogen.runtime.decodeVarints
     import protogen.runtime.decodeZigzag
+    import protogen.runtime.reinterpret
 
     low32 = uint64(4294967295);
     switch type
@@ -69,23 +70,10 @@ function values = fixedWidth(bytes, nBytesPerValue, className)
         className (1,1) string
     end
 
+    import protogen.runtime.reinterpret
+
     if mod(numel(bytes), nBytesPerValue) ~= 0
         error("protobuf:wire:malformed", "The data does not hold whole %s values.", className);
     end
     values = reinterpret(bytes, className);
-end
-
-function values = reinterpret(source, className)
-    %REINTERPRET  typecast to a column, which also handles empty input.
-
-    arguments
-        source
-        className (1,1) string
-    end
-
-    if isempty(source)
-        values = zeros(0, 1, className);
-    else
-        values = typecast(source(:), className);
-    end
 end

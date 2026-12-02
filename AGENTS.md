@@ -62,15 +62,16 @@ the `CodeGeneratorRequest` from standard input in a file, starts `matlab -batch`
 `protogen.plugin` and prints the `CodeGeneratorResponse` that it wrote. `plugin` turns the request
 into a descriptor set (the proto files are field 15 instead of field 1), calls `generate` into a
 temporary folder and packs the written files. Request and response are read and written with the
-runtime functions; there are no generated classes for `plugin.proto`. A new edition also needs the
-`maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet. Called with `matlab-batch` in
-`PROTOGEN_MATLAB`, the scripts leave out `-batch`.
+runtime functions; there are no generated classes for `plugin.proto`. The `maximum_edition` of the response is
+the newest of `supportedEditions`. Keep both scripts in step; the Windows one has not been run
+yet. Called with `matlab-batch` in `PROTOGEN_MATLAB`, the scripts leave out `-batch`.
 
 **Features.** The generator thinks in the features of editions (`fileFeatures`,
 `resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`
 and proto3 `optional` are mapped in `describeFields`. Only the six features that affect the
 encoding matter. Editions 2023 (1000), 2024 (1001) and 2026 (1002) share their defaults. A new
-edition is added in `fileFeatures` after checking its `edition_defaults` in `descriptor.proto`.
+edition is added in `supportedEditions` after checking its `edition_defaults` in
+`descriptor.proto`; if they differ, `fileFeatures` needs them.
 
 **Runtime copy.** `copyRuntime` copies `+runtime` into the output and replaces the text
 `protogen.runtime` by the target namespace. Runtime files must therefore refer to each other

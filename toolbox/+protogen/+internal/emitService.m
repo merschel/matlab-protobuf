@@ -15,11 +15,12 @@ function lines = emitService(type, types)
         types (:,1) struct
     end
 
+    import protogen.internal.cellLiteral
     import protogen.internal.commentText
     import protogen.internal.textLiteral
     import protogen.internal.valueOr
 
-    protoName = extractAfter(type.fullName, 1);
+    protoName = type.protoName;
     rpcList = valueOr(type.descriptor, "method", struct.empty(0, 1));
     nMethods = numel(rpcList);
     fullNames = [types.fullName];
@@ -87,30 +88,16 @@ function lines = emitService(type, types)
         "            %     isServerStreaming  true if the server sends a stream of responses"
         ""
         "            list = struct( ..."
-        "                ""name"", " + cells(textLiteral(names)) + ", ..."
-        "                ""path"", " + cells(textLiteral("/" + protoName + "/" + names)) + ", ..."
-        "                ""inputType"", " + cells(textLiteral(inputTypes)) + ", ..."
-        "                ""outputType"", " + cells(textLiteral(outputTypes)) + ", ..."
-        "                ""inputClass"", " + cells(textLiteral(inputClasses)) + ", ..."
-        "                ""outputClass"", " + cells(textLiteral(outputClasses)) + ", ..."
-        "                ""isClientStreaming"", " + cells(string(isClientStreaming)) + ", ..."
-        "                ""isServerStreaming"", " + cells(string(isServerStreaming)) + ");"
+        "                ""name"", " + cellLiteral(textLiteral(names)) + ", ..."
+        "                ""path"", " + cellLiteral(textLiteral("/" + protoName + "/" + names)) + ", ..."
+        "                ""inputType"", " + cellLiteral(textLiteral(inputTypes)) + ", ..."
+        "                ""outputType"", " + cellLiteral(textLiteral(outputTypes)) + ", ..."
+        "                ""inputClass"", " + cellLiteral(textLiteral(inputClasses)) + ", ..."
+        "                ""outputClass"", " + cellLiteral(textLiteral(outputClasses)) + ", ..."
+        "                ""isClientStreaming"", " + cellLiteral(string(isClientStreaming)) + ", ..."
+        "                ""isServerStreaming"", " + cellLiteral(string(isServerStreaming)) + ");"
         "        end"
         "    end"
         "end"
         ];
-end
-
-function literal = cells(expressions)
-    %CELLS  Cell column literal of expressions; cell(0, 1) if there is none.
-
-    arguments
-        expressions (:,1) string
-    end
-
-    if isempty(expressions)
-        literal = "cell(0, 1)";
-    else
-        literal = "{" + join(expressions, "; ") + "}";
-    end
 end

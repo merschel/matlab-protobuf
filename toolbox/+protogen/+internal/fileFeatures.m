@@ -33,11 +33,10 @@ function features = fileFeatures(file)
     end
 
     import protogen.internal.resolveFeatures
+    import protogen.internal.supportedEditions
     import protogen.internal.valueOr
 
     syntax = valueOr(file, "syntax", "proto2");
-    % Numbers of google.protobuf.Edition: 1000 is 2023, 1001 is 2024, 1002 is 2026.
-    supportedEditions = [1000 1001 1002];
     edition = double(valueOr(file, "edition", int32(0)));
     if syntax == "editions" && edition == 0
         edition = editionOfUnknownFields(file);
@@ -46,7 +45,7 @@ function features = fileFeatures(file)
         values = [2 1 1 2 1 1];
     elseif syntax == "proto2"
         values = [1 2 2 3 1 2];
-    elseif syntax == "editions" && ismember(edition, supportedEditions)
+    elseif syntax == "editions" && ismember(edition, supportedEditions())
         values = [1 1 1 2 1 1];
     else
         error("protogen:generate:unsupported", ...

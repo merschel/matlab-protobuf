@@ -29,7 +29,7 @@ function lines = emitEnum(type)
         numberList = "[" + numberList + "]";
     end
     numberList = "int32(" + numberList + ")";
-    protoName = extractAfter(type.fullName, 1);
+    protoName = type.protoName;
 
     lines = [
         "classdef " + type.className

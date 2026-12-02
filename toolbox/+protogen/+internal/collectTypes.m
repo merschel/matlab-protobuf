@@ -5,7 +5,9 @@ function types = collectTypes(files, mainNamespace, mainPackage)
     %   nested messages and enums of FILES, a column of FileDescriptorProto
     %   structs, and adds their services. The result is a column struct array:
     %
-    %     fullName    full proto name with leading dot, e.g. ".pkg.Outer.Inner"
+    %     fullName    full proto name with leading dot, e.g. ".pkg.Outer.Inner",
+    %                 as fields refer to their type
+    %     protoName   full proto name without the dot, e.g. "pkg.Outer.Inner"
     %     kind        "message", "enum" or "service"
     %     namespace   MATLAB namespace of the class, e.g. "pkg"
     %     className   class name without namespace, e.g. "OuterInner"
@@ -54,7 +56,7 @@ function types = collectTypes(files, mainNamespace, mainPackage)
         if package ~= ""
             protoPrefix = "." + package + ".";
         end
-        template = struct("fullName", "", "kind", "", "namespace", namespace, "className", "", ...
+        template = struct("fullName", "", "protoName", "", "kind", "", "namespace", namespace, "className", "", ...
             "qualified", "", "descriptor", [], "fileName", fileName, "features", fileFeatures(file), ...
             "isMapEntry", false);
 
@@ -134,6 +136,7 @@ function type = describe(type, kind, descriptor, protoPrefix, classPrefix)
     end
 
     type.fullName = protoPrefix + descriptor.name;
+    type.protoName = extractAfter(type.fullName, 1);
     type.kind = kind;
     type.className = classPrefix + descriptor.name;
     type.qualified = type.namespace + "." + type.className;

@@ -18,6 +18,7 @@ function bytes = encodeValues(values, type)
 
     import protogen.runtime.encodeVarints
     import protogen.runtime.encodeZigzag
+    import protogen.runtime.reinterpret
 
     values = values(:);
     switch type
@@ -51,19 +52,4 @@ function bytes = encodeValues(values, type)
             error("protobuf:runtime:unknownType", "Unknown numeric field type ""%s"".", type);
     end
     bytes = reshape(bytes, 1, []);
-end
-
-function converted = reinterpret(source, className)
-    %REINTERPRET  typecast of a column, which also handles empty input.
-
-    arguments
-        source (:,1)
-        className (1,1) string
-    end
-
-    if isempty(source)
-        converted = zeros(0, 1, className);
-    else
-        converted = typecast(source, className);
-    end
 end

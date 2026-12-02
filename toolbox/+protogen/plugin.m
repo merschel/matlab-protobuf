@@ -38,6 +38,7 @@ function plugin(requestFile, responseFile)
     end
 
     import protogen.internal.readBytes
+    import protogen.internal.supportedEditions
     import protogen.internal.writeBytes
     import protogen.runtime.encodeVarints
     import protogen.runtime.writeDelimited
@@ -46,9 +47,10 @@ function plugin(requestFile, responseFile)
     request = readBytes(requestFile);
     % Fields 2 to 4 of the response: supported_features with the bits of proto3
     % optional (1) and editions (2), then minimum_edition and maximum_edition
-    % with the numbers of proto2 (998) and 2026 (1002) in google.protobuf.Edition.
+    % with the numbers of proto2 (998) and of the newest supported edition in
+    % google.protobuf.Edition.
     header = [uint8(16), encodeVarints(uint64(3)), uint8(24), encodeVarints(uint64(998)), ...
-        uint8(32), encodeVarints(uint64(1002))];
+        uint8(32), encodeVarints(uint64(max(supportedEditions())))];
     try
         [names, contents] = generateFiles(request);
         nFiles = numel(names);

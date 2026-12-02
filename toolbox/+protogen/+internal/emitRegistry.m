@@ -19,7 +19,7 @@ function lines = emitRegistry(types, runtimeNamespace)
     import protogen.internal.textLiteral
 
     messages = types([types.kind] == "message" & ~[types.isMapEntry]);
-    names = extractAfter([messages.fullName]', 1);
+    names = [messages.protoName]';
     classes = [messages.qualified]';
     if isempty(messages)
         body = "registry = dictionary(string.empty(0, 1), string.empty(0, 1));";

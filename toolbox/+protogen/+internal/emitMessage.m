@@ -36,7 +36,7 @@ function lines = emitMessage(type, types, runtimeNamespace)
         [fields.isClosedEnum] = deal(false);
     end
     self = type.qualified;
-    protoName = extractAfter(type.fullName, 1);
+    protoName = type.protoName;
     % Field of the struct that keeps the encoding of unknown fields.
     unknownName = "unknownFields";
     while nFields > 0 && ismember(unknownName, [fields.name])
@@ -573,6 +573,7 @@ function lines = schemaCode(fields, type, unknownName)
         unknownName (1,1) string
     end
 
+    import protogen.internal.cellLiteral
     import protogen.internal.textLiteral
 
     nFields = numel(fields);
@@ -597,11 +598,11 @@ function lines = schemaCode(fields, type, unknownName)
         "name", textCells(fieldValues(fields, "name"))
         "protoName", textCells(fieldValues(fields, "protoName"))
         "jsonName", textCells(fieldValues(fields, "jsonName"))
-        "number", plainCells(string(fieldValues(fields, "number")))
+        "number", cellLiteral(string(fieldValues(fields, "number")))
         "type", textCells(fieldValues(fields, "type"))
-        "isRepeated", plainCells(string(fieldValues(fields, "isRepeated")))
-        "hasPresence", plainCells(string(fieldValues(fields, "hasPresence")))
-        "isMap", plainCells(string(fieldValues(fields, "isMap")))
+        "isRepeated", cellLiteral(string(fieldValues(fields, "isRepeated")))
+        "hasPresence", cellLiteral(string(fieldValues(fields, "hasPresence")))
+        "isMap", cellLiteral(string(fieldValues(fields, "isMap")))
         "keyType", textCells(fieldValues(fields, "keyType"))
         "valueType", textCells(valueTypes)
         "className", textCells(classNames)
@@ -613,7 +614,7 @@ function lines = schemaCode(fields, type, unknownName)
     rows(end) = rows(end) + ");";
     lines = [
         "info = struct();"
-        "info.fullName = " + textLiteral(extractAfter(type.fullName, 1)) + ";"
+        "info.fullName = " + textLiteral(type.protoName) + ";"
         "info.className = " + textLiteral(type.qualified) + ";"
         "info.unknownName = " + textLiteral(unknownName) + ";"
         "info.fields = struct( ..."
@@ -643,23 +644,10 @@ function literal = textCells(values)
         values (:,1) string
     end
 
+    import protogen.internal.cellLiteral
     import protogen.internal.textLiteral
 
-    literal = plainCells(textLiteral(values));
-end
-
-function literal = plainCells(expressions)
-    %PLAINCELLS  Cell column literal of expressions; cell(0, 1) if there is none.
-
-    arguments
-        expressions (:,1) string
-    end
-
-    if isempty(expressions)
-        literal = "cell(0, 1)";
-    else
-        literal = "{" + join(expressions, "; ") + "}";
-    end
+    literal = cellLiteral(textLiteral(values));
 end
 
 function literal = tagValueList(fields)
