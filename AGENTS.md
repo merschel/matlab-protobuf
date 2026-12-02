@@ -49,9 +49,10 @@ build/                not committed; may hold build/protoc-<version>/bin/protoc
    `protoc` does all parsing and name resolution; there is no proto parser here.
 2. `readDescriptorSet` decodes it with the classes in `protogen.descriptor`. If they are missing,
    `bootstrapDescriptorSet` takes over, a reader written by hand that knows just enough to
-   generate them.
+   generate them and is accepted for `descriptor.proto` only.
 3. `collectTypes` flattens messages, enums and services into one list with their MATLAB names.
-   Nested names are joined (`Outer.Inner` becomes class `OuterInner`).
+   Nested names are joined (`Outer.Inner` becomes class `OuterInner`). `validateNames` then
+   rejects names that MATLAB or the file system cannot hold, before anything is written.
 4. `describeFields` turns each field into the facts the emitters need (presence, packing, group
    encoding, closed enum, map, tags, default expression).
 5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string
@@ -80,8 +81,9 @@ only as `protogen.runtime.<name>` (in `import` lines), never by another spelling
 
 **Generated code.** A message is a struct; its class has static methods `new`, `decode`,
 `encode`, `toJson`, `fromJson`, `schema`. `decode` calls `splitFields` once and then selects the
-occurrences of each field (`numbers == N`) instead of looping over the wire, so repeated fields
-are decoded in one vectorized call. Unset fields with presence are `[]`. Every message has the
+occurrences of each field by number and wire type together (`tagValues == T`) instead of looping
+over the wire, so repeated fields are decoded in one vectorized call. An occurrence with another
+wire type is an unknown field. Unset fields with presence are `[]`. Every message has the
 field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
 
 A schema may hold any text (`json_name`, default values, file names). The emitters write such

@@ -1,7 +1,7 @@
 function writtenFiles = generate(protoFiles, opts)
     %GENERATE  Generate MATLAB code from proto files.
     %
-    %   protogen.generate(protoFiles) translates the proto3 files PROTOFILES
+    %   protogen.generate(protoFiles) translates the proto files PROTOFILES
     %   and the files they import. It writes one MATLAB class per message and
     %   per enum into the current folder, in namespace folders that follow the
     %   proto package, e.g. +com/+example/Person.m for the message Person of
