@@ -119,7 +119,7 @@ classdef UninterpretedOption
             if ~isempty(message.double_value)
                 parts{5} = writeScalar(uint8(49), message.double_value, "double");
             end
-            if ~isempty(message.string_value)
+            if ~isempty(message.string_value) || isa(message.string_value, "uint8")
                 parts{6} = writeScalar(uint8(58), message.string_value, "bytes");
             end
             if ~isempty(message.aggregate_value)

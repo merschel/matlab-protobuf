@@ -75,8 +75,10 @@ function members = jsonMembers(info, message, isPretty, level)
                 valueText = "[" + join(jsonText(value, field.type, field.className), elementSeparator) + "]";
             end
         else
-            if isempty(value) && (field.hasPresence || field.type ~= "bytes")
+            isEmptyBytes = field.type == "bytes" && isa(value, "uint8");
+            if isempty(value) && ~isEmptyBytes
                 % Not set, or a field without presence that was cleared with [].
+                % An empty uint8 array is the empty value of a bytes field.
                 continue
             end
             if ~field.hasPresence && isDefault(value, field.type)

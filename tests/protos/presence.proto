@@ -1,0 +1,13 @@
+// Fields with presence whose value may be set and empty at the same time.
+syntax = "proto2";
+
+package demo.presence;
+
+message Blobs {
+  required bytes data = 1;
+  optional bytes extra = 2;
+  oneof pick {
+    bytes chosen = 3;
+    int32 other = 4;
+  }
+}

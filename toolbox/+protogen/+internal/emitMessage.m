@@ -438,8 +438,14 @@ function lines = requiredCode(fields, protoName)
     required = fields(isRequired);
     parts = cell(numel(required), 1);
     for idxField = 1:numel(required)
+        source = "message." + required(idxField).name;
+        condition = "isempty(" + source + ")";
+        if required(idxField).type == "bytes"
+            % An empty uint8 array is the empty value, only [] is not set.
+            condition = condition + " && ~isa(" + source + ", ""uint8"")";
+        end
         parts{idxField} = [
-            "if isempty(message." + required(idxField).name + ")"
+            "if " + condition
             "    error(""protobuf:message:missingRequired"", ..."
             "        " + textLiteral("The required field " + required(idxField).protoName + " of " ...
             + protoName + " is not set.") + ");"
@@ -502,7 +508,10 @@ function lines = encodeField(field, idxPart)
             return
         end
         % Fields without presence are only written if they differ from their default.
-        if field.hasPresence || field.type == "bytes"
+        if field.hasPresence && field.type == "bytes"
+            % Set to the empty value is an empty uint8 array, not set is [].
+            condition = "~isempty(" + source + ") || isa(" + source + ", ""uint8"")";
+        elseif field.hasPresence || field.type == "bytes"
             condition = "~isempty(" + source + ")";
         elseif field.type == "string"
             condition = "~isempty(" + source + ") && strlength(" + source + ") > 0";

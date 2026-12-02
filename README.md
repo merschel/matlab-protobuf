@@ -121,7 +121,7 @@ and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB 
 | `bytes` | `uint8` row |
 | enum | `int32` number; the enum class converts with `toName`, `fromName` and `values` |
 | message | struct, `[]` if not set |
-| field with presence, member of a `oneof` | value, `[]` if not set |
+| field with presence, member of a `oneof` | value, `[]` if not set; a `bytes` field that is set to the empty value is an empty `uint8` array |
 | `repeated` number, bool, enum | column of the class above |
 | `repeated string` | string column |
 | `repeated bytes` | cell column of `uint8` rows |

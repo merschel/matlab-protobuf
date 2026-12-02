@@ -64,7 +64,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.ProtocVersion = strip(string(versionText));
             majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
 
-            names = ["alltypes", "legacy", "modern", "wellknown", "escapes", "maps"];
+            names = ["alltypes", "legacy", "modern", "wellknown", "escapes", "maps", "presence"];
             if majorVersion(1) >= 32
                 names(end + 1) = "edition2024";
             end
@@ -336,6 +336,24 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEmpty(decoded.shape);
             testCase.verifyEqual(decoded.open_shape, int32(7));
             testCase.verifyEqual(decoded.unknownFields, uint8([72 7]));
+        end
+
+        function emptyBytesCountAsSet(testCase)
+            % protoc wrote these bytes for data: "" extra: "" chosen: "". A
+            % bytes field with presence is not set if it is [], and set to
+            % the empty value if it is an empty uint8 array.
+            bytes = uint8([10 0 18 0 26 0]);
+
+            message = demo.presence.Blobs.decode(bytes);
+            text = demo.presence.Blobs.toJson(message);
+
+            testCase.verifyEqual(message.extra, zeros(1, 0, "uint8"));
+            testCase.verifyEqual(demo.presence.Blobs.encode(message), bytes);
+            testCase.verifyEqual(text, "{""data"":"""",""extra"":"""",""chosen"":""""}");
+            testCase.verifyEqual(demo.presence.Blobs.fromJson(text), message);
+            testCase.verifyEqual(demo.presence.Blobs.encode(struct("data", uint8(1))), uint8([10 1 1]));
+            testCase.verifyError(@() demo.presence.Blobs.encode(struct("extra", uint8(1))), ...
+                "protobuf:message:missingRequired");
         end
 
         function mapEntriesAreNeverGroups(testCase)
