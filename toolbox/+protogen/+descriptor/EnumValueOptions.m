@@ -158,7 +158,10 @@ classdef EnumValueOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.EnumValueOptions";
@@ -166,6 +169,7 @@ classdef EnumValueOptions
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"deprecated"; "features"; "debug_redact"; "feature_support"; "uninterpreted_option"}, ...
+                "protoName", {"deprecated"; "features"; "debug_redact"; "feature_support"; "uninterpreted_option"}, ...
                 "jsonName", {"deprecated"; "features"; "debugRedact"; "featureSupport"; "uninterpretedOption"}, ...
                 "number", {1; 2; 3; 4; 999}, ...
                 "type", {"bool"; "message"; "bool"; "message"; "message"}, ...

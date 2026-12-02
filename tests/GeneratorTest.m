@@ -553,6 +553,19 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() fromJson("{""rDouble"": [1,]}"), "protobuf:json:malformed");
         end
 
+        function jsonKnowsProtoNameOfRenamedField(testCase)
+            % The field end of the proto file is end_ in MATLAB and finish in
+            % JSON. JSON may use the JSON name or the proto name, nothing else.
+            fromJson = @demo.escapes.Escapes.fromJson;
+            info = demo.escapes.Escapes.schema();
+
+            testCase.verifyEqual(info.fields(4).protoName, "end");
+            testCase.verifyEqual(info.fields(4).name, "end_");
+            testCase.verifyEqual(fromJson("{""end"": 1}").end_, int32(1));
+            testCase.verifyEqual(fromJson("{""finish"": 2}").end_, int32(2));
+            testCase.verifyError(@() fromJson("{""end_"": 3}"), "protobuf:json:unknownField");
+        end
+
         function jsonCanIgnoreUnknownNames(testCase)
             text = "{""nope"": {""deep"": [1, 2]}, ""fColor"": ""COLOR_PINK"", ""fInt32"": 3}";
 
@@ -676,7 +689,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
             info = demo.escapes.Escapes.schema();
             source = readlines(which("demo.escapes.Escapes"));
 
-            testCase.verifyEqual([info.fields.jsonName], ["separator", "say ""hi""", "line" + newline + "break"]);
+            testCase.verifyEqual([info.fields.jsonName], ...
+                ["separator", "say ""hi""", "line" + newline + "break", "finish"]);
             message = demo.escapes.Escapes.fromJson("{""say \""hi\"""": 1, ""line\nbreak"": 2}");
             testCase.verifyEqual([message.quoted, message.broken], int32([1, 2]));
             testCase.verifyTrue(any(contains(source, "schema default one\ntwo)")));

@@ -182,7 +182,10 @@ classdef EnumDescriptorProto
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.EnumDescriptorProto";
@@ -190,6 +193,7 @@ classdef EnumDescriptorProto
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"name"; "value"; "options"; "reserved_range"; "reserved_name"; "visibility"}, ...
+                "protoName", {"name"; "value"; "options"; "reserved_range"; "reserved_name"; "visibility"}, ...
                 "jsonName", {"name"; "value"; "options"; "reservedRange"; "reservedName"; "visibility"}, ...
                 "number", {1; 2; 3; 4; 5; 6}, ...
                 "type", {"string"; "message"; "message"; "message"; "string"; "enum"}, ...

@@ -136,7 +136,10 @@ classdef FeatureSetDefaultsFeatureSetEditionDefault
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault";
@@ -144,6 +147,7 @@ classdef FeatureSetDefaultsFeatureSetEditionDefault
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"edition"; "overridable_features"; "fixed_features"}, ...
+                "protoName", {"edition"; "overridable_features"; "fixed_features"}, ...
                 "jsonName", {"edition"; "overridableFeatures"; "fixedFeatures"}, ...
                 "number", {3; 4; 5}, ...
                 "type", {"enum"; "message"; "message"}, ...

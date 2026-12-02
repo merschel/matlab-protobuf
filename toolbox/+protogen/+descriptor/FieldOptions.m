@@ -270,7 +270,10 @@ classdef FieldOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.FieldOptions";
@@ -278,6 +281,7 @@ classdef FieldOptions
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverified_lazy"; "debug_redact"; "retention"; "targets"; "edition_defaults"; "features"; "feature_support"; "uninterpreted_option"}, ...
+                "protoName", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverified_lazy"; "debug_redact"; "retention"; "targets"; "edition_defaults"; "features"; "feature_support"; "uninterpreted_option"}, ...
                 "jsonName", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverifiedLazy"; "debugRedact"; "retention"; "targets"; "editionDefaults"; "features"; "featureSupport"; "uninterpretedOption"}, ...
                 "number", {1; 2; 3; 5; 6; 10; 15; 16; 17; 19; 20; 21; 22; 999}, ...
                 "type", {"enum"; "bool"; "bool"; "bool"; "enum"; "bool"; "bool"; "bool"; "enum"; "enum"; "message"; "message"; "message"; "message"}, ...

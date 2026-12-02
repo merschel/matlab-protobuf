@@ -154,7 +154,10 @@ classdef GeneratedCodeInfoAnnotation
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.GeneratedCodeInfo.Annotation";
@@ -162,6 +165,7 @@ classdef GeneratedCodeInfoAnnotation
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"path"; "source_file"; "begin"; "end_"; "semantic"}, ...
+                "protoName", {"path"; "source_file"; "begin"; "end"; "semantic"}, ...
                 "jsonName", {"path"; "sourceFile"; "begin"; "end"; "semantic"}, ...
                 "number", {1; 2; 3; 4; 5}, ...
                 "type", {"int32"; "string"; "int32"; "int32"; "enum"}, ...

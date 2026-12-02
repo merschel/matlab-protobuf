@@ -182,7 +182,10 @@ function lines = emitMessage(type, types, runtimeNamespace)
         "            %"
         "            %   info = schema() returns a struct with the full proto name,"
         "            %   the MATLAB class and a struct array with one element per"
-        "            %   field. The JSON mapping works with this description."
+        "            %   field. A field has the name of the MATLAB struct (name),"
+        "            %   which may differ from that of the proto file (protoName)"
+        "            %   and of JSON (jsonName). The JSON mapping works with this"
+        "            %   description."
         ""
         indent(schemaCode(fields, type, unknownName), 12)
         "        end"
@@ -565,6 +568,7 @@ function lines = schemaCode(fields, type, unknownName)
 
     rowsSpec = [
         "name", textCells(fieldValues(fields, "name"))
+        "protoName", textCells(fieldValues(fields, "protoName"))
         "jsonName", textCells(fieldValues(fields, "jsonName"))
         "number", plainCells(string(fieldValues(fields, "number")))
         "type", textCells(fieldValues(fields, "type"))

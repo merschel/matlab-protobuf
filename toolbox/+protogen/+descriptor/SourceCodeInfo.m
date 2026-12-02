@@ -120,7 +120,10 @@ classdef SourceCodeInfo
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.SourceCodeInfo";
@@ -128,6 +131,7 @@ classdef SourceCodeInfo
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"location"}, ...
+                "protoName", {"location"}, ...
                 "jsonName", {"location"}, ...
                 "number", {1}, ...
                 "type", {"message"}, ...

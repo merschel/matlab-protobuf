@@ -38,17 +38,19 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
 
     message = feval(className + ".new");
     fields = info.fields;
-    names = strings(1, 0);
+    % A key is the JSON name of a field or its name in the proto file. The
+    % name of the MATLAB struct may differ from both, e.g. end_ for end.
+    protoNames = strings(1, 0);
     jsonNames = strings(1, 0);
     if ~isempty(fields)
-        names = [fields.name];
+        protoNames = [fields.protoName];
         jsonNames = [fields.jsonName];
     end
     nMembers = numel(node.keys);
     seenOneofs = strings(nMembers, 1);
     for idxMember = 1:nMembers
         key = node.keys(idxMember);
-        idxField = find(jsonNames == key | names == key, 1);
+        idxField = find(jsonNames == key | protoNames == key, 1);
         if isempty(idxField)
             if isIgnoringUnknown
                 continue

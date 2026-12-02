@@ -307,7 +307,10 @@ classdef FileOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.FileOptions";
@@ -315,6 +318,7 @@ classdef FileOptions
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"java_package"; "java_outer_classname"; "optimize_for"; "java_multiple_files"; "go_package"; "cc_generic_services"; "java_generic_services"; "py_generic_services"; "java_generate_equals_and_hash"; "deprecated"; "java_string_check_utf8"; "cc_enable_arenas"; "objc_class_prefix"; "csharp_namespace"; "swift_prefix"; "php_class_prefix"; "php_namespace"; "php_metadata_namespace"; "ruby_package"; "features"; "uninterpreted_option"}, ...
+                "protoName", {"java_package"; "java_outer_classname"; "optimize_for"; "java_multiple_files"; "go_package"; "cc_generic_services"; "java_generic_services"; "py_generic_services"; "java_generate_equals_and_hash"; "deprecated"; "java_string_check_utf8"; "cc_enable_arenas"; "objc_class_prefix"; "csharp_namespace"; "swift_prefix"; "php_class_prefix"; "php_namespace"; "php_metadata_namespace"; "ruby_package"; "features"; "uninterpreted_option"}, ...
                 "jsonName", {"javaPackage"; "javaOuterClassname"; "optimizeFor"; "javaMultipleFiles"; "goPackage"; "ccGenericServices"; "javaGenericServices"; "pyGenericServices"; "javaGenerateEqualsAndHash"; "deprecated"; "javaStringCheckUtf8"; "ccEnableArenas"; "objcClassPrefix"; "csharpNamespace"; "swiftPrefix"; "phpClassPrefix"; "phpNamespace"; "phpMetadataNamespace"; "rubyPackage"; "features"; "uninterpretedOption"}, ...
                 "number", {1; 8; 9; 10; 11; 16; 17; 18; 20; 23; 27; 31; 36; 37; 39; 40; 41; 44; 45; 50; 999}, ...
                 "type", {"string"; "string"; "enum"; "bool"; "string"; "bool"; "bool"; "bool"; "bool"; "bool"; "bool"; "bool"; "string"; "string"; "string"; "string"; "string"; "string"; "string"; "message"; "message"}, ...

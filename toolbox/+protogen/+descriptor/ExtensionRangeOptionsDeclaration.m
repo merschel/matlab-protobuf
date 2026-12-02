@@ -148,7 +148,10 @@ classdef ExtensionRangeOptionsDeclaration
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.ExtensionRangeOptions.Declaration";
@@ -156,6 +159,7 @@ classdef ExtensionRangeOptionsDeclaration
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"number"; "full_name"; "type"; "reserved"; "repeated"}, ...
+                "protoName", {"number"; "full_name"; "type"; "reserved"; "repeated"}, ...
                 "jsonName", {"number"; "fullName"; "type"; "reserved"; "repeated"}, ...
                 "number", {1; 2; 3; 5; 6}, ...
                 "type", {"int32"; "string"; "string"; "bool"; "bool"}, ...

@@ -176,7 +176,10 @@ classdef UninterpretedOption
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.UninterpretedOption";
@@ -184,6 +187,7 @@ classdef UninterpretedOption
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"name"; "identifier_value"; "positive_int_value"; "negative_int_value"; "double_value"; "string_value"; "aggregate_value"}, ...
+                "protoName", {"name"; "identifier_value"; "positive_int_value"; "negative_int_value"; "double_value"; "string_value"; "aggregate_value"}, ...
                 "jsonName", {"name"; "identifierValue"; "positiveIntValue"; "negativeIntValue"; "doubleValue"; "stringValue"; "aggregateValue"}, ...
                 "number", {2; 3; 4; 5; 6; 7; 8}, ...
                 "type", {"message"; "string"; "uint64"; "int64"; "double"; "bytes"; "string"}, ...

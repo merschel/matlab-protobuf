@@ -8,4 +8,7 @@ message Escapes {
   optional string separator = 1 [default = "one\ntwo"];
   optional int32 quoted = 2 [json_name = "say \"hi\""];
   optional int32 broken = 3 [json_name = "line\nbreak"];
+  // Three names for one field: end in the proto file, finish in JSON and end_
+  // in MATLAB, where end is a keyword.
+  optional int32 end = 4 [json_name = "finish"];
 }

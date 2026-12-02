@@ -270,7 +270,10 @@ classdef FileDescriptorProto
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). The JSON mapping works with this
+            %   description.
 
             info = struct();
             info.fullName = "google.protobuf.FileDescriptorProto";
@@ -278,6 +281,7 @@ classdef FileDescriptorProto
             info.unknownName = "unknownFields";
             info.fields = struct( ...
                 "name", {"name"; "package"; "dependency"; "message_type"; "enum_type"; "service"; "extension"; "options"; "source_code_info"; "public_dependency"; "weak_dependency"; "syntax"; "edition"; "option_dependency"}, ...
+                "protoName", {"name"; "package"; "dependency"; "message_type"; "enum_type"; "service"; "extension"; "options"; "source_code_info"; "public_dependency"; "weak_dependency"; "syntax"; "edition"; "option_dependency"}, ...
                 "jsonName", {"name"; "package"; "dependency"; "messageType"; "enumType"; "service"; "extension"; "options"; "sourceCodeInfo"; "publicDependency"; "weakDependency"; "syntax"; "edition"; "optionDependency"}, ...
                 "number", {1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 14; 15}, ...
                 "type", {"string"; "string"; "string"; "message"; "message"; "message"; "message"; "message"; "message"; "int32"; "int32"; "string"; "enum"; "string"}, ...
