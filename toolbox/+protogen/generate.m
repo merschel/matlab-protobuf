@@ -201,7 +201,7 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
     import protogen.internal.shellQuote
 
     if isempty(protoFiles)
-        error("protogen:generate:noFiles", "Name at least one proto file or a descriptor set.");
+        error("protogen:generate:noInput", "Name at least one proto file or a descriptor set.");
     end
     % protoc knows the files of google/protobuf by name, without a file on disk.
     isBuiltIn = startsWith(protoFiles, "google/protobuf/") & ~isfile(protoFiles);

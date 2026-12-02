@@ -689,6 +689,12 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(field.className, "google.protobuf.Duration");
         end
 
+        function generateNeedsInput(testCase)
+            % No proto file and no descriptor set: another cause than a
+            % descriptor set without files, hence another identifier.
+            testCase.verifyError(@() protogen.generate(), "protogen:generate:noInput");
+        end
+
         function namedProtocIsNotReplaced(testCase)
             % A protoc that is named but does not run must not be replaced
             % silently by another one, which may be another version.

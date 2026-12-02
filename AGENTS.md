@@ -143,7 +143,9 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
   subject such as `type`, `text` or `seconds` are deliberately not on it.
 - Errors carry three-part identifiers: `protobuf:wire:malformed`, `protobuf:message:...`,
   `protobuf:json:...`, `protobuf:enum:...` in the runtime, `protogen:generate:...` and
-  `protogen:protoc:...` in the generator.
+  `protogen:protoc:...` in the generator. `protobuf:runtime:unknownType` is the one error of the
+  runtime that input cannot cause: a field type that does not exist, i.e. a bug in the caller.
+  One identifier stands for one cause.
 - H1 line `%NAME  Summary.`, comments in English, no commented-out code. Every source file
   carries `% Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause`.
 - Preallocate; collect pieces in a cell and concatenate once instead of growing arrays in loops.
