@@ -125,6 +125,16 @@ classdef RuntimeTest < matlab.unittest.TestCase
                 "protobuf:wire:malformed");
         end
 
+        function numberArrayRejectsTrailingComma(testCase)
+            jsonParse = @protogen.runtime.jsonParse;
+
+            testCase.verifyEqual(jsonParse("[1, 2]"), struct("numbers", '1, 2'));
+            testCase.verifyError(@() jsonParse("[1,]"), "protobuf:json:malformed");
+            testCase.verifyError(@() jsonParse("[1, 2,]"), "protobuf:json:malformed");
+            % An empty text is not a number that silently becomes NaN.
+            testCase.verifyError(@() protogen.runtime.jsonScalar('', "double", ""), "protobuf:json:invalidValue");
+        end
+
         function gathersRangesInOrder(testCase)
             bytes = uint8(1:10);
 

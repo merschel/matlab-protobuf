@@ -487,6 +487,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() fromJson("{""cString"": ""a"", ""cUint32"": 1}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""fInt32"": 1"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""fInt32"": 1} x"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""rDouble"": [1,]}"), "protobuf:json:malformed");
         end
 
         function jsonCanIgnoreUnknownNames(testCase)

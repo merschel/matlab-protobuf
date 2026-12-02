@@ -75,6 +75,10 @@ function value = floatOf(node, type)
 
     if ischar(node)
         value = str2double(node);
+        % The text of a JSON number is never NaN; an empty text would be.
+        if isnan(value)
+            invalid(node, type);
+        end
     elseif isstring(node) && ismember(node, ["NaN", "Infinity", "-Infinity"])
         value = str2double(replace(node, "Infinity", "Inf"));
     elseif isstring(node)

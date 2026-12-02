@@ -157,8 +157,9 @@ function tree = jsonParse(text)
                 return
             end
             if nOthers(idxClose - 1) == nOthers(idxToken)
-                % Only numbers and commas: they must alternate.
-                if any(isNumber(idxInner) ~= (mod(1:numel(idxInner), 2) == 1))
+                % Only numbers and commas: they must alternate, and the last
+                % token must be a number, so their count is odd.
+                if mod(numel(idxInner), 2) == 0 || any(isNumber(idxInner) ~= (mod(1:numel(idxInner), 2) == 1))
                     error("protobuf:json:malformed", "The array at position %d is malformed.", ...
                         idxStarts(idxToken));
                 end
