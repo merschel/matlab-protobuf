@@ -24,10 +24,17 @@ function lines = emitRegistry(types, runtimeNamespace)
     if isempty(messages)
         body = "registry = dictionary(string.empty(0, 1), string.empty(0, 1));";
     else
+        nameList = join(textLiteral(names), ", ..." + newline + "    ");
+        classList = join(textLiteral(classes), ", ..." + newline + "    ");
+        if ~isscalar(messages)
+            % Brackets around a single value would be flagged by the Code Analyzer.
+            nameList = "[" + nameList + "]";
+            classList = "[" + classList + "]";
+        end
         body = [
             "registry = dictionary( ..."
-            "    [" + join(textLiteral(names), ", ..." + newline + "    ") + "], ..."
-            "    [" + join(textLiteral(classes), ", ..." + newline + "    ") + "]);"
+            "    " + nameList + ", ..."
+            "    " + classList + ");"
             ];
     end
     lines = [

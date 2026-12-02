@@ -738,6 +738,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
             issues = codeIssues(testCase.OutputFolder);
 
             testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
+            % A schema with a single message, like the example of the README,
+            % gets a registry with one entry, which needs no brackets.
+            singleFolder = fullfile(workFolder, "single");
+            protogen.generate(fullfile(testCase.TestsFolder, "protos", "presence.proto"), ...
+                OutputFolder=singleFolder, Protoc=testCase.Protoc);
+            singleIssues = codeIssues(singleFolder);
+            testCase.verifyEmpty(singleIssues.Issues, formattedDisplayText(singleIssues.Issues));
         end
 
         function pluginReturnsWhatGenerateWrites(testCase)
