@@ -709,30 +709,29 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
         function bytes = referenceBytes(testCase, name)
             %REFERENCEBYTES  Binary encoding of a reference message.
-            fileId = fopen(fullfile(testCase.TestsFolder, "reference", name + ".binpb"), "r");
-            closeFile = onCleanup(@() fclose(fileId));
-            bytes = fread(fileId, [1, Inf], "*uint8");
+            bytes = protogen.internal.readBytes(fullfile(testCase.TestsFolder, "reference", name + ".binpb"));
+        end
+
+        function writeDescriptorSet(testCase, descriptorFile, protoFiles)
+            %WRITEDESCRIPTORSET  Let protoc write the descriptor set of proto files of the tests.
+            %   PROTOFILES are names in tests/protos or full names of files in it.
+            quote = @protogen.internal.shellQuote;
+            command = join([quote(testCase.Protoc), "--include_imports", ...
+                "--descriptor_set_out=" + quote(descriptorFile), ...
+                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), quote(protoFiles)], " ");
+            [status, output] = system(command);
+            testCase.assertEqual(status, 0, output);
         end
 
         function descriptorFile = modernDescriptorSet(testCase, folder, edition)
             %MODERNDESCRIPTORSET  Descriptor set of modern.proto with another edition.
             %   Writes the file into FOLDER and returns its name.
             descriptorFile = fullfile(folder, "modern.binpb");
-            quote = @protogen.internal.shellQuote;
-            command = join([quote(testCase.Protoc), "--include_imports", ...
-                "--descriptor_set_out=" + quote(descriptorFile), ...
-                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), "modern.proto"], " ");
-            [status, output] = system(command);
-            testCase.assertEqual(status, 0, output);
+            testCase.writeDescriptorSet(descriptorFile, "modern.proto");
 
-            fileId = fopen(descriptorFile, "r");
-            bytes = fread(fileId, [1, Inf], "*uint8");
-            fclose(fileId);
-            fileSet = protogen.descriptor.FileDescriptorSet.decode(bytes);
+            fileSet = protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile));
             fileSet.file(end).edition = int32(edition);
-            fileId = fopen(descriptorFile, "w");
-            fwrite(fileId, protogen.descriptor.FileDescriptorSet.encode(fileSet));
-            fclose(fileId);
+            testCase.writeBytes(descriptorFile, protogen.descriptor.FileDescriptorSet.encode(fileSet));
         end
 
         function requestFile = pluginRequest(testCase, folder, parameter)
@@ -741,13 +740,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             %   built from a descriptor set: it holds the same proto files, but
             %   as field 15 instead of field 1, and PARAMETER as field 2.
             descriptorFile = fullfile(folder, "request-files.binpb");
-            quote = @protogen.internal.shellQuote;
-            command = join([quote(testCase.Protoc), "--include_imports", ...
-                "--descriptor_set_out=" + quote(descriptorFile), ...
-                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), ...
-                quote(testCase.ProtoFiles)], " ");
-            [status, output] = system(command);
-            testCase.assertEqual(status, 0, output);
+            testCase.writeDescriptorSet(descriptorFile, testCase.ProtoFiles);
 
             descriptorSet = protogen.internal.readBytes(descriptorFile);
             [~, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(descriptorSet);
@@ -758,9 +751,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
             request = [protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
             requestFile = fullfile(folder, "request.binpb");
-            fileId = fopen(requestFile, "w");
-            fwrite(fileId, request);
-            fclose(fileId);
+            testCase.writeBytes(requestFile, request);
         end
 
         function text = referenceJson(testCase, name)
@@ -771,6 +762,14 @@ classdef GeneratorTest < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+        function writeBytes(file, bytes)
+            %WRITEBYTES  Write a uint8 array to a file.
+            fileId = fopen(file, "w");
+            assert(fileId >= 0, "The file %s cannot be written.", file);
+            closeFile = onCleanup(@() fclose(fileId));
+            fwrite(fileId, bytes);
+        end
+
         function [names, contents, message] = pluginResponse(responseFile)
             %PLUGINRESPONSE  Files and error text of a CodeGeneratorResponse.
             %   NAMES is a string column, CONTENTS a cell column of uint8 rows
