@@ -49,7 +49,15 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.TestsFolder = fileparts(mfilename("fullpath"));
             testCase.applyFixture(PathFixture(fullfile(fileparts(testCase.TestsFolder), "toolbox")));
-            bundled = dir(fullfile(fileparts(testCase.TestsFolder), "build", "protoc-*", "bin", "protoc*"));
+            % Of several unpacked versions, the one that the descriptor classes
+            % were made with is used; a listing of all would be sorted by name,
+            % which puts 4.25 behind 36.2.
+            madeWith = strip(readlines(fullfile(testCase.TestsFolder, "reference", "descriptor-protoc.txt")));
+            buildFolder = fullfile(fileparts(testCase.TestsFolder), "build");
+            bundled = dir(fullfile(buildFolder, "protoc-" + extractAfter(madeWith(1), "libprotoc "), "bin", "protoc*"));
+            if isempty(bundled)
+                bundled = dir(fullfile(buildFolder, "protoc-*", "bin", "protoc*"));
+            end
             try
                 if isempty(bundled)
                     testCase.Protoc = protogen.internal.findProtoc();
