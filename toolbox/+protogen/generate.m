@@ -75,6 +75,7 @@ function writtenFiles = generate(protoFiles, opts)
     import protogen.internal.emitService
     import protogen.internal.readBytes
     import protogen.internal.readDescriptorSet
+    import protogen.internal.validateNames
     import protogen.internal.valueOr
 
     if opts.DescriptorSet ~= ""
@@ -100,6 +101,7 @@ function writtenFiles = generate(protoFiles, opts)
     if runtimeNamespace == ""
         runtimeNamespace = mainNamespace + ".runtime";
     end
+    validateNames(types, runtimeNamespace);
 
     nTypes = numel(types);
     % The generator's own runtime is used as it is, e.g. by its descriptor classes.

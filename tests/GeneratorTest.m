@@ -570,6 +570,35 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyTrue(any(endsWith(files, "Probe.m")));
         end
 
+        function namesOfSchemaAreValidated(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            % protoc accepts two messages that differ only in case, but the
+            % file systems of Windows and macOS hold only one of the classes.
+            protoFile = fullfile(folder, "clash.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.clash;"; "message Foo {}"; "message foo {}"], protoFile);
+            generate = @(varargin) protogen.generate(varargin{:}, OutputFolder=fullfile(folder, "out"));
+
+            testCase.verifyError(@() generate(protoFile, Protoc=testCase.Protoc), "protogen:generate:nameClash");
+            % A descriptor set may come from anywhere. Its names become file
+            % names, so they must not leave the output folder or break MATLAB.
+            for name = ["../../outside", "end", "a b", string(repmat('x', 1, 64))]
+                descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) renameFirstMessage(fileSet, name));
+                testCase.verifyError(@() generate(DescriptorSet=descriptorFile), "protogen:generate:invalidName", ...
+                    "The message name " + name + " was accepted.");
+            end
+            descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) fileSet);
+            testCase.verifyError(@() generate(DescriptorSet=descriptorFile, Namespace="a/../b"), ...
+                "protogen:generate:invalidName");
+            testCase.verifyError(@() generate(DescriptorSet=descriptorFile, RuntimeNamespace="demo.modern.Modern"), ...
+                "protogen:generate:nameClash");
+            testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
+
+            function fileSet = renameFirstMessage(fileSet, name)
+                fileSet.file(end).message_type(1).name = name;
+            end
+        end
+
         function textsOfSchemaAreEscaped(testCase)
             % A schema may hold any text as JSON name or default value. A
             % quote or a line break in it must not end the string literal or
@@ -726,11 +755,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
         function descriptorFile = modernDescriptorSet(testCase, folder, edition)
             %MODERNDESCRIPTORSET  Descriptor set of modern.proto with another edition.
             %   Writes the file into FOLDER and returns its name.
+            descriptorFile = testCase.editedDescriptorSet(folder, @setEdition);
+
+            function fileSet = setEdition(fileSet)
+                fileSet.file(end).edition = int32(edition);
+            end
+        end
+
+        function descriptorFile = editedDescriptorSet(testCase, folder, edit)
+            %EDITEDDESCRIPTORSET  Descriptor set of modern.proto after a change.
+            %   EDIT is a function that takes and returns the decoded
+            %   FileDescriptorSet. Writes the file into FOLDER and returns its name.
             descriptorFile = fullfile(folder, "modern.binpb");
             testCase.writeDescriptorSet(descriptorFile, "modern.proto");
 
-            fileSet = protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile));
-            fileSet.file(end).edition = int32(edition);
+            fileSet = edit(protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile)));
             testCase.writeBytes(descriptorFile, protogen.descriptor.FileDescriptorSet.encode(fileSet));
         end
 

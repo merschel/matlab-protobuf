@@ -82,6 +82,13 @@ function fields = describeFields(type, types)
         field = template;
         field.protoName = descriptor.name;
         field.name = descriptor.name;
+        % 63 is namelengthmax of R2022b, the oldest release that the generated
+        % code supports; one character is kept for an appended underscore.
+        if strlength(field.name) >= 63
+            error("protogen:generate:invalidName", ...
+                "The name of the field %s of %s is too long for a field of a MATLAB struct (63 characters).", ...
+                descriptor.name, extractAfter(type.fullName, 1));
+        end
         if ~isvarname(field.name)
             % Names that MATLAB cannot use as field name, e.g. keywords.
             field.name = string(matlab.lang.makeValidName(descriptor.name + "_"));
@@ -165,6 +172,14 @@ function fields = describeFields(type, types)
         field.default = defaultOf(field, className, classNames);
         field.description = describeType(field, className, shownType, valueOr(descriptor, "default_value", ""));
         fields(idxField) = field;
+    end
+
+    % Renaming may give two fields the same name, e.g. end and end_.
+    [~, idxFirst] = unique([fields.name], "stable");
+    if numel(idxFirst) < nFields
+        idxClash = find(~ismember(1:nFields, idxFirst), 1);
+        error("protogen:generate:nameClash", "Two fields of %s map to the field %s of the MATLAB struct.", ...
+            extractAfter(type.fullName, 1), fields(idxClash).name);
     end
 
     [~, idxSorted] = sort([fields.number]);

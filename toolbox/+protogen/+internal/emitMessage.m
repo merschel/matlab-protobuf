@@ -39,8 +39,8 @@ function lines = emitMessage(type, types, runtimeNamespace)
     protoName = extractAfter(type.fullName, 1);
     % Field of the struct that keeps the encoding of unknown fields.
     unknownName = "unknownFields";
-    if nFields > 0 && ismember(unknownName, [fields.name])
-        unknownName = "unknownFields_";
+    while nFields > 0 && ismember(unknownName, [fields.name])
+        unknownName = unknownName + "_";
     end
     unknown = "message." + unknownName;
 
