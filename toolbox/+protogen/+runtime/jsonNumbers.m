@@ -1,7 +1,7 @@
-function values = jsonNumbers(chars, type)
+function numbers = jsonNumbers(chars, type)
     %JSONNUMBERS  Convert the text of a JSON array of numbers in one call.
     %
-    %   values = jsonNumbers(chars, type) converts CHARS, numbers separated by
+    %   numbers = jsonNumbers(chars, type) converts CHARS, numbers separated by
     %   commas as jsonParse returns them for an array of numbers, to a column
     %   for the field type TYPE of the proto language. Integers keep all their
     %   digits. A number that is not valid for TYPE throws
@@ -22,17 +22,17 @@ function values = jsonNumbers(chars, type)
     isFloat = type == "double" || type == "float";
     isUnsigned64 = ismember(type, ["uint64", "fixed64"]);
     if isFloat
-        [values, ~, ~, idxNext] = sscanf(chars, "%f ,");
+        [numbers, ~, ~, idxNext] = sscanf(chars, "%f ,");
         % sscanf also reads a plus sign in front of a number, which JSON only
         % allows in an exponent.
         isForeign = chars == '+' & ~[false, chars(1:end-1) == 'e' | chars(1:end-1) == 'E'];
     elseif isUnsigned64
         % sscanf reads a negative number as the unsigned number with the same bits.
-        [values, ~, ~, idxNext] = sscanf(chars, "%lu ,");
+        [numbers, ~, ~, idxNext] = sscanf(chars, "%lu ,");
         isForeign = chars == '.' | chars == 'e' | chars == 'E' | chars == '+' | chars == '-';
     else
         % 32-bit integers and enum numbers are read with 64 bits and narrowed below.
-        [values, ~, ~, idxNext] = sscanf(chars, "%ld ,");
+        [numbers, ~, ~, idxNext] = sscanf(chars, "%ld ,");
         isForeign = chars == '.' | chars == 'e' | chars == 'E' | chars == '+';
     end
 
@@ -41,29 +41,29 @@ function values = jsonNumbers(chars, type)
     % beyond 64 bits. The fast way is only taken if sscanf read the text to its
     % end and found as many numbers as the commas announce; everything else is
     % left to the careful conversion of single numbers.
-    isPlain = numel(values) == nNumbers && all(isspace(chars(idxNext:end))) && ~any(isForeign);
+    isPlain = numel(numbers) == nNumbers && all(isspace(chars(idxNext:end))) && ~any(isForeign);
     if isPlain && ~isFloat
         % The limits may be saturated values. The lower limit of an unsigned
         % type is 0, an ordinary value, and a minus sign was excluded above.
-        isPlain = ~any(values == intmax(class(values)));
+        isPlain = ~any(numbers == intmax(class(numbers)));
         if ~isUnsigned64
-            isPlain = isPlain && ~any(values == intmin(class(values)));
+            isPlain = isPlain && ~any(numbers == intmin(class(numbers)));
         end
     end
     if type == "float"
         % A number beyond the range of single is no valid float.
-        isPlain = isPlain && ~any(isfinite(values) & abs(values) > realmax("single"));
-        values = single(values);
+        isPlain = isPlain && ~any(isfinite(numbers) & abs(numbers) > realmax("single"));
+        numbers = single(numbers);
     end
     if isPlain && ismember(type, ["int32", "sint32", "sfixed32", "enum", "uint32", "fixed32"])
         className = "int32";
         if type == "uint32" || type == "fixed32"
             className = "uint32";
         end
-        narrow = cast(values, className);
+        narrow = cast(numbers, className);
         % Integer conversions saturate, so a value that changed was out of range.
-        isPlain = all(int64(narrow) == values);
-        values = narrow;
+        isPlain = all(int64(narrow) == numbers);
+        numbers = narrow;
     end
     if isPlain
         return
@@ -73,5 +73,5 @@ function values = jsonNumbers(chars, type)
     for idxNumber = 1:nNumbers
         parts{idxNumber} = jsonScalar(char(tokens(idxNumber)), type, "");
     end
-    values = vertcat(parts{:});
+    numbers = vertcat(parts{:});
 end

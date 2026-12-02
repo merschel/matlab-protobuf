@@ -156,7 +156,7 @@ function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
     end
 
     value = 0;
-    factor = 1;
+    weight = 1;
     for nRead = 1:10
         if idxByte > nBytes
             error("protobuf:wire:malformed", "The message ends within a varint.");
@@ -164,11 +164,11 @@ function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
         byte = double(bytes(idxByte));
         idxByte = idxByte + 1;
         if byte < 128
-            value = value + byte * factor;
+            value = value + byte * weight;
             return
         end
-        value = value + (byte - 128) * factor;
-        factor = factor * 128;
+        value = value + (byte - 128) * weight;
+        weight = weight * 128;
     end
     error("protobuf:wire:malformed", "A varint is longer than %d bytes.", nRead);
 end

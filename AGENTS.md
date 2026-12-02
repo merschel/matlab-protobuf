@@ -138,7 +138,9 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 - `string` and double quotes; `char` only where text is cut at positions or is large (the JSON
   parser), with a comment saying so.
 - Names: lowerCamelCase; `n...` for counts, `idx...` for indices, `is`/`has...` for logicals; no
-  `i`/`j`; no variable named like a built-in (`input`, `values`, `methods`, `count`, ...).
+  `i`/`j`; no variable named like a built-in (`input`, `values`, `keys`, `count`, ...). The list that
+  the build checks is `NoShadowedBuiltins` in the Code Analyzer configuration; terms of the
+  subject such as `type`, `text` or `seconds` are deliberately not on it.
 - Errors carry three-part identifiers: `protobuf:wire:malformed`, `protobuf:message:...`,
   `protobuf:json:...`, `protobuf:enum:...` in the runtime, `protogen:generate:...` and
   `protogen:protoc:...` in the generator.

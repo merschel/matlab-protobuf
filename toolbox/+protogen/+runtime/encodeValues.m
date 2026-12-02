@@ -1,9 +1,9 @@
-function bytes = encodeValues(values, type)
+function bytes = encodeValues(numbers, type)
     %ENCODEVALUES  Encode the values of a numeric field one after the other.
     %
-    %   bytes = encodeValues(values, type) returns the encoding of VALUES for
+    %   bytes = encodeValues(numbers, type) returns the encoding of NUMBERS for
     %   the field type TYPE without tags as uint8 row, e.g. as payload of a
-    %   packed repeated field. VALUES are converted to the MATLAB class of TYPE
+    %   packed repeated field. NUMBERS are converted to the MATLAB class of TYPE
     %   first, see decodeValues; this conversion rounds and saturates like any
     %   MATLAB integer conversion.
     %
@@ -12,7 +12,7 @@ function bytes = encodeValues(values, type)
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
     arguments
-        values {mustBeNumericOrLogical}
+        numbers {mustBeNumericOrLogical}
         type (1,1) string
     end
 
@@ -20,34 +20,34 @@ function bytes = encodeValues(values, type)
     import protogen.runtime.encodeZigzag
     import protogen.runtime.reinterpret
 
-    values = values(:);
+    numbers = numbers(:);
     switch type
         case {"int32", "enum"}
-            bytes = encodeVarints(reinterpret(int64(int32(values)), "uint64"));
+            bytes = encodeVarints(reinterpret(int64(int32(numbers)), "uint64"));
         case "int64"
-            bytes = encodeVarints(reinterpret(int64(values), "uint64"));
+            bytes = encodeVarints(reinterpret(int64(numbers), "uint64"));
         case "uint32"
-            bytes = encodeVarints(uint64(uint32(values)));
+            bytes = encodeVarints(uint64(uint32(numbers)));
         case "uint64"
-            bytes = encodeVarints(uint64(values));
+            bytes = encodeVarints(uint64(numbers));
         case "sint32"
-            bytes = encodeVarints(encodeZigzag(int64(int32(values))));
+            bytes = encodeVarints(encodeZigzag(int64(int32(numbers))));
         case "sint64"
-            bytes = encodeVarints(encodeZigzag(int64(values)));
+            bytes = encodeVarints(encodeZigzag(int64(numbers)));
         case "bool"
-            bytes = encodeVarints(uint64(values ~= 0));
+            bytes = encodeVarints(uint64(numbers ~= 0));
         case "fixed64"
-            bytes = reinterpret(uint64(values), "uint8");
+            bytes = reinterpret(uint64(numbers), "uint8");
         case "sfixed64"
-            bytes = reinterpret(int64(values), "uint8");
+            bytes = reinterpret(int64(numbers), "uint8");
         case "double"
-            bytes = reinterpret(double(values), "uint8");
+            bytes = reinterpret(double(numbers), "uint8");
         case "fixed32"
-            bytes = reinterpret(uint32(values), "uint8");
+            bytes = reinterpret(uint32(numbers), "uint8");
         case "sfixed32"
-            bytes = reinterpret(int32(values), "uint8");
+            bytes = reinterpret(int32(numbers), "uint8");
         case "float"
-            bytes = reinterpret(single(values), "uint8");
+            bytes = reinterpret(single(numbers), "uint8");
         otherwise
             error("protobuf:runtime:unknownType", "Unknown numeric field type ""%s"".", type);
     end

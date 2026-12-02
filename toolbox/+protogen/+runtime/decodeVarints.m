@@ -1,7 +1,7 @@
-function values = decodeVarints(bytes)
+function numbers = decodeVarints(bytes)
     %DECODEVARINTS  Decode a sequence of varints.
     %
-    %   values = decodeVarints(bytes) decodes the varints that are stored one
+    %   numbers = decodeVarints(bytes) decodes the varints that are stored one
     %   after the other in BYTES, e.g. the payload of a packed repeated field,
     %   and returns them as uint64 column. Bits beyond 64 are dropped, as the
     %   protobuf encoding specifies.
@@ -18,7 +18,7 @@ function values = decodeVarints(bytes)
 
     nBytes = numel(bytes);
     if nBytes == 0
-        values = zeros(0, 1, "uint64");
+        numbers = zeros(0, 1, "uint64");
         return
     end
     isLast = bytes < 128;
@@ -26,7 +26,7 @@ function values = decodeVarints(bytes)
         error("protobuf:wire:malformed", "The data ends within a varint.");
     end
     if all(isLast)
-        values = uint64(bytes(:));
+        numbers = uint64(bytes(:));
         return
     end
 
@@ -46,11 +46,11 @@ function values = decodeVarints(bytes)
     % remaining bytes are summed up separately and shifted into place.
     isLow = positions < 7;
     low = accumarray(idxValue(isLow)', payloads(isLow)' .* 2 .^ (7 * positions(isLow)'), [nValues, 1]);
-    values = uint64(low);
+    numbers = uint64(low);
     if ~all(isLow)
         isHigh = ~isLow;
         high = accumarray(idxValue(isHigh)', ...
             payloads(isHigh)' .* 2 .^ (7 * (positions(isHigh)' - 7)), [nValues, 1]);
-        values = bitor(values, bitshift(uint64(high), 49));
+        numbers = bitor(numbers, bitshift(uint64(high), 49));
     end
 end

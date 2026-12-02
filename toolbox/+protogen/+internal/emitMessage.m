@@ -622,7 +622,7 @@ function lines = schemaCode(fields, type, unknownName)
         ];
 end
 
-function values = fieldValues(fields, name)
+function column = fieldValues(fields, name)
     %FIELDVALUES  Column of one property of all fields.
 
     arguments
@@ -631,23 +631,23 @@ function values = fieldValues(fields, name)
     end
 
     if isempty(fields)
-        values = strings(0, 1);
+        column = strings(0, 1);
     else
-        values = reshape([fields.(name)], [], 1);
+        column = reshape([fields.(name)], [], 1);
     end
 end
 
-function literal = textCells(values)
+function literal = textCells(texts)
     %TEXTCELLS  Cell column literal of string scalars.
 
     arguments
-        values (:,1) string
+        texts (:,1) string
     end
 
     import protogen.internal.cellLiteral
     import protogen.internal.textLiteral
 
-    literal = cellLiteral(textLiteral(values));
+    literal = cellLiteral(textLiteral(texts));
 end
 
 function literal = tagValueList(fields)

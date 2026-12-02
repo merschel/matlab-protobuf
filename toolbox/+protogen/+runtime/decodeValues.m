@@ -1,7 +1,7 @@
-function values = decodeValues(bytes, type)
+function numbers = decodeValues(bytes, type)
     %DECODEVALUES  Decode the values of a numeric field that follow each other.
     %
-    %   values = decodeValues(bytes, type) decodes BYTES, which hold any number
+    %   numbers = decodeValues(bytes, type) decodes BYTES, which hold any number
     %   of values of the field type TYPE one after the other, e.g. the payload
     %   of a packed repeated field. The result is a column of the MATLAB class
     %   that belongs to TYPE:
@@ -31,37 +31,37 @@ function values = decodeValues(bytes, type)
     switch type
         case {"int32", "enum"}
             % Negative values are sign-extended to 64 bits on the wire.
-            values = reinterpret(uint32(bitand(decodeVarints(bytes), low32)), "int32");
+            numbers = reinterpret(uint32(bitand(decodeVarints(bytes), low32)), "int32");
         case "int64"
-            values = reinterpret(decodeVarints(bytes), "int64");
+            numbers = reinterpret(decodeVarints(bytes), "int64");
         case "uint32"
-            values = uint32(bitand(decodeVarints(bytes), low32));
+            numbers = uint32(bitand(decodeVarints(bytes), low32));
         case "uint64"
-            values = decodeVarints(bytes);
+            numbers = decodeVarints(bytes);
         case "sint32"
-            values = int32(decodeZigzag(bitand(decodeVarints(bytes), low32)));
+            numbers = int32(decodeZigzag(bitand(decodeVarints(bytes), low32)));
         case "sint64"
-            values = decodeZigzag(decodeVarints(bytes));
+            numbers = decodeZigzag(decodeVarints(bytes));
         case "bool"
-            values = decodeVarints(bytes) ~= 0;
+            numbers = decodeVarints(bytes) ~= 0;
         case "fixed64"
-            values = fixedWidth(bytes, 8, "uint64");
+            numbers = fixedWidth(bytes, 8, "uint64");
         case "sfixed64"
-            values = fixedWidth(bytes, 8, "int64");
+            numbers = fixedWidth(bytes, 8, "int64");
         case "double"
-            values = fixedWidth(bytes, 8, "double");
+            numbers = fixedWidth(bytes, 8, "double");
         case "fixed32"
-            values = fixedWidth(bytes, 4, "uint32");
+            numbers = fixedWidth(bytes, 4, "uint32");
         case "sfixed32"
-            values = fixedWidth(bytes, 4, "int32");
+            numbers = fixedWidth(bytes, 4, "int32");
         case "float"
-            values = fixedWidth(bytes, 4, "single");
+            numbers = fixedWidth(bytes, 4, "single");
         otherwise
             error("protobuf:runtime:unknownType", "Unknown numeric field type ""%s"".", type);
     end
 end
 
-function values = fixedWidth(bytes, nBytesPerValue, className)
+function numbers = fixedWidth(bytes, nBytesPerValue, className)
     %FIXEDWIDTH  Reinterpret bytes as column of fixed-width values.
 
     arguments
@@ -73,7 +73,7 @@ function values = fixedWidth(bytes, nBytesPerValue, className)
     import protogen.runtime.reinterpret
 
     if mod(numel(bytes), nBytesPerValue) ~= 0
-        error("protobuf:wire:malformed", "The data does not hold whole %s values.", className);
+        error("protobuf:wire:malformed", "The data does not hold whole %s numbers.", className);
     end
-    values = reinterpret(bytes, className);
+    numbers = reinterpret(bytes, className);
 end

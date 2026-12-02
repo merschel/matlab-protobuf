@@ -27,18 +27,18 @@ function map = mapFromEntries(map, entries, defaultValue)
     if nEntries == 0
         return
     end
-    keys = reshape([entries.key], [], 1);
+    entryKeys = reshape([entries.key], [], 1);
     if isstruct(defaultValue)
-        values = repmat(defaultValue, nEntries, 1);
+        entryValues = repmat(defaultValue, nEntries, 1);
         for idxEntry = 1:nEntries
             if ~isempty(entries(idxEntry).value)
-                values(idxEntry) = entries(idxEntry).value;
+                entryValues(idxEntry) = entries(idxEntry).value;
             end
         end
     elseif isa(entries(1).value, "uint8")
-        values = reshape({entries.value}, [], 1);
+        entryValues = reshape({entries.value}, [], 1);
     else
-        values = reshape([entries.value], [], 1);
+        entryValues = reshape([entries.value], [], 1);
     end
-    map(keys) = values;
+    map(entryKeys) = entryValues;
 end

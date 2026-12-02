@@ -1,8 +1,8 @@
-function bytes = writeUnpacked(tag, values, type)
+function bytes = writeUnpacked(tag, numbers, type)
     %WRITEUNPACKED  Encode a repeated numeric field without packing.
     %
-    %   bytes = writeUnpacked(tag, values, type) returns the encoded TAG
-    %   followed by one value, for every element of VALUES, as uint8 row. This
+    %   bytes = writeUnpacked(tag, numbers, type) returns the encoded TAG
+    %   followed by one value, for every element of NUMBERS, as uint8 row. This
     %   form is the default of proto2 files and that of fields with
     %   [packed = false] or the feature repeated_field_encoding = EXPANDED;
     %   the generated code also uses it for the unnamed numbers of a closed
@@ -14,17 +14,17 @@ function bytes = writeUnpacked(tag, values, type)
 
     arguments
         tag (1,:) uint8
-        values {mustBeNumericOrLogical}
+        numbers {mustBeNumericOrLogical}
         type (1,1) string
     end
 
     import protogen.runtime.encodeValues
     import protogen.runtime.wireTypeOf
 
-    nValues = numel(values);
+    nValues = numel(numbers);
     nTagBytes = numel(tag);
     % All values are encoded in one call; the tags are then placed between them.
-    encoded = encodeValues(values, type);
+    encoded = encodeValues(numbers, type);
     if nValues == 0
         bytes = zeros(1, 0, "uint8");
     elseif wireTypeOf(type) == 0

@@ -1,8 +1,8 @@
-function texts = jsonText(values, type, className, typeName)
+function texts = jsonText(elements, type, className, typeName)
     %JSONTEXT  JSON text of the values of a scalar field.
     %
-    %   texts = jsonText(values, type, className, typeName) returns a string column with
-    %   the JSON text of every element of VALUES for the field type TYPE of the
+    %   texts = jsonText(elements, type, className, typeName) returns a string column with
+    %   the JSON text of every element of ELEMENTS for the field type TYPE of the
     %   proto language, following the JSON mapping of protocol buffers:
     %
     %     32-bit integers  numbers
@@ -11,7 +11,7 @@ function texts = jsonText(values, type, className, typeName)
     %                      and "-Infinity" as strings
     %     bool             true or false
     %     string           string
-    %     bytes            base64 string; VALUES is a uint8 array (one value)
+    %     bytes            base64 string; ELEMENTS is a uint8 array (one value)
     %                      or a cell array of them
     %     enum             name of the value, looked up in the enum class
     %                      CLASSNAME; a number without name stays a number.
@@ -24,7 +24,7 @@ function texts = jsonText(values, type, className, typeName)
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
     arguments
-        values
+        elements
         type (1,1) string
         className (1,1) string
         typeName (1,1) string = ""
@@ -33,68 +33,68 @@ function texts = jsonText(values, type, className, typeName)
     switch type
         case "string"
             % A char array is one text, not one text per character.
-            values = reshape(string(values), [], 1);
-            texts = strings(numel(values), 1);
-            for idxValue = 1:numel(values)
-                texts(idxValue) = jsonencode(values(idxValue));
+            elements = reshape(string(elements), [], 1);
+            texts = strings(numel(elements), 1);
+            for idxValue = 1:numel(elements)
+                texts(idxValue) = jsonencode(elements(idxValue));
             end
         case "bytes"
-            if ~iscell(values)
-                values = {values};
+            if ~iscell(elements)
+                elements = {elements};
             end
-            texts = strings(numel(values), 1);
-            for idxValue = 1:numel(values)
-                texts(idxValue) = """" + matlab.net.base64encode(reshape(uint8(values{idxValue}), 1, [])) + """";
+            texts = strings(numel(elements), 1);
+            for idxValue = 1:numel(elements)
+                texts(idxValue) = """" + matlab.net.base64encode(reshape(uint8(elements{idxValue}), 1, [])) + """";
             end
         case "bool"
-            texts = string(logical(values(:)));
+            texts = string(logical(elements(:)));
         case "enum"
             % The proto name, because the class has another name if
             % struct.proto was generated with the option Namespace.
             if typeName == "google.protobuf.NullValue"
-                texts = repmat("null", numel(values), 1);
+                texts = repmat("null", numel(elements), 1);
                 return
             end
-            names = feval(className + ".toName", int32(values(:)));
+            names = feval(className + ".toName", int32(elements(:)));
             % toName returns the number as text for values without name.
             isNamed = ~matches(names, regexpPattern("-?\d+"));
             texts = names;
             texts(isNamed) = """" + names(isNamed) + """";
         case {"int32", "sint32", "sfixed32"}
             % The class of the field rounds and saturates, as the binary encoding does.
-            texts = compose("%d", int32(values(:)));
+            texts = compose("%d", int32(elements(:)));
         case {"uint32", "fixed32"}
-            texts = compose("%u", uint32(values(:)));
+            texts = compose("%u", uint32(elements(:)));
         case {"int64", "sint64", "sfixed64"}
-            texts = """" + compose("%d", int64(values(:))) + """";
+            texts = """" + compose("%d", int64(elements(:))) + """";
         case {"uint64", "fixed64"}
-            texts = """" + compose("%u", uint64(values(:))) + """";
+            texts = """" + compose("%u", uint64(elements(:))) + """";
         case "double"
-            values = double(values(:));
-            texts = compose("%.15g", values);
-            isInexact = double(texts) ~= values;
-            texts(isInexact) = compose("%.17g", values(isInexact));
-            texts = nonFinite(texts, values);
+            elements = double(elements(:));
+            texts = compose("%.15g", elements);
+            isInexact = double(texts) ~= elements;
+            texts(isInexact) = compose("%.17g", elements(isInexact));
+            texts = nonFinite(texts, elements);
         case "float"
-            values = single(values(:));
-            texts = compose("%.7g", values);
-            isInexact = single(double(texts)) ~= values;
-            texts(isInexact) = compose("%.9g", values(isInexact));
-            texts = nonFinite(texts, values);
+            elements = single(elements(:));
+            texts = compose("%.7g", elements);
+            isInexact = single(double(texts)) ~= elements;
+            texts(isInexact) = compose("%.9g", elements(isInexact));
+            texts = nonFinite(texts, elements);
         otherwise
             error("protobuf:runtime:unknownType", "Unknown scalar field type ""%s"".", type);
     end
 end
 
-function texts = nonFinite(texts, values)
+function texts = nonFinite(texts, elements)
     %NONFINITE  Replace the text of NaN and infinite values by their JSON strings.
 
     arguments
         texts (:,1) string
-        values (:,1)
+        elements (:,1)
     end
 
-    texts(isnan(values)) = """NaN""";
-    texts(values == Inf) = """Infinity""";
-    texts(values == -Inf) = """-Infinity""";
+    texts(isnan(elements)) = """NaN""";
+    texts(elements == Inf) = """Infinity""";
+    texts(elements == -Inf) = """-Infinity""";
 end

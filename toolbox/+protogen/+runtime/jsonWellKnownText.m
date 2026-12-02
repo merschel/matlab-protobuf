@@ -58,11 +58,11 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             if abs(seconds) > 315576000000 || abs(nanos) > 999999999 || (seconds * nanos < 0)
                 error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
             end
-            sign = "";
+            signText = "";
             if seconds < 0 || nanos < 0
-                sign = "-";
+                signText = "-";
             end
-            text = """" + sign + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
+            text = """" + signText + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
         case {"DoubleValue", "FloatValue", "Int64Value", "UInt64Value", "Int32Value", "UInt32Value", ...
                 "BoolValue", "StringValue", "BytesValue"}
             text = jsonText(message.value, info.fields(1).type, "");

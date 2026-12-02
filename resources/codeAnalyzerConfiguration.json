@@ -123,7 +123,8 @@
                     "size", "length", "error", "table", "string", "sum", "max", "min",
                     "class", "line", "plot", "hist", "mean", "median", "std",
                     "power", "filter", "diff", "input", "sort", "find", "num", "cell",
-                    "struct", "char", "double", "single", "logical", "end", "count"
+                    "struct", "char", "double", "single", "logical", "end", "count",
+                    "values", "keys", "methods", "sign", "factor"
                 ]
             },
             "severity": "warning",

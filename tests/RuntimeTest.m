@@ -44,13 +44,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
         function varintsOfEveryLengthSurviveRoundTrip(testCase)
             % The limits of every length of 1 to 10 bytes, in one sequence.
             exponents = 7 * (1:9);
-            values = [uint64(0), bitshift(uint64(1), exponents) - 1, bitshift(uint64(1), exponents), ...
+            numbers = [uint64(0), bitshift(uint64(1), exponents) - 1, bitshift(uint64(1), exponents), ...
                 intmax("uint64")];
 
-            bytes = protogen.runtime.encodeVarints(values);
+            bytes = protogen.runtime.encodeVarints(numbers);
 
             testCase.verifyNumElements(bytes, 1 + sum(1:9) + sum(2:10) + 10);
-            testCase.verifyEqual(protogen.runtime.decodeVarints(bytes), values');
+            testCase.verifyEqual(protogen.runtime.decodeVarints(bytes), numbers');
         end
 
         function emptyInputYieldsEmptyOutput(testCase)
@@ -61,13 +61,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
         end
 
         function zigzagFollowsEncodingGuide(testCase)
-            values = [int64(0), -1, 1, -2, 2147483647, -2147483648, intmax("int64"), intmin("int64")];
+            numbers = [int64(0), -1, 1, -2, 2147483647, -2147483648, intmax("int64"), intmin("int64")];
             expected = [uint64(0), 1, 2, 3, 4294967294, 4294967295, intmax("uint64") - 1, intmax("uint64")];
 
-            encoded = protogen.runtime.encodeZigzag(values);
+            encoded = protogen.runtime.encodeZigzag(numbers);
 
             testCase.verifyEqual(encoded, expected);
-            testCase.verifyEqual(protogen.runtime.decodeZigzag(encoded), values);
+            testCase.verifyEqual(protogen.runtime.decodeZigzag(encoded), numbers);
         end
 
         function numericValuesSurviveRoundTrip(testCase, NumericCase) %#ok<naming.variable.casing> must match the name of the TestParameter property
@@ -109,8 +109,8 @@ classdef RuntimeTest < matlab.unittest.TestCase
             [numbers, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(bytes);
 
             testCase.verifyEqual(numbers, ones(nFields, 1));
-            values = protogen.runtime.readRepeated(bytes, idxStarts, idxEnds, zeros(nFields, 1), "uint32");
-            testCase.verifyEqual(values, uint32(1:nFields)');
+            decoded = protogen.runtime.readRepeated(bytes, idxStarts, idxEnds, zeros(nFields, 1), "uint32");
+            testCase.verifyEqual(decoded, uint32(1:nFields)');
         end
 
         function malformedInputIsRejected(testCase)

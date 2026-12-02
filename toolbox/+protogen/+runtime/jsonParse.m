@@ -151,19 +151,19 @@ function tree = jsonParse(text)
             if ~isempty(idxInner)
                 nMembers = nnz(isComma(idxInner) & levels(idxInner) == level) + 1;
             end
-            keys = strings(nMembers, 1);
-            values = cell(nMembers, 1);
+            memberKeys = strings(nMembers, 1);
+            memberValues = cell(nMembers, 1);
             idxNext = idxToken + 1;
             for idxMember = 1:nMembers
                 if idxNext + 1 >= idxClose || firstChars(idxNext) ~= '"' || firstChars(idxNext + 1) ~= ':'
                     error("protobuf:json:malformed", "A key and a colon are expected at position %d.", ...
                         idxStarts(min(idxNext, nTokens)));
                 end
-                keys(idxMember) = parseString(idxNext);
-                [values{idxMember}, idxNext] = parseValue(idxNext + 2);
+                memberKeys(idxMember) = parseString(idxNext);
+                [memberValues{idxMember}, idxNext] = parseValue(idxNext + 2);
                 idxNext = skipSeparator(idxNext, idxClose, idxMember == nMembers);
             end
-            value = struct("keys", keys, "values", {values});
+            value = struct("keys", memberKeys, "values", {memberValues});
             idxNext = idxClose + 1;
         end
 

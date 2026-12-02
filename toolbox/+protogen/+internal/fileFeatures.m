@@ -47,11 +47,11 @@ function features = fileFeatures(file)
         edition = editionOfUnknownFields(file);
     end
     if syntax == "proto3"
-        values = [2 1 1 2 1 1];
+        defaults = [2 1 1 2 1 1];
     elseif syntax == "proto2"
-        values = [1 2 2 3 1 2];
+        defaults = [1 2 2 3 1 2];
     elseif syntax == "editions" && ismember(edition, supportedEditions())
-        values = [1 1 1 2 1 1];
+        defaults = [1 1 1 2 1 1];
     else
         error("protogen:generate:unsupported", ...
             "%s uses the syntax %s with edition number %d, which is not supported.", ...
@@ -61,7 +61,7 @@ function features = fileFeatures(file)
         "message_encoding", "json_format"];
     features = struct();
     for idxName = 1:numel(names)
-        features.(names(idxName)) = int32(values(idxName));
+        features.(names(idxName)) = int32(defaults(idxName));
     end
     features = resolveFeatures(features, valueOr(file, "options", []));
 end

@@ -1,7 +1,7 @@
-function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type, isUtf8Checked)
+function elements = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type, isUtf8Checked)
     %READREPEATED  Decode all occurrences of a repeated field.
     %
-    %   values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
+    %   elements = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type)
     %   decodes the occurrences of one field that splitFields located in the
     %   message BYTES. TYPE is the field type of the proto language, "enum" for
     %   enum fields.
@@ -15,7 +15,7 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type, isUtf
     %   packed occurrence that does not hold whole values throws
     %   protobuf:wire:malformed.
     %
-    %   values = readRepeated(___, isUtf8Checked) says whether a string field
+    %   elements = readRepeated(___, isUtf8Checked) says whether a string field
     %   rejects bytes that are no valid UTF-8 (true, the default) or replaces
     %   them, see readText.
     %
@@ -43,14 +43,14 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type, isUtf
         idxEnds = idxEnds(isUsable);
         nValues = numel(idxStarts);
         if type == "string"
-            values = strings(nValues, 1);
+            elements = strings(nValues, 1);
             for idxValue = 1:nValues
-                values(idxValue) = readText(bytes(idxStarts(idxValue):idxEnds(idxValue)), isUtf8Checked);
+                elements(idxValue) = readText(bytes(idxStarts(idxValue):idxEnds(idxValue)), isUtf8Checked);
             end
         else
-            values = cell(nValues, 1);
+            elements = cell(nValues, 1);
             for idxValue = 1:nValues
-                values{idxValue} = bytes(idxStarts(idxValue):idxEnds(idxValue));
+                elements{idxValue} = bytes(idxStarts(idxValue):idxEnds(idxValue));
             end
         end
         return
@@ -75,5 +75,5 @@ function values = readRepeated(bytes, idxStarts, idxEnds, wireTypes, type, isUtf
     if any(isBroken)
         error("protobuf:wire:malformed", "A packed field ends within a value.");
     end
-    values = decodeValues(gatherBytes(bytes, idxStarts, idxEnds), type);
+    elements = decodeValues(gatherBytes(bytes, idxStarts, idxEnds), type);
 end

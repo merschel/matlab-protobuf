@@ -1,11 +1,11 @@
-function bytes = writeRepeated(tag, values, type)
+function bytes = writeRepeated(tag, elements, type)
     %WRITEREPEATED  Encode a repeated string or bytes field.
     %
-    %   bytes = writeRepeated(tag, values, type) returns one length-delimited
-    %   field with TAG per element of VALUES, as uint8 row. For the TYPE
-    %   "string", VALUES is a string array or a cell array of text; for
+    %   bytes = writeRepeated(tag, elements, type) returns one length-delimited
+    %   field with TAG per element of ELEMENTS, as uint8 row. For the TYPE
+    %   "string", ELEMENTS is a string array or a cell array of text; for
     %   "bytes", it is a cell array of uint8 arrays, or one uint8 array for a
-    %   single element. Empty VALUES, also [], yield no field.
+    %   single element. Empty ELEMENTS, also [], yield no field.
     %
     %   See also protogen.runtime.writeScalar, protogen.runtime.writePacked.
 
@@ -13,25 +13,25 @@ function bytes = writeRepeated(tag, values, type)
 
     arguments
         tag (1,:) uint8
-        values
+        elements
         type (1,1) string {mustBeMember(type, ["string", "bytes"])}
     end
 
     import protogen.runtime.writeScalar
 
-    if isempty(values)
+    if isempty(elements)
         bytes = zeros(1, 0, "uint8");
         return
     end
     if type == "string"
-        values = cellstr(values);
-    elseif ~iscell(values)
-        values = {values};
+        elements = cellstr(elements);
+    elseif ~iscell(elements)
+        elements = {elements};
     end
-    nValues = numel(values);
+    nValues = numel(elements);
     parts = cell(1, nValues);
     for idxValue = 1:nValues
-        parts{idxValue} = writeScalar(tag, values{idxValue}, type);
+        parts{idxValue} = writeScalar(tag, elements{idxValue}, type);
     end
     bytes = [zeros(1, 0, "uint8"), parts{:}];
 end
