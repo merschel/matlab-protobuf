@@ -46,6 +46,7 @@ classdef EnumDescriptorProto
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
@@ -74,9 +75,11 @@ classdef EnumDescriptorProto
                 end
                 message.value = items;
             end
-            idxField = find(tagValues == 26, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.EnumOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 26);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.EnumOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxItems = find(tagValues == 34);
             nItems = numel(idxItems);

@@ -153,6 +153,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
             tooLong = uint8([128 * ones(1, 10), 1]);
             testCase.verifyError(@() splitFields(tooLong), "protobuf:wire:malformed");
             testCase.verifyError(@() protogen.runtime.decodeVarints(tooLong), "protobuf:wire:malformed");
+            % A tag has 32 bits and thus at most 5 bytes. One that is padded
+            % to more bytes, here field 1 in 9 bytes, is rejected although its
+            % value is valid; padded to 5 bytes, it is read.
+            paddedTag = @(nBytes) uint8([136, 128 * ones(1, nBytes - 2), 0, 7]);
+            testCase.verifyError(@() splitFields(paddedTag(9)), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(paddedTag(6)), "protobuf:wire:malformed");
+            testCase.verifyEqual(splitFields(paddedTag(5)), 1);
             testCase.verifyEqual(protogen.runtime.decodeVarints(uint8([255 * ones(1, 9), 1])), intmax("uint64"));
         end
 
@@ -232,6 +239,34 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(protogen.runtime.jsonNumbers('-3.4028235e38', "float"), -realmax("single"));
             testCase.verifyError(@() protogen.runtime.jsonScalarValue('3.5e38', "float", ""), "protobuf:json:invalidValue");
             testCase.verifyError(@() protogen.runtime.jsonNumbers('1, 3.5e38', "float"), "protobuf:json:invalidValue");
+        end
+
+        function numberBeyondDoubleIsRejected(testCase)
+            jsonScalarValue = @protogen.runtime.jsonScalarValue;
+            jsonNumbers = @protogen.runtime.jsonNumbers;
+            % MATLAB reads such a number as infinity, which JSON only spells "Infinity".
+            for type = ["double", "float"]
+                testCase.verifyError(@() jsonScalarValue('1.89769e+308', type, ""), "protobuf:json:invalidValue");
+                testCase.verifyError(@() jsonScalarValue('-1e400', type, ""), "protobuf:json:invalidValue");
+                testCase.verifyError(@() jsonScalarValue("1e400", type, ""), "protobuf:json:invalidValue");
+                testCase.verifyError(@() jsonNumbers('1, 1e400', type), "protobuf:json:invalidValue");
+            end
+            testCase.verifyEqual(jsonScalarValue('1.7976931348623157e308', "double", ""), realmax);
+            testCase.verifyEqual(jsonNumbers('-1.7976931348623157e308, 0', "double"), [-realmax; 0]);
+            testCase.verifyEqual(jsonScalarValue("-Infinity", "double", ""), -Inf);
+        end
+
+        function halfSurrogatePairIsRejected(testCase)
+            jsonParse = @protogen.runtime.jsonParse;
+            % A \u escape of a character beyond U+FFFF takes two escapes, a high
+            % and a low surrogate. One of them alone, or the two in the wrong
+            % order, is no character.
+            for text = ["""\uD800""", """\uDC00""", """\uDE01\uD83D""", """a\uD83Db""", """\uD83D\uD83D\uDE01"""]
+                testCase.verifyError(@() jsonParse(text), "protobuf:json:malformed", text + " was accepted.");
+            end
+            testCase.verifyEqual(jsonParse("""\uD83D\uDE01"""), string(char([55357 56833])));
+            % An escaped backslash in front of the letter u starts no escape.
+            testCase.verifyEqual(jsonParse("""\\uD800"""), "\uD800");
         end
 
         function unclosedStringDoesNotStallParser(testCase)

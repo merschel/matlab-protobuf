@@ -56,6 +56,7 @@ classdef FieldDescriptorProto
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -107,9 +108,11 @@ classdef FieldDescriptorProto
             if ~isempty(idxField)
                 message.default_value = readScalar(message.default_value, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(tagValues == 66, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.FieldOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 66);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.FieldOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxField = find(tagValues == 72, 1, "last");
             if ~isempty(idxField)

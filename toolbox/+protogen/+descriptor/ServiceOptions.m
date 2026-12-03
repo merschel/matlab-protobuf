@@ -40,6 +40,7 @@ classdef ServiceOptions
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -57,9 +58,11 @@ classdef ServiceOptions
             if ~isempty(idxField)
                 message.deprecated = readScalar(message.deprecated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(tagValues == 274, 1, "last");
-            if ~isempty(idxField)
-                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 274);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.features = protogen.descriptor.FeatureSet.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);

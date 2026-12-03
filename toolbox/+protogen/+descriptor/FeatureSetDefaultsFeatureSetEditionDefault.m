@@ -40,6 +40,7 @@ classdef FeatureSetDefaultsFeatureSetEditionDefault
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -62,13 +63,17 @@ classdef FeatureSetDefaultsFeatureSetEditionDefault
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(tagValues == 34, 1, "last");
-            if ~isempty(idxField)
-                message.overridable_features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 34);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.overridable_features = protogen.descriptor.FeatureSet.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
-            idxField = find(tagValues == 42, 1, "last");
-            if ~isempty(idxField)
-                message.fixed_features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 42);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.fixed_features = protogen.descriptor.FeatureSet.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
         end
 

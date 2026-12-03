@@ -40,6 +40,7 @@ classdef EnumValueDescriptorProto
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -61,9 +62,11 @@ classdef EnumValueDescriptorProto
             if ~isempty(idxField)
                 message.number = readScalar(message.number, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(tagValues == 26, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.EnumValueOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 26);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.EnumValueOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
         end
 

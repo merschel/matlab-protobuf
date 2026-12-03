@@ -51,10 +51,14 @@ function numbers = jsonNumbers(chars, type)
             isPlain = isPlain && ~any(numbers == intmin(class(numbers)));
         end
     end
+    if isFloat
+        % A number beyond the range of double, e.g. 1e400, is read as infinity.
+        isPlain = isPlain && all(isfinite(numbers));
+    end
     if type == "float"
         % A number that becomes infinite as single is no valid float. One
         % that rounds to the largest float is, although it is larger as double.
-        isPlain = isPlain && ~any(isfinite(numbers) & isinf(single(numbers)));
+        isPlain = isPlain && ~any(isinf(single(numbers)));
         numbers = single(numbers);
     end
     if isPlain && ismember(type, ["int32", "sint32", "sfixed32", "enum", "uint32", "fixed32"])

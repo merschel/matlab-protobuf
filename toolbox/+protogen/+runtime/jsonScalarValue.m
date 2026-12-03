@@ -75,16 +75,18 @@ function value = floatOf(node, type)
 
     if ischar(node)
         value = str2double(node);
-        % The text of a JSON number is never NaN; an empty text would be.
-        if isnan(value)
+        % The text of a JSON number is never NaN; an empty text would be. A
+        % number beyond the range of double, e.g. 1e400, becomes infinite.
+        if isnan(value) || isinf(value)
             invalid(node, type);
         end
     elseif isstring(node) && ismember(node, ["NaN", "Infinity", "-Infinity"])
         value = str2double(replace(node, "Infinity", "Inf"));
     elseif isstring(node)
         value = str2double(node);
-        % str2double also accepts text that JSON does not, e.g. "Inf" or "1,5".
-        if isnan(value) || isempty(regexp(node, "^-?\d+(\.\d+)?([eE][+-]?\d+)?$", "once"))
+        % str2double also accepts text that JSON does not, e.g. "Inf" or "1,5",
+        % and returns infinity for a number beyond the range of double.
+        if isnan(value) || isinf(value) || isempty(regexp(node, "^-?\d+(\.\d+)?([eE][+-]?\d+)?$", "once"))
             invalid(node, type);
         end
     else

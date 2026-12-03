@@ -1,0 +1,11 @@
+# Conformance tests of protobuf that matlab-protobuf is known to fail.
+#
+# The test runner accepts these failures and reports every other one. It also
+# reports a test of this list that passes; the line is then to be removed.
+# README.md explains how the tests run.
+
+# Extensions are kept as unknown fields. JSON therefore knows no extension by
+# its name, and the text of an extension is not checked for valid UTF-8.
+Recommended.Editions.ProtobufInput.RejectInvalidUtf8.String.Extension
+Recommended.Editions_Proto2.JsonInput.FieldNameExtension.Validator
+Recommended.Proto2.JsonInput.FieldNameExtension.Validator

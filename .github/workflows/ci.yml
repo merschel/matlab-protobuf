@@ -60,6 +60,68 @@ jobs:
             cat build/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  conformance:
+    # The conformance test runner of protobuf judges what MATLAB reads and
+    # writes, see tests/conformance/README.md. The runner is C++ and starts its
+    # test program with fork, so it runs on one system only.
+    name: conformance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download protoc
+        shell: bash
+        run: .github/download-protoc.sh
+      - uses: matlab-actions/setup-matlab@561cd5a9cb2e0fad85552fa38f63101ac36c8e17 # v3.2.0
+        with:
+          release: latest
+          cache: true
+      # Building the runner takes minutes. It only changes with the sources of
+      # protobuf or with the way run.sh builds it; the sources are kept as
+      # well, because MATLAB generates its classes from their proto files.
+      - name: Restore the test runner
+        id: runner
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/conformance/cmake-build/conformance_test_runner
+            build/conformance/protobuf-*
+          key: conformance-runner-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/conformance/sources-sha256.txt', 'tests/conformance/run.sh') }}
+      - name: Build the test runner
+        if: steps.runner.outputs.cache-hit != 'true'
+        shell: bash
+        run: tests/conformance/run.sh runner
+      - name: Record the requests of the runner
+        shell: bash
+        run: tests/conformance/run.sh record
+      # The statements of the step matlab of run.sh. They run through the
+      # action, because only the MATLAB that an action starts has a license.
+      - name: Let MATLAB answer the requests
+        uses: matlab-actions/run-command@3a38b0a384acc7d5809d8ba153596caa17e91ae8 # v3.4.0
+        with:
+          command: >-
+            addpath("toolbox", "tests/conformance/matlab");
+            addpath(conformancetest.generateClasses());
+            conformancetest.respond("build/conformance/requests.bin", "build/conformance/responses.bin")
+      # The runner fails for a failure that failure_list.txt does not name and
+      # for a test of that list that passes.
+      - name: Let the runner judge the responses
+        shell: bash
+        run: tests/conformance/run.sh replay 2>&1 | tee build/conformance/replay.log
+      - name: Show the result in the summary of the run
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          if [ -f build/conformance/replay.log ]; then
+            {
+              echo "## Conformance tests"
+              echo
+              echo '```'
+              grep "CONFORMANCE SUITE" build/conformance/replay.log || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   minimum-release:
     # The oldest release that the README promises. Its build tool lacks the
     # tasks of buildfile.m, so only the tests run.

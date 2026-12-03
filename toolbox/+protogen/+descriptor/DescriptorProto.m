@@ -56,6 +56,7 @@ classdef DescriptorProto
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
@@ -124,9 +125,11 @@ classdef DescriptorProto
                 end
                 message.extension = items;
             end
-            idxField = find(tagValues == 58, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.MessageOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 58);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.MessageOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxItems = find(tagValues == 66);
             nItems = numel(idxItems);

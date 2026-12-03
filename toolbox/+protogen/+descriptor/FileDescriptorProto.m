@@ -62,6 +62,7 @@ classdef FileDescriptorProto
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
@@ -129,13 +130,17 @@ classdef FileDescriptorProto
                 end
                 message.extension = items;
             end
-            idxField = find(tagValues == 66, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.FileOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 66);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.FileOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
-            idxField = find(tagValues == 74, 1, "last");
-            if ~isempty(idxField)
-                message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 74);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             isField = ismember(tagValues, [80 82]);
             if any(isField)
