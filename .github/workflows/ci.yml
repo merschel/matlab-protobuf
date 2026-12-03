@@ -27,6 +27,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        # One system also measures the coverage. Its task runs the tests
+        # itself, so the task test is left out there.
+        include:
+          - os: ubuntu-latest
+            tasks: check coverage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download protoc
@@ -41,8 +46,19 @@ jobs:
         with:
           release: latest
           cache: true
-      # Code Analyzer and all tests, see buildfile.m.
+      # Code Analyzer and all tests, see buildfile.m. Without tasks, the
+      # default tasks run.
       - uses: matlab-actions/run-build@00dc868bd6ab21ae754b8aab0c78889f8b11a5f0 # v3.5.0
+        with:
+          tasks: ${{ matrix.tasks }}
+      # The file is missing if a test failed; the build has failed then anyway.
+      - name: Show the coverage in the summary of the run
+        if: ${{ !cancelled() && matrix.tasks }}
+        shell: bash
+        run: |
+          if [ -f build/coverage/summary.md ]; then
+            cat build/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   minimum-release:
     # The oldest release that the README promises. Its build tool lacks the
