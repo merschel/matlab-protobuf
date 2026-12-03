@@ -39,8 +39,9 @@ tests/
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
   interop/            optional tests against the protobuf libraries of twelve languages
+  conformance/        run of the conformance test runner of protobuf, a job of its own in the CI
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
-.github/workflows/ci.yml                   buildtool on three systems, tests with R2022b
+.github/workflows/ci.yml                   buildtool on three systems, tests with R2022b, conformance tests
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
 .github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
 .github/use-license-token.sh               passes a batch licensing token on to the later steps
@@ -149,6 +150,16 @@ of JSON or of `describeFields`, and compare the result tables of `tests/interop/
 with the previous run; `tests/interop/README.md` explains the procedure. The MATLAB part
 (`tests/interop/matlab/+interop`) follows the style rules of this file like any other code. A
 new case goes into `tests/interop/cases/manifest.tsv`; the test classes do not use them.
+
+**Conformance tests.** `tests/conformance/run.sh all` builds the conformance test runner from
+the sources of protobuf and lets it judge MATLAB: 5649 tests of the binary encoding and of JSON.
+`buildtool` does not run them, because the runner is C++, takes minutes to build and needs
+`fork`; the CI runs them in a job of its own on Linux and keeps the built runner in a cache.
+MATLAB cannot read its standard input, so the requests of the runner are recorded, answered by
+`conformancetest.respond` in one MATLAB and replayed; `tests/conformance/README.md` explains the
+steps. `failure_list.txt` names the tests that are known to fail. The runner reports every other
+failure, and also a test of the list that passes: remove its line after a fix. The job calls
+the same MATLAB functions as the step `matlab` of `run.sh`; keep the two in step.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.

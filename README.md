@@ -183,7 +183,9 @@ laptop.
 `buildtool` runs the Code Analyzer and the tests. GitHub Actions runs it on Linux, Windows and
 macOS with the latest MATLAB, and the tests alone with R2022b (`.github/workflows/ci.yml`).
 `buildtool coverage` runs the tests and writes the share of the statements that they run into
-`build/coverage/summary.md`; the Linux job shows this text in the summary of its run.
+`build/coverage/summary.md`; the Linux job shows this text in the summary of its run. A further
+job lets the conformance test runner of protobuf judge the generated code
+(`tests/conformance/README.md`).
 
 - `tests/GeneratorTest.m` generates code for the schemas in `tests/protos` and compares it with
   the files in `tests/reference`. These were written by the Python library of protocol buffers
