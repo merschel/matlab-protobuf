@@ -51,20 +51,21 @@ function lines = emitService(type, types)
 
     if nMethods == 0
         methodHelp = "    %   The service has no methods.";
+        methodIntro = strings(0, 1);
     else
         kinds = repmat("unary", nMethods, 1);
         kinds(isClientStreaming & ~isServerStreaming) = "client streaming";
         kinds(~isClientStreaming & isServerStreaming) = "server streaming";
         kinds(isClientStreaming & isServerStreaming) = "bidirectional streaming";
         methodHelp = "    %     " + pad(names) + "  " + inputTypes + " -> " + outputTypes + " (" + kinds + ")";
+        methodIntro = ["    %   The service has the methods"; "    %"];
     end
 
     lines = [
         "classdef " + type.shortName
         "    %" + upper(type.shortName) + "  Service " + protoName + "."
         "    %"
-        "    %   The service has the methods"
-        "    %"
+        methodIntro
         methodHelp
         "    %"
         "    %   This class only describes the service. It does not implement a"

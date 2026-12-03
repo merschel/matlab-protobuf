@@ -772,6 +772,22 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(request.query, "");
         end
 
+        function serviceWithoutMethodsIsDescribed(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            protoFile = fullfile(folder, "idle.proto");
+            writelines(["syntax = ""proto3"";"; "package idle;"; "service Idle {}"], protoFile);
+
+            written = protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), Protoc=testCase.Protoc);
+            testCase.applyFixture(PathFixture(fullfile(folder, "out")));
+
+            testCase.verifySize(idle.Idle.rpcs(), [0 1]);
+            source = join(readlines(written(1)), newline);
+            testCase.verifySubstring(source, "The service has no methods.");
+            testCase.verifyFalse(contains(source, "has the methods"));
+        end
+
         function schemaDescribesFields(testCase)
             info = demo.wellknown.WellKnown.schema();
 
