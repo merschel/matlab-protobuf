@@ -14,6 +14,7 @@ Run from the project root in MATLAB.
 |---|---|
 | Code Analyzer and all tests | `buildtool` |
 | Only the tests | `buildtool test` |
+| Tests with statement coverage | `buildtool coverage` (writes `build/coverage/summary.md`) |
 | One test class | `runtests("tests/GeneratorTest.m")` |
 | Create the descriptor classes again | see "Descriptor classes" below |
 | Create the reference files again | `python tests/tools/make_reference.py` (see below) |
@@ -129,6 +130,13 @@ changing that file also changes the version in the CI; the checksums of the new 
 belong into `.github/protoc-sha256.txt`, else the download is rejected. The workflow names the
 actions by commit; `.github/dependabot.yml` proposes newer ones. The tests must keep running with R2022b:
 no test fixtures or functions that are newer.
+
+**Coverage.** `buildtool coverage` runs the tests and reports the share of the statements of
+generator and runtime that ran; the Linux job of the CI shows the text in the summary of its run.
+Generated code calls a copy of the runtime in its own namespace, so the coverage plugin alone
+reports most of the runtime as untested. The task therefore adds the lines that the profiler saw
+running in the copies; `CodeCoveragePlugin` or `addCodeCoverage` without that step show a
+coverage that is far too low. The descriptor classes are generated code and are not counted.
 
 **Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
 of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in

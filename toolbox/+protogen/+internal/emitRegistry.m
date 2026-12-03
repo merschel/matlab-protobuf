@@ -18,7 +18,12 @@ function lines = emitRegistry(types, runtimeNamespace)
 
     import protogen.internal.textLiteral
 
-    messages = types([types.kind] == "message" & ~[types.isMapEntry]);
+    % A file may hold no type at all; [types.kind] is then no text to compare.
+    isListed = false(numel(types), 1);
+    if ~isempty(types)
+        isListed = [types.kind]' == "message" & ~[types.isMapEntry]';
+    end
+    messages = types(isListed);
     names = [messages.protoName]';
     classes = [messages.className]';
     if isempty(messages)

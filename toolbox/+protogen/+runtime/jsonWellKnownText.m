@@ -109,6 +109,11 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             typeName = regexprep(string(message.type_url), "^.*/", "");
             registry = typeRegistry();
             if typeName == ""
+                % Without a type, the packed message cannot be written; only
+                % an Any that holds nothing has a JSON form.
+                if ~isempty(message.value)
+                    error("protobuf:json:invalidValue", "An Any with a value needs a type_url.");
+                end
                 text = "{}";
                 return
             end
