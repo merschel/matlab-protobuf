@@ -27,20 +27,30 @@ classdef ExtensionRangeOptionsDeclaration
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.ExtensionRangeOptionsDeclaration.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
             % A field is recognized by its number and its wire type together. An

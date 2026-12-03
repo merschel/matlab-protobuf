@@ -67,10 +67,17 @@ function lines = emitMessage(type, types, runtimeNamespace)
         end
     end
     requiredChecks = requiredCode(fields, protoName);
+    levelCheck = [
+        "% Without a limit, deeply nested messages would exhaust the stack of MATLAB."
+        "if nLevels > 100"
+        "    error(""protobuf:wire:malformed"", ""Messages are nested deeper than 100 levels."");"
+        "end"
+        ];
     if nFields == 0
         decodeBody = [
             "import " + runtimeNamespace + ".splitFields"
             ""
+            levelCheck
             "message = " + self + ".new();"
             "% The message has no fields, so all of the encoding is unknown."
             "% splitFields is called to reject bytes that are no message."
@@ -82,6 +89,7 @@ function lines = emitMessage(type, types, runtimeNamespace)
         decodeBody = [
             importsFor(decodeBody, runtimeNamespace, ["splitFields", "collectUnknown"])
             ""
+            levelCheck
             "message = " + self + ".new();"
             "[numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);"
             "% A field is recognized by its number and its wire type together. An"
@@ -109,14 +117,20 @@ function lines = emitMessage(type, types, runtimeNamespace)
         indent(newBody, 12)
         "        end"
         ""
-        "        function message = decode(bytes)"
+        "        function message = decode(bytes, nLevels)"
         "            %DECODE  Read the message from its binary encoding."
         "            %"
         "            %   message = decode(bytes) decodes the uint8 array BYTES. Fields"
         "            %   that are not in BYTES keep their default value."
+        "            %"
+        "            %   message = decode(bytes, nLevels) decodes a message that is"
+        "            %   embedded in NLEVELS others. Messages nested deeper than 100"
+        "            %   levels throw protobuf:wire:malformed, as in other"
+        "            %   implementations."
         ""
         "            arguments"
         "                bytes (1,:) uint8"
+        "                nLevels (1,1) double = 0"
         "            end"
         ""
         indent(decodeBody, 12)
@@ -280,7 +294,7 @@ function lines = decodeField(field, unknown)
         lines = [
             "idxField = find(" + tagValueTest(field) + ", 1, ""last"");"
             "if ~isempty(idxField)"
-            "    " + target + " = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
+            "    " + target + " = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);"
             "end"
             ];
     else
@@ -309,7 +323,7 @@ function lines = decodeItems(field, variable)
         "    " + variable + " = repmat(" + field.className + ".new(), nItems, 1);"
         "    for idxItem = 1:nItems"
         "        idxField = idxItems(idxItem);"
-        "        " + variable + "(idxItem) = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));"
+        "        " + variable + "(idxItem) = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);"
         "    end"
         ];
 end
@@ -328,7 +342,7 @@ function lines = decodeOneof(members, unknown)
         member = members(idxMember);
         target = "message." + member.name;
         if member.isMessage
-            body = target + " = " + member.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)));";
+            body = target + " = " + member.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);";
         else
             body = readScalarCode(member, target, "[]", unknown);
         end

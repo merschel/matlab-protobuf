@@ -39,14 +39,20 @@ classdef DescriptorProto
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
@@ -54,6 +60,10 @@ classdef DescriptorProto
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.DescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
             % A field is recognized by its number and its wire type together. An
@@ -70,7 +80,7 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.FieldDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.field = items;
             end
@@ -80,7 +90,7 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.DescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.DescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.nested_type = items;
             end
@@ -90,7 +100,7 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.EnumDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.enum_type = items;
             end
@@ -100,7 +110,7 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.DescriptorProtoExtensionRange.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProtoExtensionRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.DescriptorProtoExtensionRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.extension_range = items;
             end
@@ -110,13 +120,13 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.FieldDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.extension = items;
             end
             idxField = find(tagValues == 58, 1, "last");
             if ~isempty(idxField)
-                message.options = protogen.descriptor.MessageOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.options = protogen.descriptor.MessageOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
             idxItems = find(tagValues == 66);
             nItems = numel(idxItems);
@@ -124,7 +134,7 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.OneofDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.OneofDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.OneofDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.oneof_decl = items;
             end
@@ -134,7 +144,7 @@ classdef DescriptorProto
                 items = repmat(protogen.descriptor.DescriptorProtoReservedRange.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProtoReservedRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.DescriptorProtoReservedRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.reserved_range = items;
             end

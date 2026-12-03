@@ -333,6 +333,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() demo.alltypes.AllTypes.decode(bytes(1:end - 1)), "protobuf:wire:malformed");
         end
 
+        function nestingOfMessagesIsLimited(testCase)
+            % The innermost of 101 messages is embedded in 100 others, the
+            % limit of other implementations; one more level is rejected.
+            allowed = demo.alltypes.AllTypesNested.encode(GeneratorTest.nestedMessages(101));
+            tooDeep = demo.alltypes.AllTypesNested.encode(GeneratorTest.nestedMessages(102));
+
+            testCase.verifyEqual(demo.alltypes.AllTypesNested.decode(allowed), GeneratorTest.nestedMessages(101));
+            testCase.verifyError(@() demo.alltypes.AllTypesNested.decode(tooDeep), "protobuf:wire:malformed");
+            % A singular message field counts like a repeated one.
+            outer = demo.alltypes.AllTypes.new();
+            outer.f_nested = GeneratorTest.nestedMessages(101);
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(demo.alltypes.AllTypes.encode(outer)), ...
+                "protobuf:wire:malformed");
+        end
+
         function enumClassConvertsNames(testCase)
             testCase.verifyEqual(demo.alltypes.Color.toName(int32([5 0 77])), ...
                 ["COLOR_BLUE", "COLOR_UNSPECIFIED", "77"]);
@@ -644,26 +659,15 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % A message in a repeated field takes two brackets, [ and {. The
             % limit of 100 levels counts messages, as other libraries do.
             message = demo.alltypes.AllTypes.new();
-            message.f_nested = nestedMessages(99);
+            message.f_nested = GeneratorTest.nestedMessages(99);
             tooDeep = demo.alltypes.AllTypes.new();
-            tooDeep.f_nested = nestedMessages(100);
+            tooDeep.f_nested = GeneratorTest.nestedMessages(100);
 
             text = demo.alltypes.AllTypes.toJson(message);
 
             testCase.verifyEqual(demo.alltypes.AllTypes.fromJson(text), message);
             testCase.verifyError(@() demo.alltypes.AllTypes.fromJson(demo.alltypes.AllTypes.toJson(tooDeep)), ...
                 "protobuf:json:malformed");
-
-            function nested = nestedMessages(nLevels)
-                nested = demo.alltypes.AllTypesNested.new();
-                nested.id = int32(nLevels);
-                for idxLevel = nLevels - 1:-1:1
-                    outer = demo.alltypes.AllTypesNested.new();
-                    outer.id = int32(idxLevel);
-                    outer.children = nested;
-                    nested = outer;
-                end
-            end
         end
 
         function jsonKnowsProtoNameOfRenamedField(testCase)
@@ -1072,6 +1076,22 @@ classdef GeneratorTest < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+        function nested = nestedMessages(nLevels)
+            %NESTEDMESSAGES  Chain of NLEVELS messages of the type AllTypes.Nested, each a child of the one before.
+            arguments
+                nLevels (1,1) double {mustBeInteger, mustBePositive}
+            end
+
+            nested = demo.alltypes.AllTypesNested.new();
+            nested.id = int32(nLevels);
+            for idxLevel = nLevels - 1:-1:1
+                outer = demo.alltypes.AllTypesNested.new();
+                outer.id = int32(idxLevel);
+                outer.children = nested;
+                nested = outer;
+            end
+        end
+
         function [names, contents, message] = pluginResponse(responseFile)
             %PLUGINRESPONSE  Files and error text of a CodeGeneratorResponse.
             %   NAMES is a string column, CONTENTS a cell column of uint8 rows

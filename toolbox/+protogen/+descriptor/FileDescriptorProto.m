@@ -45,14 +45,20 @@ classdef FileDescriptorProto
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
@@ -60,6 +66,10 @@ classdef FileDescriptorProto
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FileDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
             % A field is recognized by its number and its wire type together. An
@@ -85,7 +95,7 @@ classdef FileDescriptorProto
                 items = repmat(protogen.descriptor.DescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.DescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.message_type = items;
             end
@@ -95,7 +105,7 @@ classdef FileDescriptorProto
                 items = repmat(protogen.descriptor.EnumDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.enum_type = items;
             end
@@ -105,7 +115,7 @@ classdef FileDescriptorProto
                 items = repmat(protogen.descriptor.ServiceDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.ServiceDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.ServiceDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.service = items;
             end
@@ -115,17 +125,17 @@ classdef FileDescriptorProto
                 items = repmat(protogen.descriptor.FieldDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.extension = items;
             end
             idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
-                message.options = protogen.descriptor.FileOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.options = protogen.descriptor.FileOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
             idxField = find(tagValues == 74, 1, "last");
             if ~isempty(idxField)
-                message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
             isField = ismember(tagValues, [80 82]);
             if any(isField)
