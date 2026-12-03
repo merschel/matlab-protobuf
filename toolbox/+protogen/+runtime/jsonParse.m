@@ -236,11 +236,22 @@ function tree = jsonParse(text)
             token = chars(idxStarts(idxToken):idxEnds(idxToken));
             if any(token == '\')
                 try
-                    value = string(jsondecode(token));
+                    decoded = jsondecode(token);
                 catch
                     error("protobuf:json:malformed", "The string at position %d holds an invalid escape.", ...
                         idxStarts(idxToken));
                 end
+                % jsondecode passes on half a surrogate pair of a \u escape,
+                % e.g. "\uD800", which is no character: every high surrogate
+                % must be followed by a low one, and every low one preceded.
+                codes = double(decoded(:)');
+                isHigh = codes >= 55296 & codes <= 56319;
+                isLow = codes >= 56320 & codes <= 57343;
+                if ~isequal([false, isHigh], [isLow, false])
+                    error("protobuf:json:malformed", ...
+                        "The string at position %d holds half a surrogate pair.", idxStarts(idxToken));
+                end
+                value = string(decoded);
             else
                 value = string(token(2:end-1));
             end

@@ -256,6 +256,19 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(jsonScalarValue("-Infinity", "double", ""), -Inf);
         end
 
+        function halfSurrogatePairIsRejected(testCase)
+            jsonParse = @protogen.runtime.jsonParse;
+            % A \u escape of a character beyond U+FFFF takes two escapes, a high
+            % and a low surrogate. One of them alone, or the two in the wrong
+            % order, is no character.
+            for text = ["""\uD800""", """\uDC00""", """\uDE01\uD83D""", """a\uD83Db""", """\uD83D\uD83D\uDE01"""]
+                testCase.verifyError(@() jsonParse(text), "protobuf:json:malformed", text + " was accepted.");
+            end
+            testCase.verifyEqual(jsonParse("""\uD83D\uDE01"""), string(char([55357 56833])));
+            % An escaped backslash in front of the letter u starts no escape.
+            testCase.verifyEqual(jsonParse("""\\uD800"""), "\uD800");
+        end
+
         function unclosedStringDoesNotStallParser(testCase)
             % A string without closing quote that holds many escaped quotes
             % took quadratic time: minutes for a text of this size.
