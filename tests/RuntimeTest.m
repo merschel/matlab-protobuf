@@ -58,6 +58,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(protogen.runtime.decodeVarints(zeros(1, 0, "uint8")), zeros(0, 1, "uint64"));
             testCase.verifyEqual(protogen.runtime.decodeValues(zeros(1, 0, "uint8"), "sint64"), zeros(0, 1, "int64"));
             testCase.verifyEqual(protogen.runtime.decodeValues(zeros(1, 0, "uint8"), "double"), zeros(0, 1));
+            testCase.verifyEqual(protogen.runtime.encodeZigzag(zeros(0, 1, "int64")), zeros(0, 1, "uint64"));
+            testCase.verifyEqual(protogen.runtime.gatherBytes(uint8(1:3), zeros(0, 1), zeros(0, 1)), zeros(1, 0, "uint8"));
+            % No entries leave the dictionary as it is, also one without a type yet.
+            map = protogen.runtime.mapFromEntries(dictionary, struct("key", cell(0, 1), "value", cell(0, 1)), []);
+            testCase.verifyFalse(isConfigured(map));
+            % The generator's own runtime lists no messages, see emitRegistry.
+            testCase.verifyEqual(numEntries(protogen.runtime.typeRegistry()), 0);
         end
 
         function zigzagFollowsEncodingGuide(testCase)
@@ -132,6 +139,56 @@ classdef RuntimeTest < matlab.unittest.TestCase
                 "protobuf:wire:malformed");
             testCase.verifyEqual(readRepeated(uint8(1:8), [1; 5], [4; 8], [2; 5], "fixed32"), ...
                 typecast(uint8(1:8), "uint32")');
+        end
+
+        function invalidTagsAreRejected(testCase)
+            splitFields = @protogen.runtime.splitFields;
+            % An end tag without its group, a group that the end tag of
+            % another one closes, and the wire types 6 and 7, which do not exist.
+            testCase.verifyError(@() splitFields(uint8(12)), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([11 20])), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([14 0])), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([15 0])), "protobuf:wire:malformed");
+            % A varint ends after 10 bytes at the latest, as tag and as value.
+            tooLong = uint8([128 * ones(1, 10), 1]);
+            testCase.verifyError(@() splitFields(tooLong), "protobuf:wire:malformed");
+            testCase.verifyError(@() protogen.runtime.decodeVarints(tooLong), "protobuf:wire:malformed");
+            testCase.verifyEqual(protogen.runtime.decodeVarints(uint8([255 * ones(1, 9), 1])), intmax("uint64"));
+        end
+
+        function unknownFieldTypeIsReported(testCase)
+            % A field type that does not exist is a bug of the caller, not of
+            % the input, hence an identifier of its own.
+            unknownType = "protobuf:runtime:unknownType";
+
+            testCase.verifyError(@() protogen.runtime.decodeValues(uint8(1), "nope"), unknownType);
+            testCase.verifyError(@() protogen.runtime.encodeValues(1, "nope"), unknownType);
+            testCase.verifyError(@() protogen.runtime.wireTypeOf("nope"), unknownType);
+            testCase.verifyError(@() protogen.runtime.jsonScalarText(1, "nope", ""), unknownType);
+            testCase.verifyError(@() protogen.runtime.jsonScalarValue('1', "nope", ""), unknownType);
+        end
+
+        function malformedJsonIsRejected(testCase)
+            % One text for every check of the parser: nothing at all, text
+            % behind the value, a value that starts with a separator, brackets
+            % of two kinds, members without colon, key or comma, and elements
+            % without comma or value.
+            texts = ["", "  ", "1 2", "{} {}", ":", "{""a"":}", "{]", "[}", "{""a"" 1}", "{1: 2}", ...
+                "{""a"": 1,}", "{""a"": 1 ""b"": 2}", "{""a"": 1 ""b"": 2, ""c"": 3}", "[{} {}]", "[{} {}, {}]", ...
+                "[{},]", "[""a"" ""b""]", "tru", "{a: 1}"];
+
+            for text = texts
+                testCase.verifyError(@() protogen.runtime.jsonParse(text), "protobuf:json:malformed", ...
+                    "<" + text + "> was accepted.");
+            end
+        end
+
+        function nullValueIsWrittenAsNull(testCase)
+            % google.protobuf.NullValue has one JSON form, whatever its number
+            % is; the class of the enum is not needed for it.
+            texts = protogen.runtime.jsonScalarText(int32([0; 0]), "enum", "", "google.protobuf.NullValue");
+
+            testCase.verifyEqual(texts, ["null"; "null"]);
         end
 
         function numberArrayRejectsTrailingComma(testCase)
@@ -228,6 +285,10 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(protogen.runtime.writeRepeated(tag, numbers, "int32"), oneByOne("int32"));
             testCase.verifyEqual(protogen.runtime.writeRepeated(uint8(10), ["a", "bc"], "string"), ...
                 uint8([10 1 97 10 2 98 99]));
+            % Elements of the type bytes come in a cell; one of them may come alone.
+            testCase.verifyEqual(protogen.runtime.writeRepeated(uint8(10), {uint8([1 2]); uint8(3)}, "bytes"), ...
+                uint8([10 2 1 2 10 1 3]));
+            testCase.verifyEqual(protogen.runtime.writeRepeated(uint8(10), uint8([1 2]), "bytes"), uint8([10 2 1 2]));
         end
 
         function gathersRangesInOrder(testCase)

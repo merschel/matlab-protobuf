@@ -558,6 +558,12 @@ classdef GeneratorTest < matlab.unittest.TestCase
             generate = @() protogen.generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder);
 
             testCase.verifyError(generate, "protogen:generate:unsupported");
+            % 1500 is a number that google.protobuf.Edition does not name. The
+            % descriptor classes keep it among the unknown fields, where the
+            % generator must still find it to name it in the error.
+            testCase.modernDescriptorSet(outputFolder, 1500);
+            testCase.verifyError(generate, "protogen:generate:unsupported");
+            testCase.verifySubstring(testCase.errorMessage(generate), "1500");
         end
 
         function wellKnownTypesHaveTheirJsonForm(testCase)
@@ -576,6 +582,20 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 + """durationNegative"":""-1.500s"",""int64Value"":""-9223372036854775808""," ...
                 + """value"":true,""fieldMask"":""user.displayName,photo""," ...
                 + """anyDuration"":{""@type"":""type.googleapis.com/google.protobuf.Duration"",""value"":""2s""}}");
+        end
+
+        function emptyWellKnownTypesHaveAJsonForm(testCase)
+            message = demo.wellknown.WellKnown.new();
+            message.struct_value = google.protobuf.Struct.new();
+            message.list_value = google.protobuf.ListValue.new();
+            message.field_mask = google.protobuf.FieldMask.new();
+            message.any_item = google.protobuf.Any.new();
+
+            text = demo.wellknown.WellKnown.toJson(message);
+
+            testCase.verifyEqual(text, "{""structValue"":{},""listValue"":[],""fieldMask"":"""",""anyItem"":{}}");
+            testCase.verifyEqual(demo.wellknown.WellKnown.encode(demo.wellknown.WellKnown.fromJson(text)), ...
+                demo.wellknown.WellKnown.encode(message));
         end
 
         function wellKnownTypesAreCheckedWhenWritten(testCase)
@@ -606,6 +626,22 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
             message.any_item = struct("type_url", "type.googleapis.com/demo.Missing");
             testCase.verifyError(@() toJson(message), "protobuf:json:unknownType");
+        end
+
+        function wellKnownTypesRejectOtherKindsOfJson(testCase)
+            fromJson = @demo.wellknown.WellKnown.fromJson;
+            duration = "type.googleapis.com/google.protobuf.Duration";
+            % Every type has one JSON form. An Any needs "@type" as text, and
+            % "value" if the packed type has a form of its own.
+            texts = ["{""time"": 1}", "{""duration"": 1}", "{""structValue"": [1]}", "{""listValue"": {}}", ...
+                "{""fieldMask"": 1}", "{""anyItem"": 1}", "{""anyItem"": {""name"": ""x""}}", ...
+                "{""anyItem"": {""@type"": 1}}", "{""anyDuration"": {""@type"": """ + duration + """}}"];
+
+            for text = texts
+                testCase.verifyError(@() fromJson(text), "protobuf:json:invalidValue", text + " was accepted.");
+            end
+            % An empty object is an Any that holds nothing.
+            testCase.verifyEqual(fromJson("{""anyItem"": {}}").any_item, google.protobuf.Any.new());
         end
 
         function fieldMaskMustReadBackUnchanged(testCase)
@@ -715,6 +751,40 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function jsonValueMustHaveTheKindOfItsField(testCase)
+            fromJson = @demo.alltypes.AllTypes.fromJson;
+            % A number where an object, an array or a text belongs, and the
+            % reverse; null is no element of an array.
+            texts = ["[1]", "1", "null", "{""fNested"": 1}", "{""rNested"": [null]}", "{""mCounts"": [1]}", ...
+                "{""rInt32"": 1}", "{""rString"": ""a""}", "{""fString"": 1}", "{""fBytes"": 1}", ...
+                "{""fDouble"": ""abc""}", "{""fDouble"": ""Inf""}", "{""fDouble"": [1]}", "{""rDouble"": [1, null]}", ...
+                "{""fInt64"": 1e30}"];
+
+            for text = texts
+                testCase.verifyError(@() fromJson(text), "protobuf:json:invalidValue", text + " was accepted.");
+            end
+            % Zero stays zero with any exponent.
+            testCase.verifyEqual(fromJson("{""fInt64"": 0e99}").f_int64, int64(0));
+            % The error names what arrived.
+            messageOf = @(text) testCase.errorMessage(@() fromJson(text));
+            testCase.verifySubstring(messageOf("{""fString"": true}"), "true is not");
+            testCase.verifySubstring(messageOf("{""fDouble"": {}}"), "an object");
+            testCase.verifySubstring(messageOf("{""rString"": [null]}"), "null is not");
+        end
+
+        function boolKeysOfJsonMapsAreSpelledOut(testCase)
+            fromJson = @demo.wellknown.WellKnown.fromJson;
+
+            message = fromJson("{""flags"": {""true"": ""AQ=="", ""false"": ""Ag==""}}");
+
+            testCase.verifyEqual(message.flags(true), {uint8(1)});
+            testCase.verifyEqual(message.flags(false), {uint8(2)});
+            for key = ["yes", "TRUE", "1"]
+                testCase.verifyError(@() fromJson("{""flags"": {""" + key + """: """"}}"), ...
+                    "protobuf:json:invalidValue", key + " was accepted.");
+            end
+        end
+
         function jsonNestingCountsMessages(testCase)
             % A message in a repeated field takes two brackets, [ and {. The
             % limit of 100 levels counts messages, as other libraries do.
@@ -755,6 +825,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
             list = demo.alltypes.AllTypes.fromJson("{""rColor"": [""COLOR_RED"", ""COLOR_PINK"", ""COLOR_BLUE""]}", ...
                 IgnoreUnknownFields=true);
             testCase.verifyEqual(list.r_color, int32([1; 5]));
+            none = demo.alltypes.AllTypes.fromJson("{""rColor"": [""COLOR_PINK""]}", IgnoreUnknownFields=true);
+            testCase.verifyEmpty(none.r_color);
             map = demo.maps.Maps.fromJson("{""levels"": {""a"": ""LEVEL_LOW"", ""b"": ""LEVEL_HUGE""}}", ...
                 IgnoreUnknownFields=true);
             testCase.verifyEqual(keys(map.levels), "a");
@@ -788,6 +860,27 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyFalse(contains(source, "has the methods"));
         end
 
+        function serviceNeedsItsMessageTypes(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            writelines(["syntax = ""proto3"";"; "package remote.types;"; "message Item {}"], ...
+                fullfile(folder, "types.proto"));
+            writelines(["syntax = ""proto3"";"; "package remote;"; "import ""types.proto"";"; ...
+                "service Remote { rpc Get(remote.types.Item) returns (remote.types.Item); }"], ...
+                fullfile(folder, "remote.proto"));
+            % Without --include_imports, the set lacks the messages of types.proto.
+            descriptorFile = fullfile(folder, "remote.binpb");
+            quote = @protogen.internal.shellQuote;
+            [status, output] = system(join([quote(testCase.Protoc), "--descriptor_set_out=" + quote(descriptorFile), ...
+                "--proto_path=" + quote(folder), quote("remote.proto")], " "));
+            testCase.assertEqual(status, 0, output);
+
+            generate = @() protogen.generate(DescriptorSet=descriptorFile, OutputFolder=fullfile(folder, "out"));
+
+            testCase.verifyError(generate, "protogen:generate:unknownType");
+            testCase.verifyFalse(isfolder(fullfile(folder, "out")));
+        end
+
         function schemaDescribesFields(testCase)
             info = demo.wellknown.WellKnown.schema();
 
@@ -803,6 +896,58 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % No proto file and no descriptor set: another cause than a
             % descriptor set without files, hence another identifier.
             testCase.verifyError(@() protogen.generate(), "protogen:generate:noInput");
+        end
+
+        function unusableInputIsReported(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            broken = fullfile(folder, "broken.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.broken;"; "message Broken { int32 id = ; }"], broken);
+            emptySet = fullfile(folder, "empty.binpb");
+            protogen.internal.writeBytes(emptySet, zeros(1, 0, "uint8"));
+            modernSet = fullfile(folder, "modern.binpb");
+            testCase.writeDescriptorSet(modernSet, "modern.proto");
+            generate = @(varargin) protogen.generate(varargin{:}, OutputFolder=outputFolder);
+
+            testCase.verifyError(@() generate(fullfile(folder, "missing.proto"), Protoc=testCase.Protoc), ...
+                "protogen:generate:fileNotFound");
+            testCase.verifyError(@() generate(DescriptorSet=fullfile(folder, "missing.binpb")), ...
+                "protogen:generate:fileNotFound");
+            testCase.verifyError(@() generate(DescriptorSet=emptySet), "protogen:generate:noFiles");
+            % A name that the descriptor set does not hold.
+            testCase.verifyError(@() generate("other.proto", DescriptorSet=modernSet), "protogen:generate:fileNotFound");
+            % What protoc objects to reaches the caller with its text.
+            testCase.verifyError(@() generate(broken, Protoc=testCase.Protoc), "protogen:protoc:failed");
+            testCase.verifySubstring(testCase.errorMessage(@() generate(broken, Protoc=testCase.Protoc)), "broken.proto");
+            testCase.verifyError(@() protogen.internal.writeBytes(fullfile(folder, "missing", "file.binpb"), uint8(1)), ...
+                "protogen:generate:fileNotWritable");
+            testCase.verifyFalse(isfolder(outputFolder));
+        end
+
+        function fileWithoutPackageNeedsNamespace(testCase)
+            import matlab.unittest.fixtures.CurrentFolderFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            writelines(["syntax = ""proto3"";"; "message Plain { int32 id = 1; }"], fullfile(folder, "plain.proto"));
+            % The file is named without a folder: protoc then searches the current one.
+            testCase.applyFixture(CurrentFolderFixture(folder));
+            generate = @(varargin) protogen.generate("plain.proto", varargin{:}, OutputFolder="out", Protoc=testCase.Protoc);
+
+            testCase.verifyError(@() generate(), "protogen:generate:missingNamespace");
+            generate(Namespace="plain");
+
+            testCase.verifyTrue(isfile(fullfile(folder, "out", "+plain", "Plain.m")));
+            testCase.verifyTrue(isfile(fullfile(folder, "out", "+plain", "+runtime", "typeRegistry.m")));
+        end
+
+        function protocIsFoundThroughEnvironmentVariable(testCase)
+            % Without a named protoc, the one of the environment variable
+            % PROTOC comes before the ones on the system path.
+            testCase.addTeardown(@setenv, "PROTOC", getenv("PROTOC"));
+            setenv("PROTOC", testCase.Protoc);
+
+            testCase.verifyEqual(protogen.internal.findProtoc(), testCase.Protoc);
         end
 
         function namedProtocIsNotReplaced(testCase)
@@ -909,6 +1054,51 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function namesThatCollideAfterRenamingAreRejected(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            generate = @(protoFile) protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), ...
+                Protoc=testCase.Protoc);
+            % Outer.Inner becomes the class OuterInner, which exists already.
+            classes = fullfile(folder, "classes.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.collide;"; "message Outer { message Inner {} }"; ...
+                "message OuterInner {}"], classes);
+            % The keyword end becomes the field end_, which exists already.
+            % proto3 would reject the two fields for their JSON names.
+            fields = fullfile(folder, "fields.proto");
+            writelines(["syntax = ""proto2"";"; "package demo.collide;"; ...
+                "message Fields { optional int32 end = 1; optional int32 end_ = 2; }"], fields);
+            % 63 characters leave no room for an appended underscore.
+            long = fullfile(folder, "long.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.collide;"; ...
+                "message Long { int32 " + string(repmat('a', 1, 63)) + " = 1; }"], long);
+
+            testCase.verifyError(@() generate(classes), "protogen:generate:nameClash");
+            testCase.verifyError(@() generate(fields), "protogen:generate:nameClash");
+            testCase.verifyError(@() generate(long), "protogen:generate:invalidName");
+            testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
+        end
+
+        function fieldMayBeNamedLikeTheUnknownFields(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            protoFile = fullfile(folder, "reserved.proto");
+            writelines(["syntax = ""proto3"";"; "package reservedname;"; "message Holder { string unknownFields = 1; }"; ...
+                "message Wider { string unknownFields = 1; int32 extra = 2; }"], protoFile);
+            protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), Protoc=testCase.Protoc);
+            testCase.applyFixture(PathFixture(fullfile(folder, "out")));
+            bytes = reservedname.Wider.encode(struct("unknownFields", "text", "extra", 9));
+
+            holder = reservedname.Holder.decode(bytes);
+
+            % The bytes of the unknown fields move to a field with another name.
+            testCase.verifyEqual(holder.unknownFields, "text");
+            testCase.verifyEqual(holder.unknownFields_, uint8([16 9]));
+            testCase.verifyEqual(reservedname.Holder.encode(holder), bytes);
+            testCase.verifyEqual(reservedname.Holder.toJson(holder), "{""unknownFields"":""text""}");
+        end
+
         function fileWithoutMessagesGetsEmptyRegistry(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
@@ -1002,6 +1192,12 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             [names, ~, message] = testCase.pluginResponse(responseFile);
             testCase.verifySubstring(message, "color");
+            testCase.verifyEmpty(names);
+            % An option without a value is not ignored either.
+            requestFile = testCase.pluginRequest(folder, "namespace");
+            protogen.plugin(requestFile, responseFile);
+            [names, ~, message] = testCase.pluginResponse(responseFile);
+            testCase.verifySubstring(message, "key=value");
             testCase.verifyEmpty(names);
         end
 
@@ -1186,6 +1382,20 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 outer.id = int32(idxLevel);
                 outer.children = nested;
                 nested = outer;
+            end
+        end
+
+        function message = errorMessage(action)
+            %ERRORMESSAGE  Text of the error that a function throws, "" if it throws none.
+            arguments
+                action (1,1) function_handle
+            end
+
+            message = "";
+            try
+                action();
+            catch exception
+                message = string(exception.message);
             end
         end
 
