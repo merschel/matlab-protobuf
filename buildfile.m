@@ -6,6 +6,8 @@ function plan = buildfile
     %   buildtool            runs both
     %   buildtool coverage   runs all tests and writes build/coverage/summary.md,
     %                        the share of the statements that the tests run
+    %   buildtool benchmark  measures the performance tests and writes
+    %                        build/benchmark/summary.md, their running times
     %
     %   The tests add the toolbox to the path themselves. GeneratorTest needs
     %   the protocol buffer compiler protoc and is skipped without it.
@@ -20,7 +22,54 @@ function plan = buildfile
     plan("test") = TestTask("tests");
     plan("coverage") = Task(Description="Run the tests and report the statement coverage", ...
         Actions=@reportCoverage);
+    plan("benchmark") = Task(Description="Measure the running times of the performance tests", ...
+        Actions=@reportBenchmark);
     plan.DefaultTasks = ["check", "test"];
+end
+
+function reportBenchmark(context)
+    %REPORTBENCHMARK  Measure the performance tests and write their running times.
+    %   Runs tests/PerformanceTest.m as performance test, five samples per
+    %   test after one run to warm up, and writes the median time of each
+    %   into build/benchmark/summary.md. The times depend on the machine;
+    %   they are for comparing two states of the code on the same one. The
+    %   task fails if a test fails.
+
+    arguments
+        context (1,1) matlab.buildtool.TaskContext
+    end
+
+    import matlab.perftest.TimeExperiment
+
+    rootFolder = string(context.Plan.RootFolder);
+    suite = testsuite(fullfile(rootFolder, "tests", "PerformanceTest.m"));
+    experiment = TimeExperiment.withFixedSampleSize(5, NumWarmups=1);
+    results = run(experiment, suite);
+    if ~all([results.Valid])
+        error("buildfile:benchmark:failed", "A performance test failed: %s.", ...
+            join(string({results(~[results.Valid]).Name}), ", "));
+    end
+
+    summary = sampleSummary(results);
+    names = erase(string(summary.Name), "PerformanceTest/");
+    rows = "| " + names + " | " + compose("%.1f", 1000 * summary.Median) + " | " ...
+        + compose("%.1f", 1000 * summary.Min) + " | " + compose("%.1f", 1000 * summary.Max) + " |";
+    lines = [
+        "## Running times"
+        ""
+        "Median, shortest and longest of five runs of every performance test on its larger input,"
+        "with MATLAB " + version("-release") + " on " + computer("arch") + ". See tests/PerformanceTest.m for the inputs."
+        ""
+        "| Test | Median in ms | Shortest | Longest |"
+        "|---|---:|---:|---:|"
+        rows
+        ];
+    outputFolder = fullfile(rootFolder, "build", "benchmark");
+    if ~isfolder(outputFolder)
+        mkdir(outputFolder);
+    end
+    writelines(lines, fullfile(outputFolder, "summary.md"), Encoding="UTF-8");
+    disp(join(lines, newline));
 end
 
 function reportCoverage(context)
@@ -28,7 +77,8 @@ function reportCoverage(context)
     %   Writes build/coverage/summary.md, a Markdown text with the coverage of
     %   the generator and of the runtime and with the statements that no test
     %   runs. The descriptor classes are generated code and are not counted.
-    %   The task fails if a test fails.
+    %   The task fails if a test fails. It runs all tests but the performance
+    %   tests.
     %
     %   Generated code calls a copy of the runtime in a namespace of its own,
     %   see copyRuntime in generate.m, so the coverage plugin alone would
@@ -54,7 +104,11 @@ function reportCoverage(context)
     profile("clear");
     profile("on");
     stopProfiler = onCleanup(@() profile("off"));
-    results = runner.run(testsuite(fullfile(rootFolder, "tests")));
+    % The performance tests compare running times, which mean nothing while
+    % the profiler runs: it slows down loops far more than vectorized code.
+    suite = testsuite(fullfile(rootFolder, "tests"));
+    suite = suite(~startsWith(string({suite.Name}), "PerformanceTest/"));
+    results = runner.run(suite);
     profile("off");
     assertSuccess(results);
 

@@ -176,7 +176,8 @@ Not supported:
 
 Repeated numeric fields are decoded and encoded without loops over the values. A packed field
 with five million `sint64` values takes about half a second in each direction on a current
-laptop.
+laptop. `tests/PerformanceTest.m` guards this, and `buildtool benchmark` reports the running
+times of its tests.
 
 ## Development
 

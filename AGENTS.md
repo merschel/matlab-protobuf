@@ -15,6 +15,7 @@ Run from the project root in MATLAB.
 | Code Analyzer and all tests | `buildtool` |
 | Only the tests | `buildtool test` |
 | Tests with statement coverage | `buildtool coverage` (writes `build/coverage/summary.md`) |
+| Running times of the performance tests | `buildtool benchmark` (writes `build/benchmark/summary.md`) |
 | One test class | `runtests("tests/GeneratorTest.m")` |
 | Create the descriptor classes again | see "Descriptor classes" below |
 | Create the reference files again | `python tests/tools/make_reference.py` (see below) |
@@ -34,6 +35,7 @@ toolbox/+protogen/
 toolbox/bin/          protoc-gen-matlab (sh) and protoc-gen-matlab.cmd: what protoc starts
 tests/
   GeneratorTest.m     generates code for tests/protos and compares with tests/reference
+  PerformanceTest.m   running times of the code that handles many values at once
   RuntimeTest.m       runtime functions against the encoding guide
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
@@ -150,6 +152,14 @@ of JSON or of `describeFields`, and compare the result tables of `tests/interop/
 with the previous run; `tests/interop/README.md` explains the procedure. The MATLAB part
 (`tests/interop/matlab/+interop`) follows the style rules of this file like any other code. A
 new case goes into `tests/interop/cases/manifest.tsv`; the test classes do not use them.
+
+**Performance.** `tests/PerformanceTest.m` guards the vectorized code: repeated numeric fields
+and JSON lists of numbers are handled without a loop over the values. It runs with the other
+tests and compares only times of one run, so that the machine does not matter: the time must
+grow as the input does, and a value among many must be handled at least four times faster than
+the runtime handles one alone. If one of its tests fails after a change, a loop over the values
+or a search per element came in. `buildtool benchmark` runs the class as performance test and
+reports the times in milliseconds; compare them before and after a change on the same machine.
 
 **Conformance tests.** `tests/conformance/run.sh all` builds the conformance test runner from
 the sources of protobuf and lets it judge MATLAB: 5649 tests of the binary encoding and of JSON.
