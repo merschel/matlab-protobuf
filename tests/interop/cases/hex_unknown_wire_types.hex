@@ -1,0 +1,7 @@
+# Unknown fields of every wire type around a known field (AllTypes).
+c0 0c 96 01                        # 200: varint 150
+18 05                              # f_int32 = 5
+c9 0c 01 02 03 04 05 06 07 08      # 201: 64-bit
+d2 0c 03 61 62 63                  # 202: length-delimited "abc"
+db 0c 08 2a dc 0c                  # 203: group that holds field 1 = 42
+e5 0c ff ff ff ff                  # 204: 32-bit

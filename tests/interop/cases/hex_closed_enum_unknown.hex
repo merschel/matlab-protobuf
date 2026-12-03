@@ -1,0 +1,5 @@
+# Numbers that a closed enum of proto2 does not name are unknown fields (Legacy).
+0a 01 78                           # id = "x"
+18 09                              # level = 9, not a Level
+20 01 20 09 20 02                  # levels = 1, 9 (not a Level), 2
+58 09                              # picked = 9, not a Level: the oneof stays unset

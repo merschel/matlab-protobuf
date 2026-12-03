@@ -1,0 +1,3 @@
+# A required field at zero and a proto2 string.
+id: 0
+label: "\360\237\230\200"

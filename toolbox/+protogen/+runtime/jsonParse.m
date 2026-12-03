@@ -34,7 +34,11 @@ function tree = jsonParse(text)
     % The text is processed as char vector, because it is cut at character
     % positions and may be large.
     chars = char(text);
-    pattern = '"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[\[\]{}:,]';
+    % The second alternative takes a string that is never closed as one token
+    % up to the end of the text. Without it, the search would start again at
+    % every escaped quote of such a string and take quadratic time.
+    pattern = ['"(?:[^"\\]|\\.)*"|"(?:[^"\\]|\\.)*\\?$|', ...
+        '-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[\[\]{}:,]'];
     [idxStarts, idxEnds] = regexp(chars, pattern, "start", "end");
     nTokens = numel(idxStarts);
 
@@ -43,12 +47,26 @@ function tree = jsonParse(text)
     edges(idxStarts) = 1;
     edges(idxEnds + 1) = edges(idxEnds + 1) - 1;
     isInToken = cumsum(edges(1:end-1)) > 0;
-    idxBad = find(~isInToken & ~isspace(chars), 1);
+    % JSON knows four characters of white space; isspace knows more.
+    isWhite = chars == ' ' | chars == newline | chars == char(9) | chars == char(13);
+    idxBad = find(~isInToken & ~isWhite, 1);
     if ~isempty(idxBad)
         error("protobuf:json:malformed", "Unexpected character ""%s"" at position %d.", chars(idxBad), idxBad);
     end
+    % Only strings can hold a control character, and there it must be escaped.
+    idxControl = find(isInToken & chars < ' ', 1);
+    if ~isempty(idxControl)
+        error("protobuf:json:malformed", ...
+            "The control character with the code %d at position %d must be escaped.", ...
+            double(chars(idxControl)), idxControl);
+    end
     if nTokens == 0
         error("protobuf:json:malformed", "The JSON text is empty.");
+    end
+    % Only the last token can be a string that is not closed.
+    lastToken = chars(idxStarts(end):idxEnds(end));
+    if lastToken(1) == '"' && isempty(regexp(lastToken, '^"(?:[^"\\]|\\.)*"$', "once"))
+        error("protobuf:json:malformed", "The string at position %d is not closed.", idxStarts(end));
     end
 
     firstChars = chars(idxStarts);
@@ -71,6 +89,20 @@ function tree = jsonParse(text)
     [~, orderCloses] = sort(levels(idxCloses));
     idxMatching = zeros(1, nTokens);
     idxMatching(idxOpens(orderOpens)) = idxCloses(orderCloses);
+    % Other implementations stop at 100 nested messages. A message in a
+    % repeated field takes two brackets, so an array that is the value of a
+    % member does not count. Without a limit, deeply nested arrays would
+    % exhaust the stack of MATLAB in the recursive functions below; an
+    % array that does not count lies directly in an object that does, so
+    % the recursion stays below 200 levels.
+    isMemberArray = firstChars == '[' & [false, firstChars(1:end-1) == ':'];
+    idxCounted = find(isOpen & ~isMemberArray);
+    steps = zeros(1, nTokens);
+    steps(idxCounted) = 1;
+    steps(idxMatching(idxCounted)) = -1;
+    if any(cumsum(steps) > 100)
+        error("protobuf:json:malformed", "The JSON text is nested deeper than 100 levels.");
+    end
     % Running number of tokens that are neither a number nor a comma, to
     % recognize arrays that only hold numbers.
     nOthers = cumsum(~(isNumber | isComma));
@@ -128,19 +160,19 @@ function tree = jsonParse(text)
             if ~isempty(idxInner)
                 nMembers = nnz(isComma(idxInner) & levels(idxInner) == level) + 1;
             end
-            keys = strings(nMembers, 1);
-            values = cell(nMembers, 1);
+            memberKeys = strings(nMembers, 1);
+            memberValues = cell(nMembers, 1);
             idxNext = idxToken + 1;
             for idxMember = 1:nMembers
                 if idxNext + 1 >= idxClose || firstChars(idxNext) ~= '"' || firstChars(idxNext + 1) ~= ':'
                     error("protobuf:json:malformed", "A key and a colon are expected at position %d.", ...
                         idxStarts(min(idxNext, nTokens)));
                 end
-                keys(idxMember) = parseString(idxNext);
-                [values{idxMember}, idxNext] = parseValue(idxNext + 2);
+                memberKeys(idxMember) = parseString(idxNext);
+                [memberValues{idxMember}, idxNext] = parseValue(idxNext + 2);
                 idxNext = skipSeparator(idxNext, idxClose, idxMember == nMembers);
             end
-            value = struct("keys", keys, "values", {values});
+            value = struct("keys", memberKeys, "values", {memberValues});
             idxNext = idxClose + 1;
         end
 
@@ -157,8 +189,9 @@ function tree = jsonParse(text)
                 return
             end
             if nOthers(idxClose - 1) == nOthers(idxToken)
-                % Only numbers and commas: they must alternate.
-                if any(isNumber(idxInner) ~= (mod(1:numel(idxInner), 2) == 1))
+                % Only numbers and commas: they must alternate, and the last
+                % token must be a number, so their count is odd.
+                if mod(numel(idxInner), 2) == 0 || any(isNumber(idxInner) ~= (mod(1:numel(idxInner), 2) == 1))
                     error("protobuf:json:malformed", "The array at position %d is malformed.", ...
                         idxStarts(idxToken));
                 end
@@ -205,7 +238,12 @@ function tree = jsonParse(text)
             %PARSESTRING  String of a token; escapes are resolved by jsondecode.
             token = chars(idxStarts(idxToken):idxEnds(idxToken));
             if any(token == '\')
-                value = string(jsondecode(token));
+                try
+                    value = string(jsondecode(token));
+                catch
+                    error("protobuf:json:malformed", "The string at position %d holds an invalid escape.", ...
+                        idxStarts(idxToken));
+                end
             else
                 value = string(token(2:end-1));
             end

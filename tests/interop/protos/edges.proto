@@ -1,0 +1,63 @@
+// Schema for edge cases of the interop tests: tags of every length, map keys
+// of every type, and two versions of one message for unknown fields.
+syntax = "proto3";
+
+package demo.edges;
+
+message Edges {
+  // Tags of one to five bytes, up to the largest field number.
+  int32 f1 = 1;
+  int32 f15 = 15;
+  int32 f16 = 16;
+  int32 f2047 = 2047;
+  int32 f2048 = 2048;
+  int32 f262143 = 262143;
+  int32 f262144 = 262144;
+  int32 f33554432 = 33554432;
+  int32 f_max = 536870911;
+
+  bytes blob = 2;
+  string text = 3;
+  repeated sint64 many = 4;
+  repeated double doubles = 5;
+  Edges child = 6;
+
+  map<int32, string> by_int32 = 7;
+  map<int64, string> by_int64 = 8;
+  map<uint32, string> by_uint32 = 9;
+  map<uint64, string> by_uint64 = 10;
+  map<sint32, string> by_sint32 = 11;
+  map<sint64, string> by_sint64 = 12;
+  map<fixed32, string> by_fixed32 = 13;
+  map<fixed64, string> by_fixed64 = 14;
+  map<sfixed32, string> by_sfixed32 = 17;
+  map<sfixed64, string> by_sfixed64 = 18;
+  map<bool, string> by_bool = 19;
+  map<string, bytes> by_string = 20;
+  map<string, Edges> by_message = 21;
+  map<string, double> by_double_value = 22;
+
+  oneof pick {
+    int32 p_int = 23;
+    string p_text = 24;
+    Edges p_child = 25;
+    bytes p_bytes = 26;
+  }
+}
+
+// Two versions of one message. Newer writes fields of every wire type that
+// Older does not know; they must survive a reader that only knows Older.
+message Older {
+  int32 id = 1;
+}
+
+message Newer {
+  int32 id = 1;
+  uint64 v_varint = 2;
+  fixed64 v_fixed64 = 3;
+  string v_text = 4;
+  fixed32 v_fixed32 = 5;
+  repeated sint32 v_packed = 6;
+  Newer v_child = 7;
+  double v_double = 8;
+}

@@ -1,0 +1,2 @@
+# The overlong encoding of NUL, which UTF-8 forbids (AllTypes).
+72 02 c0 80

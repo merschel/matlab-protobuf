@@ -71,11 +71,11 @@ Options of `protogen.generate`:
 | Option | Meaning |
 |---|---|
 | `OutputFolder` | folder that receives the namespace folders (default: current folder) |
-| `Namespace` | MATLAB namespace that replaces the proto package, e.g. `"myapp.pb"` |
-| `RuntimeNamespace` | namespace that receives the runtime functions (default: `<Namespace>.runtime`) |
+| `Namespace` | MATLAB namespace that replaces the package of the named files, e.g. `"myapp.pb"`, in every file that has this package; the named files must share one package |
+| `RuntimeNamespace` | namespace that receives the runtime functions (default: the namespace of the last named file + `.runtime`) |
 | `ProtoPath` | folders in which `protoc` searches for imports |
-| `Protoc` | command that starts `protoc` (default: found automatically) |
-| `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc` |
+| `Protoc` | file of `protoc`, or its name on the system path (default: found automatically); an error if it does not run |
+| `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc`; the proto files then name files of the set (default: its last file) |
 
 ### As a plugin of `protoc`
 
@@ -121,7 +121,7 @@ and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB 
 | `bytes` | `uint8` row |
 | enum | `int32` number; the enum class converts with `toName`, `fromName` and `values` |
 | message | struct, `[]` if not set |
-| field with presence, member of a `oneof` | value, `[]` if not set |
+| field with presence, member of a `oneof` | value, `[]` if not set; a `bytes` field that is set to the empty value is an empty `uint8` array |
 | `repeated` number, bool, enum | column of the class above |
 | `repeated string` | string column |
 | `repeated bytes` | cell column of `uint8` rows |
@@ -150,7 +150,8 @@ schema does not know, so that they are written back unchanged.
   (packed and expanded, both accepted when reading), `optional`, `required`, `oneof`, maps,
   groups and the delimited message encoding.
 - **Enums:** open and closed. A number that a closed enum does not name is kept as unknown
-  field, as the specification demands.
+  field, as the specification demands. `fromJson` rejects such a number, because JSON has no
+  unknown fields; with `IgnoreUnknownFields` it is left out.
 - **Unknown fields** are preserved. This includes proto2 extensions, which have no fields of
   their own.
 - **JSON:** the complete mapping including the well-known types `Timestamp`, `Duration`,
@@ -164,6 +165,9 @@ Not supported:
 - default values of proto2 fields: an unset field is `[]`; the help text of the class shows the
   default of the schema
 - several occurrences of a singular embedded message are not merged; the last one counts
+- bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
+  the message is read, because a MATLAB string cannot keep them; proto3 and editions files
+  reject such a message, as their specification demands
 - options of your own (custom options) are not evaluated; this includes the JSON name of enum
   values that edition 2026 allows to set with `(pb.enumvalue.json).string`
 

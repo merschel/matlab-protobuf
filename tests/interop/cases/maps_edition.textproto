@@ -1,0 +1,9 @@
+# Maps in an edition file that sets message_encoding = DELIMITED: the values
+# of map entries stay length-prefixed, the field direct is a group.
+parts { key: "a" value { amount: 1 } }
+parts { key: "" value { } }
+direct { amount: -2 }
+counts { key: "zero" value: 0 }
+counts { key: "" value: -1 }
+levels { key: "low" value: LEVEL_LOW }
+levels { key: "none" value: LEVEL_NONE }

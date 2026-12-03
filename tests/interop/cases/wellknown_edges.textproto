@@ -1,0 +1,34 @@
+# Well-known types at their limits: the first and the last representable
+# Timestamp, the longest Durations, nested Struct values with null, empty
+# containers, wrappers at their default and Any of two kinds.
+time { seconds: -62135596800 nanos: 0 }
+time_millis { seconds: 253402300799 nanos: 999999999 }
+time_early { seconds: 0 nanos: 1 }
+duration { seconds: 315576000000 nanos: 999999999 }
+duration_negative { seconds: -315576000000 nanos: -999999999 }
+double_value { value: 0 }
+int64_value { value: 0 }
+uint32_value { value: 0 }
+bool_value { value: false }
+string_value { value: "" }
+bytes_value { value: "" }
+struct_value {
+  fields { key: "null" value { null_value: NULL_VALUE } }
+  fields { key: "list" value { list_value { values { number_value: 1 } values { string_value: "x" } values { list_value { } } values { struct_value { } } } } }
+  fields { key: "" value { bool_value: false } }
+  fields { key: "number" value { number_value: -0.5 } }
+}
+value { list_value { } }
+list_value { }
+field_mask { paths: "a.b_c" paths: "d" }
+any_item { type_url: "type.googleapis.com/demo.wellknown.Item" value: "\n\001n\020\005" }
+any_duration { type_url: "type.googleapis.com/google.protobuf.Duration" value: "\010\001\020\200\312\265\356\001" }
+empty { }
+values { null_value: NULL_VALUE }
+values { number_value: 1e300 }
+null_value: NULL_VALUE
+items { key: "" value { } }
+names { key: -2147483648 value: "min" }
+flags { key: false value: "" }
+ratios { key: 18446744073709551615 value: -0.0 }
+durations { key: "zero" value { } }

@@ -1,0 +1,3 @@
+# One singular message in two parts; the specification merges them (AllTypes).
+92 01 02 08 01                     # f_nested = {id: 1}
+92 01 03 12 01 78                  # f_nested = {label: "x"}, merged: {id: 1, label: "x"}

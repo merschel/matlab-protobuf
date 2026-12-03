@@ -1,0 +1,2 @@
+# A string that ends before its length (AllTypes).
+72 05 61 62 63                     # f_string, length 5, three bytes follow

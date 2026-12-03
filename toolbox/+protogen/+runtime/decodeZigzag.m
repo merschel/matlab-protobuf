@@ -1,7 +1,7 @@
-function values = decodeZigzag(encoded)
+function numbers = decodeZigzag(encoded)
     %DECODEZIGZAG  Restore signed integers from their zigzag encoding.
     %
-    %   values = decodeZigzag(encoded) inverts encodeZigzag: the uint64 numbers
+    %   numbers = decodeZigzag(encoded) inverts encodeZigzag: the uint64 numbers
     %   0, 1, 2, 3, ... become the int64 numbers 0, -1, 1, -2, ...
     %
     %   See also protogen.runtime.encodeZigzag.
@@ -13,12 +13,12 @@ function values = decodeZigzag(encoded)
     end
 
     if isempty(encoded)
-        values = zeros(size(encoded), "int64");
+        numbers = zeros(size(encoded), "int64");
         return
     end
     % (n >> 1) ^ -(n & 1): odd numbers stand for negative values.
     halves = bitshift(encoded, -1);
     isNegative = bitand(encoded, uint64(1)) == 1;
     halves(isNegative) = bitcmp(halves(isNegative));
-    values = reshape(typecast(halves(:), "int64"), size(encoded));
+    numbers = reshape(typecast(halves(:), "int64"), size(encoded));
 end

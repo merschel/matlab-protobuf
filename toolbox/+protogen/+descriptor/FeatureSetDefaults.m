@@ -23,34 +23,47 @@ classdef FeatureSetDefaults
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FeatureSetDefaults.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 4 5]));
-            idxItems = find(numbers == 1 & wireTypes == 2);
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 32 40]));
+            idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.defaults = items;
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))
@@ -59,7 +72,7 @@ classdef FeatureSetDefaults
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))
@@ -147,25 +160,38 @@ classdef FeatureSetDefaults
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.FeatureSetDefaults";
-            info.className = "protogen.descriptor.FeatureSetDefaults";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"defaults"; "minimum_edition"; "maximum_edition"}, ...
-                "jsonName", {"defaults"; "minimumEdition"; "maximumEdition"}, ...
-                "number", {1; 4; 5}, ...
-                "type", {"message"; "enum"; "enum"}, ...
-                "isRepeated", {true; false; false}, ...
-                "hasPresence", {false; true; true}, ...
-                "isMap", {false; false; false}, ...
-                "keyType", {""; ""; ""}, ...
-                "valueType", {""; ""; ""}, ...
-                "className", {"protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault"; "protogen.descriptor.Edition"; "protogen.descriptor.Edition"}, ...
-                "typeName", {"google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault"; "google.protobuf.Edition"; "google.protobuf.Edition"}, ...
-                "oneof", {""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.FeatureSetDefaults";
+                info.className = "protogen.descriptor.FeatureSetDefaults";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"defaults"; "minimum_edition"; "maximum_edition"}, ...
+                    "protoName", {"defaults"; "minimum_edition"; "maximum_edition"}, ...
+                    "jsonName", {"defaults"; "minimumEdition"; "maximumEdition"}, ...
+                    "number", {1; 4; 5}, ...
+                    "type", {"message"; "enum"; "enum"}, ...
+                    "isRepeated", {true; false; false}, ...
+                    "hasPresence", {false; true; true}, ...
+                    "isMap", {false; false; false}, ...
+                    "keyType", {""; ""; ""}, ...
+                    "valueType", {""; ""; ""}, ...
+                    "className", {"protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault"; "protogen.descriptor.Edition"; "protogen.descriptor.Edition"}, ...
+                    "typeName", {"google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault"; "google.protobuf.Edition"; "google.protobuf.Edition"}, ...
+                    "isClosedEnum", {false; true; true}, ...
+                    "oneof", {""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

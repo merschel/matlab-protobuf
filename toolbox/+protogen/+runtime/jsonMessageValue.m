@@ -5,10 +5,14 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
     %   NODE, a value of jsonParse, to a struct of the generated message class
     %   CLASSNAME.
     %
-    %   Names may be the JSON names or the names of the proto file. null
-    %   leaves a field at its default. A name that the message does not have
+    %   Names may be the JSON names or the names of the proto file; a field
+    %   that is named twice throws protobuf:json:invalidValue. null leaves a
+    %   field at its default. A name that the message does not have
     %   throws protobuf:json:unknownField unless ISIGNORINGUNKNOWN is set; a
     %   value that does not fit its field throws protobuf:json:invalidValue.
+    %   So does a number that a closed enum does not name, because JSON has
+    %   no unknown fields to keep it in; with ISIGNORINGUNKNOWN it is left
+    %   out like an unknown enum name.
     %
     %   The well-known types of google.protobuf that have a JSON form of their
     %   own, e.g. Timestamp, are read from that form.
@@ -38,17 +42,20 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
 
     message = feval(className + ".new");
     fields = info.fields;
-    names = strings(1, 0);
+    % A key is the JSON name of a field or its name in the proto file. The
+    % name of the MATLAB struct may differ from both, e.g. end_ for end.
+    protoNames = strings(1, 0);
     jsonNames = strings(1, 0);
     if ~isempty(fields)
-        names = [fields.name];
+        protoNames = [fields.protoName];
         jsonNames = [fields.jsonName];
     end
     nMembers = numel(node.keys);
     seenOneofs = strings(nMembers, 1);
+    isSeen = false(numel(fields), 1);
     for idxMember = 1:nMembers
         key = node.keys(idxMember);
-        idxField = find(jsonNames == key | names == key, 1);
+        idxField = find(jsonNames == key | protoNames == key, 1);
         if isempty(idxField)
             if isIgnoringUnknown
                 continue
@@ -56,6 +63,13 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
             error("protobuf:json:unknownField", "The message %s has no field ""%s"".", info.fullName, key);
         end
         field = fields(idxField);
+        % A field named twice, also by its JSON name and its proto name,
+        % would let readers disagree on which value counts.
+        if isSeen(idxField)
+            error("protobuf:json:invalidValue", "The field %s of %s is named more than once.", ...
+                field.protoName, info.fullName);
+        end
+        isSeen(idxField) = true;
         value = node.values{idxMember};
         % null means "not set", except for the types that can hold a null.
         canHoldNull = field.typeName == "google.protobuf.Value" || field.typeName == "google.protobuf.NullValue";
@@ -85,7 +99,6 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
     end
 
     import protogen.runtime.jsonElements
-    import protogen.runtime.jsonMessageValue
     import protogen.runtime.jsonNumbers
     import protogen.runtime.mapFromEntries
 
@@ -95,11 +108,13 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         end
         nEntries = numel(node.keys);
         entries = struct("key", cell(nEntries, 1), "value", cell(nEntries, 1));
+        isSkipped = false(nEntries, 1);
         for idxEntry = 1:nEntries
             entries(idxEntry).key = keyValue(node.keys(idxEntry), field.keyType);
-            entries(idxEntry).value = singleValue(field.valueType, field.className, ...
-                node.values{idxEntry}, [], isIgnoringUnknown);
+            [entries(idxEntry).value, isSkipped(idxEntry)] = singleValue(field.valueType, field.className, ...
+                node.values{idxEntry}, [], isIgnoringUnknown, closedEnumName(field));
         end
+        entries = entries(~isSkipped);
         defaultValue = [];
         if field.valueType == "message"
             defaultValue = feval(field.className + ".new");
@@ -112,9 +127,20 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         if isstruct(node) && isfield(node, "numbers") ...
                 && ~ismember(field.type, ["message", "string", "bytes", "bool"])
             value = jsonNumbers(node.numbers, field.type);
+            if closedEnumName(field) ~= ""
+                isNamed = namedInClosedEnum(value, field.className, closedEnumName(field), isIgnoringUnknown);
+                value = value(isNamed);
+                if isempty(value)
+                    value = current;
+                end
+            end
             return
-        elseif isstruct(node) && isfield(node, "texts") && isIntegerType
+        elseif isstruct(node) && isfield(node, "texts") && isIntegerType ...
+                && ~isempty(regexp(node.texts, '^\s*"-?\d+"(\s*,\s*"-?\d+")*\s*$', "once"))
             % Integers may be written as strings; 64-bit integers always are.
+            % Only strings of plain digits take the fast way, because without
+            % their quotes "2x" or " 7" could pass as numbers. Any other text
+            % is checked element by element below.
             value = jsonNumbers(erase(node.texts, '"'), field.type);
             return
         elseif isstruct(node) && isfield(node, "texts") && field.type == "string"
@@ -128,23 +154,30 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         end
         nElements = numel(node);
         elements = cell(nElements, 1);
+        isSkipped = false(nElements, 1);
         for idxElement = 1:nElements
-            elements{idxElement} = singleValue(field.type, field.className, node{idxElement}, [], isIgnoringUnknown);
+            [elements{idxElement}, isSkipped(idxElement)] = singleValue(field.type, field.className, ...
+                node{idxElement}, [], isIgnoringUnknown, closedEnumName(field));
         end
+        elements = elements(~isSkipped);
         if field.type == "bytes"
             value = elements;
-        elseif nElements == 0
+        elseif isempty(elements)
             value = current;
         else
             value = vertcat(elements{:});
         end
     else
-        value = singleValue(field.type, field.className, node, current, isIgnoringUnknown);
+        value = singleValue(field.type, field.className, node, current, isIgnoringUnknown, closedEnumName(field));
     end
 end
 
-function value = singleValue(type, className, node, current, isIgnoringUnknown)
+function [value, isSkipped] = singleValue(type, className, node, current, isIgnoringUnknown, enumName)
     %SINGLEVALUE  Value of one message or scalar from its parsed JSON value.
+    %   ISSKIPPED is true for an unknown enum name or an unnamed number of a
+    %   closed enum that is ignored: VALUE is then CURRENT, and an element of
+    %   an array or a map is left out. ENUMNAME is the proto name of a closed
+    %   enum, "" for all other types.
 
     arguments
         type (1,1) string
@@ -152,11 +185,13 @@ function value = singleValue(type, className, node, current, isIgnoringUnknown)
         node
         current
         isIgnoringUnknown (1,1) logical
+        enumName (1,1) string
     end
 
     import protogen.runtime.jsonMessageValue
-    import protogen.runtime.jsonScalar
+    import protogen.runtime.jsonScalarValue
 
+    isSkipped = false;
     if type == "message"
         value = jsonMessageValue(className, node, isIgnoringUnknown);
     elseif type == "enum" && isempty(node) && isa(node, "double")
@@ -164,16 +199,53 @@ function value = singleValue(type, className, node, current, isIgnoringUnknown)
         value = int32(0);
     elseif type == "enum" && isIgnoringUnknown && isstring(node)
         try
-            value = jsonScalar(node, type, className);
-        catch
+            value = jsonScalarValue(node, type, className);
+        catch exception
+            if string(exception.identifier) ~= "protobuf:json:invalidValue"
+                rethrow(exception);
+            end
             % An unknown name of an enum leaves the field as it is.
             value = current;
-            if isempty(value)
-                value = int32(0);
-            end
+            isSkipped = true;
         end
     else
-        value = jsonScalar(node, type, className);
+        value = jsonScalarValue(node, type, className);
+    end
+    if enumName ~= "" && ~isSkipped && ~namedInClosedEnum(value, className, enumName, isIgnoringUnknown)
+        value = current;
+        isSkipped = true;
+    end
+end
+
+function name = closedEnumName(field)
+    %CLOSEDENUMNAME  Proto name of the closed enum of a field or of its map values; "" for others.
+
+    arguments
+        field (1,1) struct
+    end
+
+    name = "";
+    if field.isClosedEnum
+        name = field.typeName;
+    end
+end
+
+function isNamed = namedInClosedEnum(numbers, className, enumName, isIgnoringUnknown)
+    %NAMEDINCLOSEDENUM  Mark the numbers that the closed enum names; reject the others.
+    %   An unnamed number throws protobuf:json:invalidValue unless
+    %   ISIGNORINGUNKNOWN is set.
+
+    arguments
+        numbers int32
+        className (1,1) string
+        enumName (1,1) string
+        isIgnoringUnknown (1,1) logical
+    end
+
+    isNamed = ismember(numbers, values(feval(className + ".values")));
+    if ~all(isNamed) && ~isIgnoringUnknown
+        unnamed = numbers(~isNamed);
+        error("protobuf:json:invalidValue", "%d is not a value of the closed enum %s.", unnamed(1), enumName);
     end
 end
 
@@ -185,7 +257,7 @@ function key = keyValue(text, keyType)
         keyType (1,1) string
     end
 
-    import protogen.runtime.jsonScalar
+    import protogen.runtime.jsonScalarValue
 
     if keyType == "string"
         key = text;
@@ -195,6 +267,6 @@ function key = keyValue(text, keyType)
         end
         key = text == "true";
     else
-        key = jsonScalar(text, keyType, "");
+        key = jsonScalarValue(text, keyType, "");
     end
 end

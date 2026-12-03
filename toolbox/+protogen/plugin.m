@@ -14,7 +14,8 @@ function plugin(requestFile, responseFile)
     %
     %   The response holds what protogen.generate writes for the same files:
     %   the classes of all files of the request, including the imported ones,
-    %   and the runtime functions. The registry of the runtime lists the types
+    %   and the runtime functions. The files that protoc was given
+    %   (file_to_generate) are the named files of protogen.generate. The registry of the runtime lists the types
     %   of one request, so all proto files of a project belong into one call
     %   of protoc.
     %
@@ -37,6 +38,8 @@ function plugin(requestFile, responseFile)
     end
 
     import protogen.internal.readBytes
+    import protogen.internal.supportedEditions
+    import protogen.internal.writeBytes
     import protogen.runtime.encodeVarints
     import protogen.runtime.writeDelimited
     import protogen.runtime.writeScalar
@@ -44,9 +47,10 @@ function plugin(requestFile, responseFile)
     request = readBytes(requestFile);
     % Fields 2 to 4 of the response: supported_features with the bits of proto3
     % optional (1) and editions (2), then minimum_edition and maximum_edition
-    % with the numbers of proto2 (998) and 2026 (1002) in google.protobuf.Edition.
+    % with the numbers of proto2 (998) and of the newest supported edition in
+    % google.protobuf.Edition.
     header = [uint8(16), encodeVarints(uint64(3)), uint8(24), encodeVarints(uint64(998)), ...
-        uint8(32), encodeVarints(uint64(1002))];
+        uint8(32), encodeVarints(uint64(max(supportedEditions())))];
     try
         [names, contents] = generateFiles(request);
         nFiles = numel(names);
@@ -65,12 +69,7 @@ function plugin(requestFile, responseFile)
         response = [writeScalar(uint8(10), exception.message, "string"), header];
     end
 
-    fileId = fopen(responseFile, "w");
-    if fileId < 0
-        error("protogen:generate:fileNotWritable", "The file %s cannot be written.", responseFile);
-    end
-    closeFile = onCleanup(@() fclose(fileId));
-    fwrite(fileId, response);
+    writeBytes(responseFile, response);
 end
 
 function [names, contents] = generateFiles(request)
@@ -84,6 +83,7 @@ function [names, contents] = generateFiles(request)
 
     import protogen.generate
     import protogen.internal.readBytes
+    import protogen.internal.writeBytes
     import protogen.runtime.readScalar
     import protogen.runtime.splitFields
     import protogen.runtime.writeDelimited
@@ -106,17 +106,22 @@ function [names, contents] = generateFiles(request)
         parameter = readScalar("", request, idxStarts(idxParameter), idxEnds(idxParameter), 2, "string");
     end
     [namespace, runtimeNamespace] = parseParameter(parameter);
+    % Field 1, file_to_generate, names the files that protoc was given.
+    idxNamed = find(numbers == 1 & wireTypes == 2);
+    namedFiles = strings(1, numel(idxNamed));
+    for idxFile = 1:numel(idxNamed)
+        idxField = idxNamed(idxFile);
+        namedFiles(idxFile) = readScalar("", request, idxStarts(idxField), idxEnds(idxField), 2, "string");
+    end
 
     workFolder = string(tempname);
     mkdir(workFolder);
     removeFolder = onCleanup(@() rmdir(workFolder, "s"));
     descriptorFile = fullfile(workFolder, "request.binpb");
-    fileId = fopen(descriptorFile, "w");
-    fwrite(fileId, descriptorSet);
-    fclose(fileId);
+    writeBytes(descriptorFile, descriptorSet);
     outputFolder = fullfile(workFolder, "output");
 
-    writtenFiles = generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder, ...
+    writtenFiles = generate(namedFiles, DescriptorSet=descriptorFile, OutputFolder=outputFolder, ...
         Namespace=namespace, RuntimeNamespace=runtimeNamespace);
 
     names = replace(extractAfter(writtenFiles, strlength(outputFolder) + 1), filesep, "/");

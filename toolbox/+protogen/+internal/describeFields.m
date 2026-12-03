@@ -16,18 +16,25 @@ function fields = describeFields(type, types)
     %     isDelimited    true for message fields in group encoding
     %     isRequired     true for fields that must be set (proto2 required)
     %     hasPresence    true if an unset field is [] (fields with explicit
-    %                    presence, members of a oneof, message fields)
+    %                    presence, members of a oneof, message fields; never
+    %                    the key or a scalar value of a map entry)
     %     idxOneof       one-based index of the oneof of the message, or []
     %     oneofName      name of that oneof, or ""
-    %     qualified      MATLAB class of a message or enum field, else ""
+    %     className      MATLAB class of a message or enum field with its
+    %                    namespace, else ""
     %     typeName       full proto name of a message or enum field, else ""
     %     isClosedEnum   true for fields of an enum that only accepts its values
     %     enumNumbers    numbers of a closed enum as int32 row
+    %     isUtf8Checked  true for string fields that reject invalid UTF-8
+    %                    (feature utf8_validation = VERIFY)
     %     isMap          true for map fields
     %     keyType        type of the keys of a map field, else ""
     %     valueField     description of the value field of a map entry, or []
     %     isAlwaysWritten  true for the key and value of a map entry, which
     %                    are written even at their default value
+    %     wireTypes      wire types that a reader accepts for the field as row:
+    %                    one, or two for repeated numeric fields, which may
+    %                    arrive packed (2) or with one tag per value
     %     tag            encoded tag as uint8 row
     %     endTag         encoded end tag of a group as uint8 row, else empty
     %     default        MATLAB expression of the default value
@@ -45,16 +52,18 @@ function fields = describeFields(type, types)
         types (:,1) struct
     end
 
+    % The function calls itself for the entry message of a map field.
+    import protogen.internal.describeFields
     import protogen.internal.resolveFeatures
     import protogen.internal.valueOr
     import protogen.runtime.encodeVarints
     import protogen.runtime.wireTypeOf
 
     % Names of FieldDescriptorProto.Type in the order of their numbers 1..18.
-    typeNames = ["double", "float", "int64", "uint64", "int32", "fixed64", "fixed32", "bool", ...
+    typesByNumber = ["double", "float", "int64", "uint64", "int32", "fixed64", "fixed32", "bool", ...
         "string", "group", "message", "bytes", "uint32", "enum", "sfixed32", "sfixed64", "sint32", "sint64"];
     % Classes of the MATLAB values per field type of the proto language.
-    classNames = dictionary( ...
+    fieldClasses = dictionary( ...
         ["double", "float", "int32", "sint32", "sfixed32", "int64", "sint64", "sfixed64", ...
         "uint32", "fixed32", "uint64", "fixed64", "bool", "enum", "string", "bytes", "message"], ...
         ["double", "single", "int32", "int32", "int32", "int64", "int64", "int64", ...
@@ -67,9 +76,9 @@ function fields = describeFields(type, types)
     template = struct("name", "", "protoName", "", "jsonName", "", "number", 0, "type", "", ...
         "isRepeated", false, "isMessage", false, "isNumeric", false, "isPacked", false, ...
         "isDelimited", false, "isRequired", false, "hasPresence", false, "idxOneof", [], ...
-        "oneofName", "", "qualified", "", "typeName", "", "isClosedEnum", false, ...
+        "oneofName", "", "className", "", "typeName", "", "isClosedEnum", false, ...
         "enumNumbers", zeros(1, 0, "int32"), "isMap", false, "keyType", "", "valueField", [], ...
-        "isAlwaysWritten", type.isMapEntry, ...
+        "isAlwaysWritten", type.isMapEntry, "wireTypes", zeros(1, 0), "isUtf8Checked", false, ...
         "tag", zeros(1, 0, "uint8"), "endTag", zeros(1, 0, "uint8"), "default", "", "description", "");
     fields = repmat(template, nFields, 1);
     for idxField = 1:nFields
@@ -81,13 +90,20 @@ function fields = describeFields(type, types)
         field = template;
         field.protoName = descriptor.name;
         field.name = descriptor.name;
+        % 63 is namelengthmax of R2022b, the oldest release that the generated
+        % code supports; one character is kept for an appended underscore.
+        if strlength(field.name) >= 63
+            error("protogen:generate:invalidName", ...
+                "The name of the field %s of %s is too long for a field of a MATLAB struct (63 characters).", ...
+                descriptor.name, type.protoName);
+        end
         if ~isvarname(field.name)
             % Names that MATLAB cannot use as field name, e.g. keywords.
             field.name = string(matlab.lang.makeValidName(descriptor.name + "_"));
         end
         field.jsonName = valueOr(descriptor, "json_name", descriptor.name);
         field.number = double(descriptor.number);
-        field.type = typeNames(double(descriptor.type));
+        field.type = typesByNumber(double(descriptor.type));
         field.isRepeated = label == 3;
 
         % A proto3 optional field sits in a oneof of its own that only exists
@@ -116,13 +132,13 @@ function fields = describeFields(type, types)
                     field.typeName, descriptor.name);
             end
             referenced = types(idxType);
-            field.qualified = referenced.qualified;
+            field.className = referenced.className;
             if field.type == "enum"
                 field.isClosedEnum = referenced.features.enum_type == 2;
                 enumValues = valueOr(referenced.descriptor, "value", struct.empty(0, 1));
                 field.enumNumbers = unique(reshape([enumValues.number], 1, []));
             elseif referenced.isMapEntry
-                entryFields = protogen.internal.describeFields(referenced, types);
+                entryFields = describeFields(referenced, types);
                 field.isMap = true;
                 field.keyType = entryFields(1).type;
                 field.valueField = entryFields(2);
@@ -133,21 +149,34 @@ function fields = describeFields(type, types)
         % group, [packed] and optional say what features say in editions.
         isExplicit = features.field_presence ~= 2 || isProto3Optional;
         field.isRequired = features.field_presence == 3 || label == 2;
-        field.hasPresence = ~field.isRepeated && (field.isMessage || isExplicit || ~isempty(field.idxOneof));
-        field.isDelimited = field.isMessage && ~field.isMap && (isGroup || features.message_encoding == 2);
+        % Key and value of a map entry have no presence, whatever the file
+        % says: an entry may omit them, and they then hold their default.
+        hasScalarPresence = (isExplicit || ~isempty(field.idxOneof)) && ~type.isMapEntry;
+        field.hasPresence = ~field.isRepeated && (field.isMessage || hasScalarPresence);
+        % Neither a map field nor the value of its entries is ever a group,
+        % whatever message_encoding the file or the message sets.
+        field.isDelimited = field.isMessage && ~field.isMap && ~type.isMapEntry ...
+            && (isGroup || features.message_encoding == 2);
+        field.isUtf8Checked = field.type == "string" && features.utf8_validation == 2;
         isPackedByFeature = features.repeated_field_encoding == 1;
         field.isPacked = field.isRepeated && field.isNumeric && valueOr(options, "packed", isPackedByFeature);
 
         wireType = wireTypeOf(field.type);
+        field.wireTypes = wireType;
+        if field.isRepeated && field.isNumeric
+            % Readers accept both encodings, whatever the schema declares.
+            field.wireTypes = [wireType, 2];
+        end
         if field.isPacked
             wireType = 2;
         elseif field.isDelimited
             wireType = 3;
+            field.wireTypes = 3;
             field.endTag = encodeVarints(uint64(field.number * 8 + 4));
         end
         field.tag = encodeVarints(uint64(field.number * 8 + wireType));
 
-        className = classNames(field.type);
+        fieldClass = fieldClasses(field.type);
         shownType = field.type;
         if field.isMessage || field.type == "enum"
             shownType = extractAfter(field.typeName, 1);
@@ -155,22 +184,30 @@ function fields = describeFields(type, types)
                 shownType = "enum " + shownType;
             end
         end
-        field.default = defaultOf(field, className, classNames);
-        field.description = describeType(field, className, shownType, valueOr(descriptor, "default_value", ""));
+        field.default = defaultOf(field, fieldClass, fieldClasses);
+        field.description = typeDescription(field, fieldClass, shownType, valueOr(descriptor, "default_value", ""));
         fields(idxField) = field;
+    end
+
+    % Renaming may give two fields the same name, e.g. end and end_.
+    [~, idxFirst] = unique([fields.name], "stable");
+    if numel(idxFirst) < nFields
+        idxClash = find(~ismember(1:nFields, idxFirst), 1);
+        error("protogen:generate:nameClash", "Two fields of %s map to the field %s of the MATLAB struct.", ...
+            type.protoName, fields(idxClash).name);
     end
 
     [~, idxSorted] = sort([fields.number]);
     fields = fields(idxSorted);
 end
 
-function expression = defaultOf(field, className, classNames)
+function expression = defaultOf(field, fieldClass, fieldClasses)
     %DEFAULTOF  MATLAB expression of the default value of a field.
 
     arguments
         field (1,1) struct
-        className (1,1) string
-        classNames (1,1) dictionary
+        fieldClass (1,1) string
+        fieldClasses (1,1) dictionary
     end
 
     if field.isMap
@@ -179,11 +216,11 @@ function expression = defaultOf(field, className, classNames)
         if field.valueField.isMessage
             expression = "dictionary";
         else
-            valueClass = classNames(field.valueField.type);
+            valueClass = fieldClasses(field.valueField.type);
             if field.valueField.type == "bytes"
                 valueClass = "cell";
             end
-            expression = "dictionary(" + classNames(field.keyType) + ".empty(0, 1), " ...
+            expression = "dictionary(" + fieldClasses(field.keyType) + ".empty(0, 1), " ...
                 + valueClass + ".empty(0, 1))";
         end
     elseif field.isRepeated
@@ -193,12 +230,12 @@ function expression = defaultOf(field, className, classNames)
             expression = "strings(0, 1)";
         elseif field.type == "bytes"
             expression = "cell(0, 1)";
-        elseif className == "logical"
+        elseif fieldClass == "logical"
             expression = "false(0, 1)";
-        elseif className == "double"
+        elseif fieldClass == "double"
             expression = "zeros(0, 1)";
         else
-            expression = "zeros(0, 1, """ + className + """)";
+            expression = "zeros(0, 1, """ + fieldClass + """)";
         end
     elseif field.hasPresence
         expression = "[]";
@@ -206,24 +243,26 @@ function expression = defaultOf(field, className, classNames)
         expression = """""";
     elseif field.type == "bytes"
         expression = "zeros(1, 0, ""uint8"")";
-    elseif className == "logical"
+    elseif fieldClass == "logical"
         expression = "false";
-    elseif className == "double"
+    elseif fieldClass == "double"
         expression = "0";
     else
-        expression = className + "(0)";
+        expression = fieldClass + "(0)";
     end
 end
 
-function description = describeType(field, className, shownType, defaultText)
-    %DESCRIBETYPE  Proto type and MATLAB representation for the help text.
+function description = typeDescription(field, fieldClass, shownType, defaultText)
+    %TYPEDESCRIPTION  Proto type and MATLAB representation for the help text.
 
     arguments
         field (1,1) struct
-        className (1,1) string
+        fieldClass (1,1) string
         shownType (1,1) string
         defaultText (1,1) string
     end
+
+    import protogen.internal.commentText
 
     if field.isMap
         valueType = field.valueField.type;
@@ -237,14 +276,14 @@ function description = describeType(field, className, shownType, defaultText)
         elseif field.type == "bytes"
             shape = "cell column of uint8 rows";
         else
-            shape = className + " column";
+            shape = fieldClass + " column";
         end
         description = "repeated " + shownType + " (" + shape + ")";
     else
         if field.type == "bytes"
             shape = "uint8 row";
         else
-            shape = className;
+            shape = fieldClass;
         end
         if field.isRequired
             shape = shape + ", required";
@@ -252,8 +291,9 @@ function description = describeType(field, className, shownType, defaultText)
             shape = shape + ", [] if not set";
         end
         if defaultText ~= ""
-            % The schema default is what a reader should assume for an unset field.
-            shape = shape + ", schema default " + defaultText;
+            % The schema default is what a reader should assume for an unset
+            % field. It is any text, also one with line breaks.
+            shape = shape + ", schema default " + commentText(defaultText);
         end
         description = shownType + " (" + shape + ")";
     end

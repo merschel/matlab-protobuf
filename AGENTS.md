@@ -37,9 +37,13 @@ tests/
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
+  interop/            optional tests against the protobuf libraries of twelve languages
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
+.github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
+.github/use-license-token.sh               passes a batch licensing token on to the later steps
+.github/dependabot.yml                     proposes newer commits of the actions
 build/                not committed; may hold build/protoc-<version>/bin/protoc
 ```
 
@@ -49,9 +53,10 @@ build/                not committed; may hold build/protoc-<version>/bin/protoc
    `protoc` does all parsing and name resolution; there is no proto parser here.
 2. `readDescriptorSet` decodes it with the classes in `protogen.descriptor`. If they are missing,
    `bootstrapDescriptorSet` takes over, a reader written by hand that knows just enough to
-   generate them.
+   generate them and is accepted for `descriptor.proto` only.
 3. `collectTypes` flattens messages, enums and services into one list with their MATLAB names.
-   Nested names are joined (`Outer.Inner` becomes class `OuterInner`).
+   Nested names are joined (`Outer.Inner` becomes class `OuterInner`). `validateNames` then
+   rejects names that MATLAB or the file system cannot hold, before anything is written.
 4. `describeFields` turns each field into the facts the emitters need (presence, packing, group
    encoding, closed enum, map, tags, default expression).
 5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string
@@ -62,15 +67,16 @@ the `CodeGeneratorRequest` from standard input in a file, starts `matlab -batch`
 `protogen.plugin` and prints the `CodeGeneratorResponse` that it wrote. `plugin` turns the request
 into a descriptor set (the proto files are field 15 instead of field 1), calls `generate` into a
 temporary folder and packs the written files. Request and response are read and written with the
-runtime functions; there are no generated classes for `plugin.proto`. A new edition also needs the
-`maximum_edition` in `plugin.m`. Keep both scripts in step; the Windows one has not been run yet. Called with `matlab-batch` in
-`PROTOGEN_MATLAB`, the scripts leave out `-batch`.
+runtime functions; there are no generated classes for `plugin.proto`. The `maximum_edition` of the response is
+the newest of `supportedEditions`. Keep both scripts in step; the Windows one has not been run
+yet. Called with `matlab-batch` in `PROTOGEN_MATLAB`, the scripts leave out `-batch`.
 
 **Features.** The generator thinks in the features of editions (`fileFeatures`,
 `resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`
 and proto3 `optional` are mapped in `describeFields`. Only the six features that affect the
 encoding matter. Editions 2023 (1000), 2024 (1001) and 2026 (1002) share their defaults. A new
-edition is added in `fileFeatures` after checking its `edition_defaults` in `descriptor.proto`.
+edition is added in `supportedEditions` after checking its `edition_defaults` in
+`descriptor.proto`; if they differ, `fileFeatures` needs them.
 
 **Runtime copy.** `copyRuntime` copies `+runtime` into the output and replaces the text
 `protogen.runtime` by the target namespace. Runtime files must therefore refer to each other
@@ -79,11 +85,19 @@ only as `protogen.runtime.<name>` (in `import` lines), never by another spelling
 
 **Generated code.** A message is a struct; its class has static methods `new`, `decode`,
 `encode`, `toJson`, `fromJson`, `schema`. `decode` calls `splitFields` once and then selects the
-occurrences of each field (`numbers == N`) instead of looping over the wire, so repeated fields
-are decoded in one vectorized call. Unset fields with presence are `[]`. Every message has the
+occurrences of each field by number and wire type together (`tagValues == T`) instead of looping
+over the wire, so repeated fields are decoded in one vectorized call. An occurrence with another
+wire type is an unknown field. Embedded messages are decoded with `decode(bytes, nLevels + 1)`;
+beyond 100 levels `decode` throws, like `splitFields` for groups. Unset fields with presence are `[]`. Every message has the
 field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
 
-**JSON.** `jsonParse` returns a tree: objects are structs with `keys` and `values`, strings are
+A schema may hold any text (`json_name`, default values, file names). The emitters write such
+text only through `textLiteral` (string literal) or `commentText` (comment), never with
+`"""" + text + """"`, else a quote or a line break in the schema becomes code.
+
+**JSON.** The functions come in pairs for the two directions: `...Text` writes JSON,
+`...Value` reads it (`jsonScalarText`/`jsonScalarValue`, `jsonMessageText`/`jsonMessageValue`,
+`jsonWellKnownText`/`jsonWellKnownValue`). `jsonParse` returns a tree: objects are structs with `keys` and `values`, strings are
 string scalars, numbers are char rows with the original text, arrays are cells. Arrays of only
 numbers or only plain strings stay one text (`numbers`, `texts`) so that millions of values are
 converted in one call; `jsonElements` expands them. `jsondecode` is not used, because it renames
@@ -111,8 +125,20 @@ library versions; that is not an error.
 of `protocRunsPlugin` therefore needs a batch licensing token in the secret `MLM_LICENSE_TOKEN`;
 without it the test is skipped, and the scripts in `toolbox/bin` are not run by the CI at all.
 The runners download the `protoc` named in `tests/reference/descriptor-protoc.txt`, so
-changing that file also changes the version in the CI. The tests must keep running with R2022b:
+changing that file also changes the version in the CI; the checksums of the new archives then
+belong into `.github/protoc-sha256.txt`, else the download is rejected. The workflow names the
+actions by commit; `.github/dependabot.yml` proposes newer ones. The tests must keep running with R2022b:
 no test fixtures or functions that are newer.
+
+**Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
+of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in
+both directions, binary and JSON, with 108 cases that include many edge cases and invalid
+inputs. The tests are optional: neither `buildtool` nor the CI runs them, because they need all
+twelve toolchains. Run them with `tests/interop/run.sh all` after a change of the wire format,
+of JSON or of `describeFields`, and compare the result tables of `tests/interop/summarize.py`
+with the previous run; `tests/interop/README.md` explains the procedure. The MATLAB part
+(`tests/interop/matlab/+interop`) follows the style rules of this file like any other code. A
+new case goes into `tests/interop/cases/manifest.tsv`; the test classes do not use them.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.
@@ -131,10 +157,14 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 - `string` and double quotes; `char` only where text is cut at positions or is large (the JSON
   parser), with a comment saying so.
 - Names: lowerCamelCase; `n...` for counts, `idx...` for indices, `is`/`has...` for logicals; no
-  `i`/`j`; no variable named like a built-in (`input`, `values`, `methods`, `count`, ...).
+  `i`/`j`; no variable named like a built-in (`input`, `values`, `keys`, `count`, ...). The list that
+  the build checks is `NoShadowedBuiltins` in the Code Analyzer configuration; terms of the
+  subject such as `type`, `text` or `seconds` are deliberately not on it.
 - Errors carry three-part identifiers: `protobuf:wire:malformed`, `protobuf:message:...`,
   `protobuf:json:...`, `protobuf:enum:...` in the runtime, `protogen:generate:...` and
-  `protogen:protoc:...` in the generator.
+  `protogen:protoc:...` in the generator. `protobuf:runtime:unknownType` is the one error of the
+  runtime that input cannot cause: a field type that does not exist, i.e. a bug in the caller.
+  One identifier stands for one cause.
 - H1 line `%NAME  Summary.`, comments in English, no commented-out code. Every source file
   carries `% Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause`.
 - Preallocate; collect pieces in a cell and concatenate once instead of growing arrays in loops.
@@ -158,6 +188,8 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
   implementations do the same and byte comparisons depend on it.
 - `join` of an empty string array is not `""`; build padding with `repmat` of chars.
 - Regular expressions live in MATLAB strings unescaped: write `"\d"`, not `"\\d"`.
+- Names of files and folders reach a command line of `system` only through `shellQuote`. In
+  double quotes, a shell of Unix still replaces `$NAME` and `$(command)`.
 
 - The start script of MATLAB sets the environment variable `MATLAB_COMMAND`, and a process that
   MATLAB starts on Linux inherits it. Do not use that name for anything else.
@@ -166,4 +198,5 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 
 gRPC or any transport, access to proto2 extensions by name, custom options (including the JSON
 name of enum values of edition 2026), merging of repeated occurrences of a singular message,
-proto2 default values at runtime (an unset field is `[]`).
+proto2 default values at runtime (an unset field is `[]`), keeping invalid UTF-8 of proto2
+`string` fields (it becomes U+FFFD; proto3 and editions reject it, see `readText`).

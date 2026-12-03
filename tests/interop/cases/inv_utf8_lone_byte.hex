@@ -1,0 +1,2 @@
+# A proto3 string with a byte that is no UTF-8 (AllTypes).
+72 01 ff

@@ -12,7 +12,8 @@ function plan = buildfile
     import matlab.buildtool.tasks.TestTask
 
     plan = buildplan();
-    plan("check") = CodeIssuesTask(["toolbox", "tests", "buildfile.m"]);
+    % Warnings fail the build as well: several rules of the project are warnings.
+    plan("check") = CodeIssuesTask(["toolbox", "tests", "buildfile.m"], WarningThreshold=0);
     plan("test") = TestTask("tests");
     plan.DefaultTasks = ["check", "test"];
 end

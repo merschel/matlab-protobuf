@@ -38,8 +38,9 @@ classdef ExtensionRangeOptionsVerificationState
             %FROMNAME  Numbers of enum names.
             %
             %   numbers = fromName(names) returns an int32 array with the
-            %   size of NAMES. Text of a number is accepted as well. An
-            %   unknown name throws protobuf:enum:unknownName.
+            %   size of NAMES. The text of an int32 number, e.g. "77", is
+            %   accepted as well. Any other name that the enum does not
+            %   have throws protobuf:enum:unknownName.
 
             arguments
                 names string
@@ -50,13 +51,17 @@ classdef ExtensionRangeOptionsVerificationState
             [isKnown, idxKnown] = ismember(names, knownNames);
             numbers = zeros(size(names), "int32");
             numbers(isKnown) = knownNumbers(idxKnown(isKnown));
-            parsed = double(names(~isKnown));
-            if any(isnan(parsed)) || any(parsed ~= fix(parsed))
-                unknownNames = names(~isKnown);
+            % Text of a number: digits with an optional minus sign, within
+            % the range of int32. double alone would also read 1e3, inf or i.
+            isNumber = ~isKnown & matches(names, regexpPattern("-?\d+"));
+            parsed = double(names(isNumber));
+            isNumber(isNumber) = parsed >= -2147483648 & parsed <= 2147483647;
+            if ~all(isKnown | isNumber, "all")
+                unknownNames = names(~(isKnown | isNumber));
                 error("protobuf:enum:unknownName", ...
                     "%s is not a value of the enum google.protobuf.ExtensionRangeOptions.VerificationState.", unknownNames(1));
             end
-            numbers(~isKnown) = int32(parsed);
+            numbers(isNumber) = int32(double(names(isNumber)));
         end
     end
 end

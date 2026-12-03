@@ -1,0 +1,15 @@
+# Edition 2023: explicit presence at zero, implicit presence, packed and
+# expanded lists, groups by feature, closed and open enums.
+explicit: 0
+implicit: 0
+needed: ""
+packed: [-1, 0, 2147483647]
+expanded: [-1]
+delimited { }
+prefixed { size: -1 label: "" }
+parts { }
+parts { size: 0 }
+parts { size: 7 label: "x" }
+shape: SHAPE_UNSPECIFIED
+open_shape: 42
+with_default: ""

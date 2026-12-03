@@ -1,0 +1,2 @@
+# A proto2 message without its required field id (Legacy).
+10 05                              # count = 5

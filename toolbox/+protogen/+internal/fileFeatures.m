@@ -13,6 +13,11 @@ function features = fileFeatures(file)
     %     message_encoding         1 LENGTH_PREFIXED, 2 DELIMITED
     %     json_format              1 ALLOW, 2 LEGACY_BEST_EFFORT
     %
+    %   All six are resolved, so that the struct mirrors the FeatureSet of the
+    %   specification. The generator reads five of them: json_format only says
+    %   how strictly protoc checks the JSON names of a file and does not
+    %   change the generated code.
+    %
     %   proto2 and proto3 are treated as editions with fixed features, as the
     %   protobuf documentation defines them (https://protobuf.dev/editions/
     %   features/). The editions 2023, 2024 and 2026 have the same defaults for
@@ -33,21 +38,20 @@ function features = fileFeatures(file)
     end
 
     import protogen.internal.resolveFeatures
+    import protogen.internal.supportedEditions
     import protogen.internal.valueOr
 
     syntax = valueOr(file, "syntax", "proto2");
-    % Numbers of google.protobuf.Edition: 1000 is 2023, 1001 is 2024, 1002 is 2026.
-    supportedEditions = [1000 1001 1002];
     edition = double(valueOr(file, "edition", int32(0)));
     if syntax == "editions" && edition == 0
         edition = editionOfUnknownFields(file);
     end
     if syntax == "proto3"
-        values = [2 1 1 2 1 1];
+        defaults = [2 1 1 2 1 1];
     elseif syntax == "proto2"
-        values = [1 2 2 3 1 2];
-    elseif syntax == "editions" && ismember(edition, supportedEditions)
-        values = [1 1 1 2 1 1];
+        defaults = [1 2 2 3 1 2];
+    elseif syntax == "editions" && ismember(edition, supportedEditions())
+        defaults = [1 1 1 2 1 1];
     else
         error("protogen:generate:unsupported", ...
             "%s uses the syntax %s with edition number %d, which is not supported.", ...
@@ -57,7 +61,7 @@ function features = fileFeatures(file)
         "message_encoding", "json_format"];
     features = struct();
     for idxName = 1:numel(names)
-        features.(names(idxName)) = int32(values(idxName));
+        features.(names(idxName)) = int32(defaults(idxName));
     end
     features = resolveFeatures(features, valueOr(file, "options", []));
 end

@@ -1,0 +1,23 @@
+# Map keys of every type, at their default, their limits and negative.
+by_int32 { key: 0 value: "zero" }
+by_int32 { key: -2147483648 value: "min" }
+by_int32 { key: 2147483647 value: "" }
+by_int64 { key: -9223372036854775808 value: "min" }
+by_int64 { key: 9223372036854775807 value: "max" }
+by_uint32 { key: 4294967295 value: "max" }
+by_uint32 { key: 0 value: "" }
+by_uint64 { key: 18446744073709551615 value: "max" }
+by_sint32 { key: -1 value: "minus one" }
+by_sint64 { key: -9223372036854775808 value: "min" }
+by_fixed32 { key: 4294967295 value: "max" }
+by_fixed64 { key: 18446744073709551615 value: "max" }
+by_sfixed32 { key: -2147483648 value: "min" }
+by_sfixed64 { key: -1 value: "minus one" }
+by_bool { key: false value: "no" }
+by_bool { key: true value: "yes" }
+by_string { key: "" value: "" }
+by_string { key: "\360\237\230\200" value: "\000\377" }
+by_message { key: "empty" value { } }
+by_message { key: "full" value { f1: 1 by_bool { key: true value: "inner" } } }
+by_double_value { key: "nan" value: nan }
+by_double_value { key: "minus zero" value: -0.0 }

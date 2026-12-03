@@ -33,7 +33,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMembers
     import protogen.runtime.jsonMessageText
-    import protogen.runtime.jsonText
+    import protogen.runtime.jsonScalarText
     import protogen.runtime.jsonWellKnownNames
     import protogen.runtime.typeRegistry
 
@@ -58,14 +58,14 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             if abs(seconds) > 315576000000 || abs(nanos) > 999999999 || (seconds * nanos < 0)
                 error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
             end
-            sign = "";
+            signText = "";
             if seconds < 0 || nanos < 0
-                sign = "-";
+                signText = "-";
             end
-            text = """" + sign + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
+            text = """" + signText + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
         case {"DoubleValue", "FloatValue", "Int64Value", "UInt64Value", "Int32Value", "UInt32Value", ...
                 "BoolValue", "StringValue", "BytesValue"}
-            text = jsonText(message.value, info.fields(1).type, "");
+            text = jsonScalarText(message.value, info.fields(1).type, "");
         case "Struct"
             map = message.fields;
             if ~isConfigured(map) || numEntries(map) == 0
@@ -91,7 +91,16 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             text = jsonJoin("[", elements, "]", isPretty, level + 1);
         case "FieldMask"
             % Paths are written in lowerCamelCase: user.display_name -> user.displayName.
-            paths = regexprep(string(message.paths(:)), "_([a-z])", "${upper($1)}");
+            snakePaths = string(message.paths(:));
+            paths = regexprep(snakePaths, "_([a-z])", "${upper($1)}");
+            % A path must read back as it was, which upper-case letters and
+            % underscores that are not followed by a letter do not.
+            isLossless = regexprep(paths, "([A-Z])", "_${lower($1)}") == snakePaths & ~contains(paths, "_");
+            if ~all(isLossless)
+                error("protobuf:json:invalidValue", ...
+                    "The path %s of a FieldMask has no JSON form that reads back unchanged.", ...
+                    snakePaths(find(~isLossless, 1)));
+            end
             text = jsonencode(join(paths, ","));
             if isempty(paths)
                 text = """""";
@@ -133,18 +142,18 @@ function text = valueText(info, message, isPretty, level)
     end
 
     import protogen.runtime.jsonMessageText
-    import protogen.runtime.jsonText
+    import protogen.runtime.jsonScalarText
 
     fieldNames = [info.fields.name];
     if ~isempty(message.number_value)
         if ~isfinite(message.number_value)
             error("protobuf:json:invalidValue", "A Value cannot hold NaN or an infinite number in JSON.");
         end
-        text = jsonText(message.number_value, "double", "");
+        text = jsonScalarText(message.number_value, "double", "");
     elseif ~isempty(message.string_value)
-        text = jsonText(message.string_value, "string", "");
+        text = jsonScalarText(message.string_value, "string", "");
     elseif ~isempty(message.bool_value)
-        text = jsonText(message.bool_value, "bool", "");
+        text = jsonScalarText(message.bool_value, "bool", "");
     elseif ~isempty(message.struct_value)
         text = jsonMessageText(info.fields(fieldNames == "struct_value").className, message.struct_value, ...
             isPretty, level);

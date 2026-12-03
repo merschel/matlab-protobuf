@@ -27,14 +27,20 @@ classdef GeneratedCodeInfoAnnotation
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
@@ -42,27 +48,34 @@ classdef GeneratedCodeInfoAnnotation
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.GeneratedCodeInfoAnnotation.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5]));
-            isField = numbers == 1;
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 10 18 24 32 40]));
+            isField = ismember(tagValues, [8 10]);
             if any(isField)
                 message.path = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.source_file = readScalar(message.source_file, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.source_file = readScalar(message.source_file, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 message.begin = readScalar(message.begin, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 4, 1, "last");
+            idxField = find(tagValues == 32, 1, "last");
             if ~isempty(idxField)
                 message.end_ = readScalar(message.end_, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -151,25 +164,38 @@ classdef GeneratedCodeInfoAnnotation
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.GeneratedCodeInfo.Annotation";
-            info.className = "protogen.descriptor.GeneratedCodeInfoAnnotation";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"path"; "source_file"; "begin"; "end_"; "semantic"}, ...
-                "jsonName", {"path"; "sourceFile"; "begin"; "end"; "semantic"}, ...
-                "number", {1; 2; 3; 4; 5}, ...
-                "type", {"int32"; "string"; "int32"; "int32"; "enum"}, ...
-                "isRepeated", {true; false; false; false; false}, ...
-                "hasPresence", {false; true; true; true; true}, ...
-                "isMap", {false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""}, ...
-                "className", {""; ""; ""; ""; "protogen.descriptor.GeneratedCodeInfoAnnotationSemantic"}, ...
-                "typeName", {""; ""; ""; ""; "google.protobuf.GeneratedCodeInfo.Annotation.Semantic"}, ...
-                "oneof", {""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.GeneratedCodeInfo.Annotation";
+                info.className = "protogen.descriptor.GeneratedCodeInfoAnnotation";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"path"; "source_file"; "begin"; "end_"; "semantic"}, ...
+                    "protoName", {"path"; "source_file"; "begin"; "end"; "semantic"}, ...
+                    "jsonName", {"path"; "sourceFile"; "begin"; "end"; "semantic"}, ...
+                    "number", {1; 2; 3; 4; 5}, ...
+                    "type", {"int32"; "string"; "int32"; "int32"; "enum"}, ...
+                    "isRepeated", {true; false; false; false; false}, ...
+                    "hasPresence", {false; true; true; true; true}, ...
+                    "isMap", {false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""}, ...
+                    "className", {""; ""; ""; ""; "protogen.descriptor.GeneratedCodeInfoAnnotationSemantic"}, ...
+                    "typeName", {""; ""; ""; ""; "google.protobuf.GeneratedCodeInfo.Annotation.Semantic"}, ...
+                    "isClosedEnum", {false; false; false; false; true}, ...
+                    "oneof", {""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

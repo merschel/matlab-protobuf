@@ -1,0 +1,7 @@
+# Map entries in unusual form (AllTypes.m_counts, field 81).
+8a 05 05 10 01 0a 01 61            # value before key: "a" -> 1
+8a 05 03 0a 01 62                  # key without value: "b" -> 0
+8a 05 02 10 07                     # value without key: "" -> 7
+8a 05 05 0a 01 61 10 09            # key "a" again: the last entry wins, "a" -> 9
+8a 05 07 0a 01 63 10 03 18 63      # "c" -> 3, with an unknown field 3 in the entry
+8a 05 00                           # empty entry: "" -> 0, replaces "" -> 7

@@ -13,18 +13,32 @@ classdef FeatureSetVisibilityFeature
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
+            import protogen.runtime.splitFields
+
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FeatureSetVisibilityFeature.new();
             % The message has no fields, so all of the encoding is unknown.
+            % splitFields is called to reject bytes that are no message.
+            splitFields(bytes);
             message.unknownFields = bytes;
         end
 
@@ -91,25 +105,38 @@ classdef FeatureSetVisibilityFeature
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.FeatureSet.VisibilityFeature";
-            info.className = "protogen.descriptor.FeatureSetVisibilityFeature";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", cell(0, 1), ...
-                "jsonName", cell(0, 1), ...
-                "number", cell(0, 1), ...
-                "type", cell(0, 1), ...
-                "isRepeated", cell(0, 1), ...
-                "hasPresence", cell(0, 1), ...
-                "isMap", cell(0, 1), ...
-                "keyType", cell(0, 1), ...
-                "valueType", cell(0, 1), ...
-                "className", cell(0, 1), ...
-                "typeName", cell(0, 1), ...
-                "oneof", cell(0, 1));
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.FeatureSet.VisibilityFeature";
+                info.className = "protogen.descriptor.FeatureSetVisibilityFeature";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", cell(0, 1), ...
+                    "protoName", cell(0, 1), ...
+                    "jsonName", cell(0, 1), ...
+                    "number", cell(0, 1), ...
+                    "type", cell(0, 1), ...
+                    "isRepeated", cell(0, 1), ...
+                    "hasPresence", cell(0, 1), ...
+                    "isMap", cell(0, 1), ...
+                    "keyType", cell(0, 1), ...
+                    "valueType", cell(0, 1), ...
+                    "className", cell(0, 1), ...
+                    "typeName", cell(0, 1), ...
+                    "isClosedEnum", cell(0, 1), ...
+                    "oneof", cell(0, 1));
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

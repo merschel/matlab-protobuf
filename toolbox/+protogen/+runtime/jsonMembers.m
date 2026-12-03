@@ -21,9 +21,10 @@ function members = jsonMembers(info, message, isPretty, level)
         level (1,1) double
     end
 
+    import protogen.runtime.checkSingular
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMessageText
-    import protogen.runtime.jsonText
+    import protogen.runtime.jsonScalarText
 
     separator = ":";
     elementSeparator = ",";
@@ -38,9 +39,6 @@ function members = jsonMembers(info, message, isPretty, level)
     isWritten = false(nFields, 1);
     for idxField = 1:nFields
         field = fields(idxField);
-        if ~isfield(message, field.name)
-            continue
-        end
         value = message.(field.name);
         if field.isMap
             if ~isConfigured(value) || numEntries(value) == 0
@@ -55,10 +53,10 @@ function members = jsonMembers(info, message, isPretty, level)
                     valueTexts(idxEntry) = jsonMessageText(field.className, mapValues(idxEntry), isPretty, level + 2);
                 end
             else
-                valueTexts = jsonText(mapValues, field.valueType, field.className);
+                valueTexts = jsonScalarText(mapValues, field.valueType, field.className, field.typeName);
             end
             % Keys are always written as strings.
-            keyTexts = jsonText(string(mapKeys), "string", "");
+            keyTexts = jsonScalarText(string(mapKeys), "string", "");
             valueText = jsonJoin("{", keyTexts + separator + valueTexts, "}", isPretty, level + 2);
         elseif field.isRepeated
             if isempty(value)
@@ -72,12 +70,17 @@ function members = jsonMembers(info, message, isPretty, level)
                 valueText = jsonJoin("[", elementTexts, "]", isPretty, level + 2);
             else
                 % Scalars stay on one line, also in the pretty form.
-                valueText = "[" + join(jsonText(value, field.type, field.className), elementSeparator) + "]";
+                valueText = "[" + join(jsonScalarText(value, field.type, field.className, field.typeName), elementSeparator) + "]";
             end
         else
-            if isempty(value) && (field.hasPresence || field.type ~= "bytes")
+            isEmptyBytes = field.type == "bytes" && isa(value, "uint8");
+            if isempty(value) && ~isEmptyBytes
                 % Not set, or a field without presence that was cleared with [].
+                % An empty uint8 array is the empty value of a bytes field.
                 continue
+            end
+            if field.type ~= "message"
+                checkSingular(value, field.type);
             end
             if ~field.hasPresence && isDefault(value, field.type)
                 continue
@@ -85,7 +88,7 @@ function members = jsonMembers(info, message, isPretty, level)
             if field.type == "message"
                 valueText = jsonMessageText(field.className, value, isPretty, level + 1);
             else
-                valueText = jsonText(value, field.type, field.className);
+                valueText = jsonScalarText(value, field.type, field.className, field.typeName);
             end
         end
         members(idxField) = jsonencode(field.jsonName) + separator + valueText;
@@ -109,6 +112,9 @@ function isAtDefault = isDefault(value, type)
             isAtDefault = isempty(value);
         case "bool"
             isAtDefault = ~value;
+        case {"double", "float"}
+            % Negative zero equals 0, but it is not the default value.
+            isAtDefault = value == 0 && 1 / value > 0;
         otherwise
             isAtDefault = value == 0;
     end

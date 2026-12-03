@@ -1,0 +1,2 @@
+# A packed block of three bytes for 32-bit values (AllTypes.r_fixed32).
+ba 02 03 01 02 03

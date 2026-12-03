@@ -1,0 +1,2 @@
+# A packed block that ends within a varint (AllTypes.r_int32).
+8a 02 01 80

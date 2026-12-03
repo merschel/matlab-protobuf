@@ -1,0 +1,2 @@
+# A message member of a oneof that holds a oneof itself.
+p_child { p_child { p_bytes: "" } }

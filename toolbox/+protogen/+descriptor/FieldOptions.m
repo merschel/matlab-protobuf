@@ -45,14 +45,20 @@ classdef FieldOptions
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
@@ -61,10 +67,17 @@ classdef FieldOptions
             import protogen.runtime.splitFields
             import protogen.runtime.writeUnpacked
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FieldOptions.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 5 6 10 15 16 17 19 20 21 22 999]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 16 24 40 48 80 120 128 136 152 154 162 170 178 7994]));
+            idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -73,19 +86,19 @@ classdef FieldOptions
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)
                 message.packed = readScalar(message.packed, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 message.deprecated = readScalar(message.deprecated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 message.lazy = readScalar(message.lazy, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -94,19 +107,19 @@ classdef FieldOptions
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 10, 1, "last");
+            idxField = find(tagValues == 80, 1, "last");
             if ~isempty(idxField)
                 message.weak = readScalar(message.weak, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 15, 1, "last");
+            idxField = find(tagValues == 120, 1, "last");
             if ~isempty(idxField)
                 message.unverified_lazy = readScalar(message.unverified_lazy, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 16, 1, "last");
+            idxField = find(tagValues == 128, 1, "last");
             if ~isempty(idxField)
                 message.debug_redact = readScalar(message.debug_redact, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 17, 1, "last");
+            idxField = find(tagValues == 136, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2]))
@@ -115,7 +128,7 @@ classdef FieldOptions
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            isField = numbers == 19;
+            isField = ismember(tagValues, [152 154]);
             if any(isField)
                 message.targets = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "enum");
@@ -125,31 +138,31 @@ classdef FieldOptions
                     message.targets = message.targets(isNamed);
                 end
             end
-            idxItems = find(numbers == 20 & wireTypes == 2);
+            idxItems = find(tagValues == 162);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.FieldOptionsEditionDefault.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FieldOptionsEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FieldOptionsEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.edition_defaults = items;
             end
-            idxField = find(numbers == 21 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 170, 1, "last");
             if ~isempty(idxField)
-                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            idxField = find(numbers == 22 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 178, 1, "last");
             if ~isempty(idxField)
-                message.feature_support = protogen.descriptor.FieldOptionsFeatureSupport.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.feature_support = protogen.descriptor.FieldOptionsFeatureSupport.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            idxItems = find(numbers == 999 & wireTypes == 2);
+            idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.UninterpretedOption.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.uninterpreted_option = items;
             end
@@ -267,25 +280,38 @@ classdef FieldOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.FieldOptions";
-            info.className = "protogen.descriptor.FieldOptions";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverified_lazy"; "debug_redact"; "retention"; "targets"; "edition_defaults"; "features"; "feature_support"; "uninterpreted_option"}, ...
-                "jsonName", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverifiedLazy"; "debugRedact"; "retention"; "targets"; "editionDefaults"; "features"; "featureSupport"; "uninterpretedOption"}, ...
-                "number", {1; 2; 3; 5; 6; 10; 15; 16; 17; 19; 20; 21; 22; 999}, ...
-                "type", {"enum"; "bool"; "bool"; "bool"; "enum"; "bool"; "bool"; "bool"; "enum"; "enum"; "message"; "message"; "message"; "message"}, ...
-                "isRepeated", {false; false; false; false; false; false; false; false; false; true; true; false; false; true}, ...
-                "hasPresence", {true; true; true; true; true; true; true; true; true; false; false; true; true; false}, ...
-                "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                "className", {"protogen.descriptor.FieldOptionsCType"; ""; ""; ""; "protogen.descriptor.FieldOptionsJSType"; ""; ""; ""; "protogen.descriptor.FieldOptionsOptionRetention"; "protogen.descriptor.FieldOptionsOptionTargetType"; "protogen.descriptor.FieldOptionsEditionDefault"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.FieldOptionsFeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
-                "typeName", {"google.protobuf.FieldOptions.CType"; ""; ""; ""; "google.protobuf.FieldOptions.JSType"; ""; ""; ""; "google.protobuf.FieldOptions.OptionRetention"; "google.protobuf.FieldOptions.OptionTargetType"; "google.protobuf.FieldOptions.EditionDefault"; "google.protobuf.FeatureSet"; "google.protobuf.FieldOptions.FeatureSupport"; "google.protobuf.UninterpretedOption"}, ...
-                "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.FieldOptions";
+                info.className = "protogen.descriptor.FieldOptions";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverified_lazy"; "debug_redact"; "retention"; "targets"; "edition_defaults"; "features"; "feature_support"; "uninterpreted_option"}, ...
+                    "protoName", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverified_lazy"; "debug_redact"; "retention"; "targets"; "edition_defaults"; "features"; "feature_support"; "uninterpreted_option"}, ...
+                    "jsonName", {"ctype"; "packed"; "deprecated"; "lazy"; "jstype"; "weak"; "unverifiedLazy"; "debugRedact"; "retention"; "targets"; "editionDefaults"; "features"; "featureSupport"; "uninterpretedOption"}, ...
+                    "number", {1; 2; 3; 5; 6; 10; 15; 16; 17; 19; 20; 21; 22; 999}, ...
+                    "type", {"enum"; "bool"; "bool"; "bool"; "enum"; "bool"; "bool"; "bool"; "enum"; "enum"; "message"; "message"; "message"; "message"}, ...
+                    "isRepeated", {false; false; false; false; false; false; false; false; false; true; true; false; false; true}, ...
+                    "hasPresence", {true; true; true; true; true; true; true; true; true; false; false; true; true; false}, ...
+                    "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
+                    "className", {"protogen.descriptor.FieldOptionsCType"; ""; ""; ""; "protogen.descriptor.FieldOptionsJSType"; ""; ""; ""; "protogen.descriptor.FieldOptionsOptionRetention"; "protogen.descriptor.FieldOptionsOptionTargetType"; "protogen.descriptor.FieldOptionsEditionDefault"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.FieldOptionsFeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "typeName", {"google.protobuf.FieldOptions.CType"; ""; ""; ""; "google.protobuf.FieldOptions.JSType"; ""; ""; ""; "google.protobuf.FieldOptions.OptionRetention"; "google.protobuf.FieldOptions.OptionTargetType"; "google.protobuf.FieldOptions.EditionDefault"; "google.protobuf.FeatureSet"; "google.protobuf.FieldOptions.FeatureSupport"; "google.protobuf.UninterpretedOption"}, ...
+                    "isClosedEnum", {true; false; false; false; true; false; false; false; true; true; false; false; false; false}, ...
+                    "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

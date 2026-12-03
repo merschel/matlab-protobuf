@@ -14,16 +14,21 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The actions are named by commit, because a tag can be moved to other code.
+# .github/dependabot.yml keeps them up to date.
 jobs:
   build:
     name: buildtool (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # A hanging run, e.g. a second MATLAB that waits for a license, would
+    # otherwise only end after six hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
@@ -32,20 +37,21 @@ jobs:
         env:
           TOKEN: ${{ secrets.MLM_LICENSE_TOKEN }}
         run: .github/use-license-token.sh
-      - uses: matlab-actions/setup-matlab@v3
+      - uses: matlab-actions/setup-matlab@561cd5a9cb2e0fad85552fa38f63101ac36c8e17 # v3.2.0
         with:
           release: latest
           cache: true
       # Code Analyzer and all tests, see buildfile.m.
-      - uses: matlab-actions/run-build@v3
+      - uses: matlab-actions/run-build@00dc868bd6ab21ae754b8aab0c78889f8b11a5f0 # v3.5.0
 
   minimum-release:
     # The oldest release that the README promises. Its build tool lacks the
     # tasks of buildfile.m, so only the tests run.
     name: tests (R2022b)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
@@ -54,10 +60,10 @@ jobs:
         env:
           TOKEN: ${{ secrets.MLM_LICENSE_TOKEN }}
         run: .github/use-license-token.sh
-      - uses: matlab-actions/setup-matlab@v3
+      - uses: matlab-actions/setup-matlab@561cd5a9cb2e0fad85552fa38f63101ac36c8e17 # v3.2.0
         with:
           release: R2022b
           cache: true
-      - uses: matlab-actions/run-tests@v3
+      - uses: matlab-actions/run-tests@27b07901ca84415a3e054326b7e34b9ffb6b6517 # v3.4.0
         with:
           select-by-folder: tests

@@ -31,54 +31,67 @@ classdef MessageOptions
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.MessageOptions.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 7 11 12 999]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 16 24 56 88 98 7994]));
+            idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
                 message.message_set_wire_format = readScalar(message.message_set_wire_format, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)
                 message.no_standard_descriptor_accessor = readScalar(message.no_standard_descriptor_accessor, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 message.deprecated = readScalar(message.deprecated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 7, 1, "last");
+            idxField = find(tagValues == 56, 1, "last");
             if ~isempty(idxField)
                 message.map_entry = readScalar(message.map_entry, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 11, 1, "last");
+            idxField = find(tagValues == 88, 1, "last");
             if ~isempty(idxField)
                 message.deprecated_legacy_json_field_conflicts = readScalar(message.deprecated_legacy_json_field_conflicts, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 12 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 98, 1, "last");
             if ~isempty(idxField)
-                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            idxItems = find(numbers == 999 & wireTypes == 2);
+            idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.UninterpretedOption.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.uninterpreted_option = items;
             end
@@ -173,25 +186,38 @@ classdef MessageOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.MessageOptions";
-            info.className = "protogen.descriptor.MessageOptions";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"message_set_wire_format"; "no_standard_descriptor_accessor"; "deprecated"; "map_entry"; "deprecated_legacy_json_field_conflicts"; "features"; "uninterpreted_option"}, ...
-                "jsonName", {"messageSetWireFormat"; "noStandardDescriptorAccessor"; "deprecated"; "mapEntry"; "deprecatedLegacyJsonFieldConflicts"; "features"; "uninterpretedOption"}, ...
-                "number", {1; 2; 3; 7; 11; 12; 999}, ...
-                "type", {"bool"; "bool"; "bool"; "bool"; "bool"; "message"; "message"}, ...
-                "isRepeated", {false; false; false; false; false; false; true}, ...
-                "hasPresence", {true; true; true; true; true; true; false}, ...
-                "isMap", {false; false; false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""; ""; ""}, ...
-                "className", {""; ""; ""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
-                "typeName", {""; ""; ""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
-                "oneof", {""; ""; ""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.MessageOptions";
+                info.className = "protogen.descriptor.MessageOptions";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"message_set_wire_format"; "no_standard_descriptor_accessor"; "deprecated"; "map_entry"; "deprecated_legacy_json_field_conflicts"; "features"; "uninterpreted_option"}, ...
+                    "protoName", {"message_set_wire_format"; "no_standard_descriptor_accessor"; "deprecated"; "map_entry"; "deprecated_legacy_json_field_conflicts"; "features"; "uninterpreted_option"}, ...
+                    "jsonName", {"messageSetWireFormat"; "noStandardDescriptorAccessor"; "deprecated"; "mapEntry"; "deprecatedLegacyJsonFieldConflicts"; "features"; "uninterpretedOption"}, ...
+                    "number", {1; 2; 3; 7; 11; 12; 999}, ...
+                    "type", {"bool"; "bool"; "bool"; "bool"; "bool"; "message"; "message"}, ...
+                    "isRepeated", {false; false; false; false; false; false; true}, ...
+                    "hasPresence", {true; true; true; true; true; true; false}, ...
+                    "isMap", {false; false; false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""; ""; ""}, ...
+                    "className", {""; ""; ""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "typeName", {""; ""; ""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
+                    "isClosedEnum", {false; false; false; false; false; false; false}, ...
+                    "oneof", {""; ""; ""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

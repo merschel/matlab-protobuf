@@ -27,40 +27,53 @@ classdef ExtensionRangeOptionsDeclaration
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.ExtensionRangeOptionsDeclaration.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 5 6]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 18 26 40 48]));
+            idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
                 message.number = readScalar(message.number, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.full_name = readScalar(message.full_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.full_name = readScalar(message.full_name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 26, 1, "last");
             if ~isempty(idxField)
-                message.type = readScalar(message.type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.type = readScalar(message.type, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 5, 1, "last");
+            idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
                 message.reserved = readScalar(message.reserved, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 message.repeated = readScalar(message.repeated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
@@ -145,25 +158,38 @@ classdef ExtensionRangeOptionsDeclaration
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.ExtensionRangeOptions.Declaration";
-            info.className = "protogen.descriptor.ExtensionRangeOptionsDeclaration";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"number"; "full_name"; "type"; "reserved"; "repeated"}, ...
-                "jsonName", {"number"; "fullName"; "type"; "reserved"; "repeated"}, ...
-                "number", {1; 2; 3; 5; 6}, ...
-                "type", {"int32"; "string"; "string"; "bool"; "bool"}, ...
-                "isRepeated", {false; false; false; false; false}, ...
-                "hasPresence", {true; true; true; true; true}, ...
-                "isMap", {false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""}, ...
-                "className", {""; ""; ""; ""; ""}, ...
-                "typeName", {""; ""; ""; ""; ""}, ...
-                "oneof", {""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.ExtensionRangeOptions.Declaration";
+                info.className = "protogen.descriptor.ExtensionRangeOptionsDeclaration";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"number"; "full_name"; "type"; "reserved"; "repeated"}, ...
+                    "protoName", {"number"; "full_name"; "type"; "reserved"; "repeated"}, ...
+                    "jsonName", {"number"; "fullName"; "type"; "reserved"; "repeated"}, ...
+                    "number", {1; 2; 3; 5; 6}, ...
+                    "type", {"int32"; "string"; "string"; "bool"; "bool"}, ...
+                    "isRepeated", {false; false; false; false; false}, ...
+                    "hasPresence", {true; true; true; true; true}, ...
+                    "isMap", {false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""}, ...
+                    "className", {""; ""; ""; ""; ""}, ...
+                    "typeName", {""; ""; ""; ""; ""}, ...
+                    "isClosedEnum", {false; false; false; false; false}, ...
+                    "oneof", {""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

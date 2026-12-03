@@ -1,0 +1,6 @@
+# Packed and unpacked against the declaration, and empty packed blocks (AllTypes).
+82 03 02 01 02                     # r_unpacked (declared unpacked) packed: 1, 2
+80 03 03                           # r_unpacked += 3, unpacked
+88 02 07                           # r_int32 (packed by default) unpacked: 7
+fa 01 00                           # r_double: empty packed block
+ba 02 00                           # r_fixed32: empty packed block

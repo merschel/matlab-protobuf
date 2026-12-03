@@ -19,29 +19,42 @@ classdef FileDescriptorSet
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FileDescriptorSet.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, 1));
-            idxItems = find(numbers == 1 & wireTypes == 2);
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, 10));
+            idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.FileDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FileDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FileDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.file = items;
             end
@@ -117,25 +130,38 @@ classdef FileDescriptorSet
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.FileDescriptorSet";
-            info.className = "protogen.descriptor.FileDescriptorSet";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"file"}, ...
-                "jsonName", {"file"}, ...
-                "number", {1}, ...
-                "type", {"message"}, ...
-                "isRepeated", {true}, ...
-                "hasPresence", {false}, ...
-                "isMap", {false}, ...
-                "keyType", {""}, ...
-                "valueType", {""}, ...
-                "className", {"protogen.descriptor.FileDescriptorProto"}, ...
-                "typeName", {"google.protobuf.FileDescriptorProto"}, ...
-                "oneof", {""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.FileDescriptorSet";
+                info.className = "protogen.descriptor.FileDescriptorSet";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"file"}, ...
+                    "protoName", {"file"}, ...
+                    "jsonName", {"file"}, ...
+                    "number", {1}, ...
+                    "type", {"message"}, ...
+                    "isRepeated", {true}, ...
+                    "hasPresence", {false}, ...
+                    "isMap", {false}, ...
+                    "keyType", {""}, ...
+                    "valueType", {""}, ...
+                    "className", {"protogen.descriptor.FileDescriptorProto"}, ...
+                    "typeName", {"google.protobuf.FileDescriptorProto"}, ...
+                    "isClosedEnum", {false}, ...
+                    "oneof", {""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

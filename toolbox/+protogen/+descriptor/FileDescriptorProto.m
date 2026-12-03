@@ -45,14 +45,20 @@ classdef FileDescriptorProto
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
@@ -60,85 +66,92 @@ classdef FileDescriptorProto
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FileDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2 3 4 5 6 7 8 9 10 11 12 14 15]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18 26 34 42 50 58 66 74 80 82 88 90 98 112 122]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.package = readScalar(message.package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.package = readScalar(message.package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            isField = numbers == 3;
+            isField = tagValues == 26;
             if any(isField)
                 message.dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
-                    wireTypes(isField), "string");
+                    wireTypes(isField), "string", false);
             end
-            idxItems = find(numbers == 4 & wireTypes == 2);
+            idxItems = find(tagValues == 34);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.DescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.DescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.message_type = items;
             end
-            idxItems = find(numbers == 5 & wireTypes == 2);
+            idxItems = find(tagValues == 42);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.EnumDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.enum_type = items;
             end
-            idxItems = find(numbers == 6 & wireTypes == 2);
+            idxItems = find(tagValues == 50);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.ServiceDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.ServiceDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.ServiceDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.service = items;
             end
-            idxItems = find(numbers == 7 & wireTypes == 2);
+            idxItems = find(tagValues == 58);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.FieldDescriptorProto.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.FieldDescriptorProto.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.extension = items;
             end
-            idxField = find(numbers == 8 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
-                message.options = protogen.descriptor.FileOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.options = protogen.descriptor.FileOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            idxField = find(numbers == 9 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 74, 1, "last");
             if ~isempty(idxField)
-                message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.source_code_info = protogen.descriptor.SourceCodeInfo.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            isField = numbers == 10;
+            isField = ismember(tagValues, [80 82]);
             if any(isField)
                 message.public_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            isField = numbers == 11;
+            isField = ismember(tagValues, [88 90]);
             if any(isField)
                 message.weak_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "int32");
             end
-            idxField = find(numbers == 12, 1, "last");
+            idxField = find(tagValues == 98, 1, "last");
             if ~isempty(idxField)
-                message.syntax = readScalar(message.syntax, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.syntax = readScalar(message.syntax, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 14, 1, "last");
+            idxField = find(tagValues == 112, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))
@@ -147,10 +160,10 @@ classdef FileDescriptorProto
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            isField = numbers == 15;
+            isField = tagValues == 122;
             if any(isField)
                 message.option_dependency = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
-                    wireTypes(isField), "string");
+                    wireTypes(isField), "string", false);
             end
         end
 
@@ -267,25 +280,38 @@ classdef FileDescriptorProto
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.FileDescriptorProto";
-            info.className = "protogen.descriptor.FileDescriptorProto";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"name"; "package"; "dependency"; "message_type"; "enum_type"; "service"; "extension"; "options"; "source_code_info"; "public_dependency"; "weak_dependency"; "syntax"; "edition"; "option_dependency"}, ...
-                "jsonName", {"name"; "package"; "dependency"; "messageType"; "enumType"; "service"; "extension"; "options"; "sourceCodeInfo"; "publicDependency"; "weakDependency"; "syntax"; "edition"; "optionDependency"}, ...
-                "number", {1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 14; 15}, ...
-                "type", {"string"; "string"; "string"; "message"; "message"; "message"; "message"; "message"; "message"; "int32"; "int32"; "string"; "enum"; "string"}, ...
-                "isRepeated", {false; false; true; true; true; true; true; false; false; true; true; false; false; true}, ...
-                "hasPresence", {true; true; false; false; false; false; false; true; true; false; false; true; true; false}, ...
-                "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                "className", {""; ""; ""; "protogen.descriptor.DescriptorProto"; "protogen.descriptor.EnumDescriptorProto"; "protogen.descriptor.ServiceDescriptorProto"; "protogen.descriptor.FieldDescriptorProto"; "protogen.descriptor.FileOptions"; "protogen.descriptor.SourceCodeInfo"; ""; ""; ""; "protogen.descriptor.Edition"; ""}, ...
-                "typeName", {""; ""; ""; "google.protobuf.DescriptorProto"; "google.protobuf.EnumDescriptorProto"; "google.protobuf.ServiceDescriptorProto"; "google.protobuf.FieldDescriptorProto"; "google.protobuf.FileOptions"; "google.protobuf.SourceCodeInfo"; ""; ""; ""; "google.protobuf.Edition"; ""}, ...
-                "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.FileDescriptorProto";
+                info.className = "protogen.descriptor.FileDescriptorProto";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"name"; "package"; "dependency"; "message_type"; "enum_type"; "service"; "extension"; "options"; "source_code_info"; "public_dependency"; "weak_dependency"; "syntax"; "edition"; "option_dependency"}, ...
+                    "protoName", {"name"; "package"; "dependency"; "message_type"; "enum_type"; "service"; "extension"; "options"; "source_code_info"; "public_dependency"; "weak_dependency"; "syntax"; "edition"; "option_dependency"}, ...
+                    "jsonName", {"name"; "package"; "dependency"; "messageType"; "enumType"; "service"; "extension"; "options"; "sourceCodeInfo"; "publicDependency"; "weakDependency"; "syntax"; "edition"; "optionDependency"}, ...
+                    "number", {1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 14; 15}, ...
+                    "type", {"string"; "string"; "string"; "message"; "message"; "message"; "message"; "message"; "message"; "int32"; "int32"; "string"; "enum"; "string"}, ...
+                    "isRepeated", {false; false; true; true; true; true; true; false; false; true; true; false; false; true}, ...
+                    "hasPresence", {true; true; false; false; false; false; false; true; true; false; false; true; true; false}, ...
+                    "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
+                    "className", {""; ""; ""; "protogen.descriptor.DescriptorProto"; "protogen.descriptor.EnumDescriptorProto"; "protogen.descriptor.ServiceDescriptorProto"; "protogen.descriptor.FieldDescriptorProto"; "protogen.descriptor.FileOptions"; "protogen.descriptor.SourceCodeInfo"; ""; ""; ""; "protogen.descriptor.Edition"; ""}, ...
+                    "typeName", {""; ""; ""; "google.protobuf.DescriptorProto"; "google.protobuf.EnumDescriptorProto"; "google.protobuf.ServiceDescriptorProto"; "google.protobuf.FieldDescriptorProto"; "google.protobuf.FileOptions"; "google.protobuf.SourceCodeInfo"; ""; ""; ""; "google.protobuf.Edition"; ""}, ...
+                    "isClosedEnum", {false; false; false; false; false; false; false; false; false; false; false; false; true; false}, ...
+                    "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

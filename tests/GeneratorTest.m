@@ -49,29 +49,50 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.TestsFolder = fileparts(mfilename("fullpath"));
             testCase.applyFixture(PathFixture(fullfile(fileparts(testCase.TestsFolder), "toolbox")));
-            bundled = dir(fullfile(fileparts(testCase.TestsFolder), "build", "protoc-*", "bin", "protoc*"));
+            % Of several unpacked versions, the one that the descriptor classes
+            % were made with is used; a listing of all would be sorted by name,
+            % which puts 4.25 behind 36.2.
+            madeWith = strip(readlines(fullfile(testCase.TestsFolder, "reference", "descriptor-protoc.txt")));
+            buildFolder = fullfile(fileparts(testCase.TestsFolder), "build");
+            bundled = dir(fullfile(buildFolder, "protoc-" + extractAfter(madeWith(1), "libprotoc "), "bin", "protoc*"));
+            if isempty(bundled)
+                bundled = dir(fullfile(buildFolder, "protoc-*", "bin", "protoc*"));
+            end
             try
                 if isempty(bundled)
                     testCase.Protoc = protogen.internal.findProtoc();
                 else
                     testCase.Protoc = protogen.internal.findProtoc(fullfile(bundled(end).folder, bundled(end).name));
                 end
-            catch
+            catch err
+                % Only a missing protoc skips the tests; any other error is a bug.
+                if string(err.identifier) ~= "protogen:protoc:notFound"
+                    rethrow(err);
+                end
                 testCase.Protoc = "";
             end
+            % A runner of the CI downloads protoc. There it must not be missing,
+            % because skipped tests would leave the build green.
+            if string(getenv("GITHUB_ACTIONS")) == "true"
+                testCase.assertNotEqual(testCase.Protoc, "", ...
+                    "The runner must provide protoc, see .github/download-protoc.sh.");
+            end
             testCase.assumeNotEqual(testCase.Protoc, "", "protoc is not installed.");
-            [~, versionText] = system("""" + testCase.Protoc + """ --version");
+            [~, versionText] = system(protogen.internal.shellQuote(testCase.Protoc) + " --version");
             testCase.ProtocVersion = strip(string(versionText));
             majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
 
-            names = ["alltypes", "legacy", "modern", "wellknown"];
+            names = ["alltypes", "legacy", "modern", "wellknown", "escapes", "maps", "presence"];
             if majorVersion(1) >= 32
                 names(end + 1) = "edition2024";
             end
             if majorVersion(1) >= 36
                 names(end + 1) = "edition2026";
             end
-            testCase.OutputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            % The code gets a folder of its own, so that the Code Analyzer
+            % configuration of the project can be put next to it, see
+            % generatedCodeHasNoCodeIssues.
+            testCase.OutputFolder = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "generated");
             testCase.ProtoFiles = fullfile(testCase.TestsFolder, "protos", names + ".proto");
             protogen.generate(testCase.ProtoFiles, OutputFolder=testCase.OutputFolder, ...
                 RuntimeNamespace="demo.runtime", Protoc=testCase.Protoc);
@@ -183,6 +204,25 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.toJson(message), "{}");
         end
 
+        function negativeZeroIsWritten(testCase)
+            % -0 equals 0 but is not the default value; protoc writes it.
+            message = struct("f_double", -0, "f_float", single(-0));
+
+            bytes = demo.alltypes.AllTypes.encode(message);
+            text = demo.alltypes.AllTypes.toJson(message);
+
+            testCase.verifyEqual(bytes, uint8([9 0 0 0 0 0 0 0 128, 21 0 0 0 128]));
+            % -0 would look like an integer, which Python, Java and PHP read as 0.
+            testCase.verifyEqual(text, "{""fDouble"":-0.0,""fFloat"":-0.0}");
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_double", [-0; 0; -1.5])), ...
+                "{""rDouble"":[-0.0,0,-1.5]}");
+            decoded = demo.alltypes.AllTypes.decode(bytes);
+            testCase.verifyEqual(1 ./ [decoded.f_double, double(decoded.f_float)], [-Inf, -Inf]);
+            fromText = demo.alltypes.AllTypes.fromJson(text);
+            testCase.verifyEqual(1 ./ [fromText.f_double, double(fromText.f_float)], [-Inf, -Inf]);
+            testCase.verifyEmpty(demo.alltypes.AllTypes.encode(struct("f_double", 0, "f_float", single(0))));
+        end
+
         function encodeAcceptsPartialMessage(testCase)
             partial = struct("f_string", "only this", "r_int32", [1 2 3]);
 
@@ -192,6 +232,24 @@ classdef GeneratorTest < matlab.unittest.TestCase
             expected.f_string = "only this";
             expected.r_int32 = int32([1; 2; 3]);
             testCase.verifyEqual(decoded, expected);
+        end
+
+        function writersRejectArraysInSingularFields(testCase)
+            encode = @demo.alltypes.AllTypes.encode;
+            toJson = @demo.alltypes.AllTypes.toJson;
+
+            % One tag with two values would be bytes that nothing can read.
+            testCase.verifyError(@() encode(struct("f_int32", [1 2])), "protobuf:message:invalidValue");
+            testCase.verifyError(@() toJson(struct("f_int32", [1 2])), "protobuf:message:invalidValue");
+            testCase.verifyError(@() encode(struct("f_string", ["a", "b"])), "protobuf:message:invalidValue");
+            testCase.verifyError(@() toJson(struct("o_bool", [true false])), "protobuf:message:invalidValue");
+            % Both writers take text as char and convert a number to the class of the field.
+            testCase.verifyEqual(encode(struct("f_string", 'abc')), encode(struct("f_string", "abc")));
+            testCase.verifyEqual(toJson(struct("f_string", 'abc')), "{""fString"":""abc""}");
+            testCase.verifyEqual(toJson(struct("f_int32", 1.5)), "{""fInt32"":2}");
+            testCase.verifyEqual(encode(struct("f_int32", 1.5)), encode(struct("f_int32", 2)));
+            % [] in a repeated bytes field is no element.
+            testCase.verifyEmpty(encode(struct("r_bytes", [])));
         end
 
         function encodeRejectsMisspelledField(testCase)
@@ -236,19 +294,58 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.encode(message), [known, unknown]);
         end
 
-        function skipsFieldWithWrongWireType(testCase)
-            % Field 3 (f_int32) arrives as string.
-            bytes = protogen.runtime.writeScalar(uint8(26), "text", "string");
+        function fieldWithWrongWireTypeIsUnknown(testCase)
+            % Field 3 (f_int32) arrives as number and then as string. The
+            % string does not hide the number and is kept as unknown field.
+            valid = protogen.runtime.writeScalar(uint8(24), 5, "int32");
+            mismatch = protogen.runtime.writeScalar(uint8(26), "text", "string");
 
-            message = demo.alltypes.AllTypes.decode(bytes);
+            message = demo.alltypes.AllTypes.decode([valid, mismatch]);
 
-            testCase.verifyEqual(message.f_int32, int32(0));
+            testCase.verifyEqual(message.f_int32, int32(5));
+            testCase.verifyEqual(message.unknownFields, mismatch);
+            testCase.verifyEqual(demo.alltypes.AllTypes.encode(message), [valid, mismatch]);
+            % The same for field 9 of Modern, a closed enum, which arrives as bytes.
+            needed = protogen.runtime.writeScalar(uint8(26), "x", "string");
+            decoded = demo.modern.Modern.decode([needed, uint8([74 1 65])]);
+            testCase.verifyEmpty(decoded.shape);
+            testCase.verifyEqual(decoded.unknownFields, uint8([74 1 65]));
+        end
+
+        function utf8IsCheckedWhereTheSchemaDemandsIt(testCase)
+            % proto3 and the editions verify the UTF-8 of string fields; proto2
+            % does not, there the invalid byte becomes the replacement character.
+            invalid = uint8(255);
+            proto3 = protogen.runtime.writeDelimited(uint8(114), invalid);
+            proto3Repeated = protogen.runtime.writeDelimited(uint8([226 2]), invalid);
+            edition = protogen.runtime.writeDelimited(uint8(26), invalid);
+            proto2 = [uint8([8 1]), protogen.runtime.writeDelimited(uint8(18), invalid)];
+
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(proto3), "protobuf:wire:malformed");
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(proto3Repeated), "protobuf:wire:malformed");
+            testCase.verifyError(@() demo.modern.Modern.decode(edition), "protobuf:wire:malformed");
+            testCase.verifyEqual(demo.presence.Texts.decode(proto2).label, string(char(65533)));
         end
 
         function truncatedMessageIsRejected(testCase)
             bytes = testCase.referenceBytes("alltypes");
 
             testCase.verifyError(@() demo.alltypes.AllTypes.decode(bytes(1:end - 1)), "protobuf:wire:malformed");
+        end
+
+        function nestingOfMessagesIsLimited(testCase)
+            % The innermost of 101 messages is embedded in 100 others, the
+            % limit of other implementations; one more level is rejected.
+            allowed = demo.alltypes.AllTypesNested.encode(GeneratorTest.nestedMessages(101));
+            tooDeep = demo.alltypes.AllTypesNested.encode(GeneratorTest.nestedMessages(102));
+
+            testCase.verifyEqual(demo.alltypes.AllTypesNested.decode(allowed), GeneratorTest.nestedMessages(101));
+            testCase.verifyError(@() demo.alltypes.AllTypesNested.decode(tooDeep), "protobuf:wire:malformed");
+            % A singular message field counts like a repeated one.
+            outer = demo.alltypes.AllTypes.new();
+            outer.f_nested = GeneratorTest.nestedMessages(101);
+            testCase.verifyError(@() demo.alltypes.AllTypes.decode(demo.alltypes.AllTypes.encode(outer)), ...
+                "protobuf:wire:malformed");
         end
 
         function enumClassConvertsNames(testCase)
@@ -259,6 +356,20 @@ classdef GeneratorTest < matlab.unittest.TestCase
             numbers = demo.alltypes.Color.values();
             testCase.verifyEqual(numbers("COLOR_BLUE"), int32(5));
             testCase.verifyError(@() demo.alltypes.Color.fromName("COLOR_PINK"), "protobuf:enum:unknownName");
+            % Only the plain text of an int32 number counts as number.
+            testCase.verifyEqual(demo.alltypes.Color.fromName("-2147483648"), intmin("int32"));
+            for name = ["inf", "1e3", " 5", "i", "1.0", "2147483648"]
+                testCase.verifyError(@() demo.alltypes.Color.fromName(name), "protobuf:enum:unknownName", ...
+                    name + " was accepted.");
+            end
+            % The error names the text that is unknown, not the first one.
+            try
+                demo.alltypes.Color.fromName(["7", "BOGUS"]);
+            catch exception
+                testCase.verifySubstring(exception.message, "BOGUS");
+            end
+            testCase.verifyError(@() demo.alltypes.AllTypes.fromJson("{""fColor"": ""1e10""}"), ...
+                "protobuf:json:invalidValue");
         end
 
         function mapsAreDictionaries(testCase)
@@ -338,6 +449,89 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(decoded.unknownFields, uint8([72 7]));
         end
 
+        function emptyBytesCountAsSet(testCase)
+            % protoc wrote these bytes for data: "" extra: "" chosen: "". A
+            % bytes field with presence is not set if it is [], and set to
+            % the empty value if it is an empty uint8 array.
+            bytes = uint8([10 0 18 0 26 0]);
+
+            message = demo.presence.Blobs.decode(bytes);
+            text = demo.presence.Blobs.toJson(message);
+
+            testCase.verifyEqual(message.extra, zeros(1, 0, "uint8"));
+            testCase.verifyEqual(demo.presence.Blobs.encode(message), bytes);
+            testCase.verifyEqual(text, "{""data"":"""",""extra"":"""",""chosen"":""""}");
+            testCase.verifyEqual(demo.presence.Blobs.fromJson(text), message);
+            testCase.verifyEqual(demo.presence.Blobs.encode(struct("data", uint8(1))), uint8([10 1 1]));
+            testCase.verifyError(@() demo.presence.Blobs.encode(struct("extra", uint8(1))), ...
+                "protobuf:message:missingRequired");
+        end
+
+        function mapEntriesAreNeverGroups(testCase)
+            % The file sets message_encoding = DELIMITED. protoc wrote these
+            % bytes for parts { key: "k" value { amount: 1 } } direct { amount: 2 }:
+            % the value of the entry has a length prefix, the field direct is a group.
+            bytes = uint8([10 7 10 1 107 18 2 8 1, 19 8 2 20]);
+
+            message = demo.maps.Maps.decode(bytes);
+
+            testCase.verifyEqual(message.parts("k").amount, int32(1));
+            testCase.verifyEqual(message.direct.amount, int32(2));
+            testCase.verifyEqual(demo.maps.Maps.encode(message), bytes);
+        end
+
+        function mapEntriesMayOmitKeyAndValue(testCase)
+            % The entries of counts: "a" without value, "b" with 5 and one
+            % without key that holds 7. The explicit presence of the edition
+            % does not apply to them; what is missing has its default.
+            bytes = uint8([26 3 10 1 97, 26 5 10 1 98 16 5, 26 2 16 7]);
+
+            message = demo.maps.Maps.decode(bytes);
+
+            testCase.verifyEqual(message.counts(["a"; "b"; ""]), int32([0; 5; 7]));
+        end
+
+        function mapOfClosedEnumKeepsUnnamedAsUnknown(testCase)
+            % The entries of levels: "z" with 9, which the closed enum does
+            % not name, and "y" with LEVEL_LOW. protoc keeps the entry of "z"
+            % as a whole in the unknown fields of the message.
+            unnamed = uint8([34 5 10 1 122 16 9]);
+            named = uint8([34 5 10 1 121 16 1]);
+
+            message = demo.maps.Maps.decode([unnamed, named]);
+
+            testCase.verifyEqual(keys(message.levels), "y");
+            testCase.verifyEqual(message.levels("y"), int32(1));
+            testCase.verifyEqual(message.unknownFields, unnamed);
+            testCase.verifyEqual(demo.maps.Maps.encode(message), [named, unnamed]);
+        end
+
+        function closedEnumRejectsUnnamedNumbersInJson(testCase)
+            % decode keeps a number that a closed enum does not name as
+            % unknown field. JSON has no such place, so fromJson rejects it.
+            fromJson = @demo.legacy.Legacy.fromJson;
+
+            named = fromJson("{""id"": ""x"", ""level"": 2, ""levels"": [1, ""2"", ""LEVEL_LOW""]}");
+
+            testCase.verifyEqual(named.level, int32(2));
+            testCase.verifyEqual(named.levels, int32([1; 2; 1]));
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""level"": 9}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""level"": ""9""}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""levels"": [1, 9]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""levels"": [""LEVEL_LOW"", 9]}"), ...
+                "protobuf:json:invalidValue");
+            testCase.verifyError(@() demo.maps.Maps.fromJson("{""levels"": {""z"": 9}}"), "protobuf:json:invalidValue");
+            % An open enum keeps the number.
+            testCase.verifyEqual(demo.alltypes.AllTypes.fromJson("{""fColor"": 77}").f_color, int32(77));
+            % IgnoreUnknownFields leaves the number out, like an unknown name.
+            ignored = fromJson("{""id"": ""x"", ""level"": 9, ""levels"": [1, 9, 2]}", IgnoreUnknownFields=true);
+            testCase.verifyEmpty(ignored.level);
+            testCase.verifyEqual(ignored.levels, int32([1; 2]));
+            testCase.verifyEmpty(fromJson("{""id"": ""x"", ""levels"": [9]}", IgnoreUnknownFields=true).levels);
+            map = demo.maps.Maps.fromJson("{""levels"": {""z"": 9, ""y"": ""LEVEL_LOW""}}", IgnoreUnknownFields=true);
+            testCase.verifyEqual(keys(map.levels), "y");
+        end
+
         function newerEditionGeneratesSameCode(testCase, NewerEdition) %#ok<naming.variable.casing> must match the name of the TestParameter property
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The editions 2024 and 2026 did not change the features that
@@ -384,6 +578,18 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 + """anyDuration"":{""@type"":""type.googleapis.com/google.protobuf.Duration"",""value"":""2s""}}");
         end
 
+        function fieldMaskMustReadBackUnchanged(testCase)
+            % fooBar would be written as fooBar and read back as foo_bar.
+            message = demo.wellknown.WellKnown.new();
+            for path = ["fooBar", "foo__bar", "foo_3"]
+                message.field_mask = struct("paths", path);
+                testCase.verifyError(@() demo.wellknown.WellKnown.toJson(message), "protobuf:json:invalidValue", ...
+                    path + " was written.");
+            end
+            testCase.verifyError(@() demo.wellknown.WellKnown.fromJson("{""fieldMask"": ""foo_bar""}"), ...
+                "protobuf:json:invalidValue");
+        end
+
         function readsTimestampWithOffset(testCase)
             text = "{""time"": ""2023-11-14T23:13:20.5+01:00""}";
 
@@ -391,6 +597,26 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(message.time.seconds, int64(1700000000));
             testCase.verifyEqual(message.time.nanos, int32(500000000));
+        end
+
+        function timestampAndDurationAreValidated(testCase)
+            % What fromJson reads, toJson must be able to write: dates that
+            % exist, in the years 0001 to 9999, and durations of up to 10000 years.
+            fromJson = @(name, text) demo.wellknown.WellKnown.fromJson("{""" + name + """: """ + text + """}");
+            invalidTimes = ["2023-13-01T00:00:00Z", "2023-02-29T00:00:00Z", "2023-01-00T00:00:00Z", ...
+                "2023-01-01T24:00:00Z", "2023-01-01T00:60:00Z", "2023-01-01T00:00:60Z", "0000-01-01T00:00:00Z", ...
+                "2023-11-14t22:13:20Z", "2023-11-14T22:13:20z", "9999-12-31T23:59:59-01:00", ...
+                "2023-01-01T00:00:00+24:00"];
+
+            for text = invalidTimes
+                testCase.verifyError(@() fromJson("time", text), "protobuf:json:invalidValue", text + " was accepted.");
+            end
+            testCase.verifyEqual(fromJson("time", "2024-02-29T23:59:59Z").time.seconds, int64(1709251199));
+            testCase.verifyEqual(fromJson("time", "0001-01-01T00:00:00Z").time.seconds, int64(-62135596800));
+            testCase.verifyEqual(fromJson("time", "9999-12-31T23:59:59Z").time.seconds, int64(253402300799));
+            testCase.verifyError(@() fromJson("duration", "315576000001s"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("duration", "-315576000001s"), "protobuf:json:invalidValue");
+            testCase.verifyEqual(fromJson("duration", "-315576000000.5s").duration.seconds, int64(-315576000000));
         end
 
         function anyOfUnknownTypeIsRejected(testCase)
@@ -415,6 +641,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(message.f_bytes, uint8([0 1 255]));
             testCase.verifyEmpty(message.f_nested);
             testCase.verifyEqual(message.r_float, single([Inf; 2.5]));
+            % Integers in exponent notation keep all digits of 64 bits.
+            large = demo.alltypes.AllTypes.fromJson("{""fUint64"": 1e19, ""fInt64"": ""9.223372036854775807e18"", " ...
+                + """fInt32"": 2.50e1, ""fSint64"": -0.0}");
+            testCase.verifyEqual(large.f_uint64, uint64(10000000000000000000));
+            testCase.verifyEqual(large.f_int64, intmax("int64"));
+            testCase.verifyEqual(large.f_int32, int32(25));
+            testCase.verifyEqual(large.f_sint64, int64(0));
         end
 
         function jsonRejectsInvalidInput(testCase)
@@ -427,9 +660,57 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() fromJson("{""fBool"": 1}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""fColor"": ""COLOR_PINK""}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""rInt64"": [1, 9223372036854775808]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rUint64"": [-5]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rInt32"": [""1"", ""2x""]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rInt64"": ["" 7""]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""rFloat"": [1e40]}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""cString"": ""a"", ""cUint32"": 1}"), "protobuf:json:invalidValue");
             testCase.verifyError(@() fromJson("{""fInt32"": 1"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""fInt32"": 1} x"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""rDouble"": [1,]}"), "protobuf:json:malformed");
+            % Padding inside base64 text, an invalid escape and a raw tab in a string.
+            testCase.verifyError(@() fromJson("{""fBytes"": ""QQ==QQ==""}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fString"": ""\q""}"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""fString"": ""a" + char(9) + "b""}"), "protobuf:json:malformed");
+            testCase.verifyError(@() fromJson("{""fInt64"": 1.5e0}"), "protobuf:json:invalidValue");
+            % A field named twice, by the same name or by JSON and proto name.
+            testCase.verifyError(@() fromJson("{""fInt32"": 1, ""fInt32"": 2}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fInt32"": 1, ""f_int32"": 2}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fInt32"": null, ""fInt32"": 2}"), "protobuf:json:invalidValue");
+            % The error names what arrived.
+            try
+                fromJson("{""fInt32"": [1, 2]}");
+            catch exception
+                testCase.verifySubstring(exception.message, "an array");
+            end
+        end
+
+        function jsonNestingCountsMessages(testCase)
+            % A message in a repeated field takes two brackets, [ and {. The
+            % limit of 100 levels counts messages, as other libraries do.
+            message = demo.alltypes.AllTypes.new();
+            message.f_nested = GeneratorTest.nestedMessages(99);
+            tooDeep = demo.alltypes.AllTypes.new();
+            tooDeep.f_nested = GeneratorTest.nestedMessages(100);
+
+            text = demo.alltypes.AllTypes.toJson(message);
+
+            testCase.verifyEqual(demo.alltypes.AllTypes.fromJson(text), message);
+            testCase.verifyError(@() demo.alltypes.AllTypes.fromJson(demo.alltypes.AllTypes.toJson(tooDeep)), ...
+                "protobuf:json:malformed");
+        end
+
+        function jsonKnowsProtoNameOfRenamedField(testCase)
+            % The field end of the proto file is end_ in MATLAB and finish in
+            % JSON. JSON may use the JSON name or the proto name, nothing else.
+            fromJson = @demo.escapes.Escapes.fromJson;
+            info = demo.escapes.Escapes.schema();
+
+            testCase.verifyEqual(info.fields(4).protoName, "end");
+            testCase.verifyEqual(info.fields(4).name, "end_");
+            testCase.verifyEqual(fromJson("{""end"": 1}").end_, int32(1));
+            testCase.verifyEqual(fromJson("{""finish"": 2}").end_, int32(2));
+            testCase.verifyError(@() fromJson("{""end_"": 3}"), "protobuf:json:unknownField");
         end
 
         function jsonCanIgnoreUnknownNames(testCase)
@@ -439,6 +720,14 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(message.f_int32, int32(3));
             testCase.verifyEqual(message.f_color, int32(0));
+            % In an array and in a map, the unknown name is left out; a zero
+            % in its place would be a value that nobody sent.
+            list = demo.alltypes.AllTypes.fromJson("{""rColor"": [""COLOR_RED"", ""COLOR_PINK"", ""COLOR_BLUE""]}", ...
+                IgnoreUnknownFields=true);
+            testCase.verifyEqual(list.r_color, int32([1; 5]));
+            map = demo.maps.Maps.fromJson("{""levels"": {""a"": ""LEVEL_LOW"", ""b"": ""LEVEL_HUGE""}}", ...
+                IgnoreUnknownFields=true);
+            testCase.verifyEqual(keys(map.levels), "a");
         end
 
         function serviceListsItsMethods(testCase)
@@ -464,10 +753,159 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(field.className, "google.protobuf.Duration");
         end
 
+        function generateNeedsInput(testCase)
+            % No proto file and no descriptor set: another cause than a
+            % descriptor set without files, hence another identifier.
+            testCase.verifyError(@() protogen.generate(), "protogen:generate:noInput");
+        end
+
+        function namedProtocIsNotReplaced(testCase)
+            % A protoc that is named but does not run must not be replaced
+            % silently by another one, which may be another version.
+            testCase.verifyError(@() protogen.internal.findProtoc("/no/such/protoc"), "protogen:protoc:notFound");
+            testCase.verifyEqual(protogen.internal.findProtoc(testCase.Protoc), testCase.Protoc);
+        end
+
+        function namespaceReplacesPackageOfNamedFiles(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % protoc lists imported files first, whatever the order of the
+            % call. The option Namespace must follow the named files instead.
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            writelines(["syntax = ""proto3"";"; "package one;"; "message A { int32 x = 1; }"], fullfile(folder, "a.proto"));
+            writelines(["syntax = ""proto3"";"; "package two;"; "import ""a.proto"";"; ...
+                "message B { one.A a = 1; }"], fullfile(folder, "b.proto"));
+            writelines(["syntax = ""proto3"";"; "package one;"; "message C { int32 x = 1; }"], fullfile(folder, "c.proto"));
+
+            testCase.verifyEqual(classesFor("b.proto", "first"), ["+one/A.m"; "+x/B.m"]);
+            % a.proto and c.proto share the package that is replaced.
+            testCase.verifyEqual(classesFor(["c.proto", "a.proto"], "second"), ["+x/A.m"; "+x/C.m"]);
+            testCase.verifyError(@() classesFor(["b.proto", "a.proto"], "third"), ...
+                "protogen:generate:ambiguousNamespace");
+
+            function names = classesFor(protoNames, outputName)
+                outputFolder = fullfile(folder, outputName);
+                protogen.generate(fullfile(folder, protoNames), Namespace="x", OutputFolder=outputFolder, ...
+                    Protoc=testCase.Protoc);
+                names = testCase.generatedNames(outputFolder);
+                names = names(~contains(names, "runtime"));
+            end
+        end
+
+        function shellQuoteProtectsArguments(testCase)
+            quote = @protogen.internal.shellQuote;
+
+            testCase.verifyEqual(quote(["a b", "it's $(x)"], false), ["'a b'", "'it'\''s $(x)'"]);
+            testCase.verifyEqual(quote(["a b", "C:\dir\"], true), ["""a b""", """C:\dir\\"""]);
+            testCase.verifyError(@() quote("a""b", true), "protogen:protoc:invalidArgument");
+        end
+
+        function shellDoesNotExpandNames(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % In double quotes, a shell of Unix would replace $(exit 1) by
+            % nothing and protoc would not find the file.
+            folder = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "it's $(exit 1) $HOME");
+            mkdir(folder);
+            protoFile = fullfile(folder, "probe.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.shell;"; "message Probe { int32 a = 1; }"], protoFile);
+
+            files = protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), Protoc=testCase.Protoc);
+
+            testCase.verifyTrue(all(isfile(files)));
+            testCase.verifyTrue(any(endsWith(files, "Probe.m")));
+        end
+
+        function errorLeavesNoPartialOutput(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The field delimited of Modern refers to a type that the set does
+            % not hold any more. Nothing must be written then, not even the
+            % runtime, and a message without fields still checks its bytes.
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            descriptorFile = testCase.editedDescriptorSet(folder, @removeNestedTypes);
+            outputFolder = fullfile(folder, "out");
+
+            testCase.verifyError(@() protogen.generate(DescriptorSet=descriptorFile, OutputFolder=outputFolder), ...
+                "protogen:generate:unknownType");
+            testCase.verifyFalse(isfolder(outputFolder));
+            testCase.verifyError(@() google.protobuf.Empty.decode(uint8(255)), "protobuf:wire:malformed");
+            testCase.verifyEqual(google.protobuf.Empty.decode(uint8([8 1])).unknownFields, uint8([8 1]));
+
+            function fileSet = removeNestedTypes(fileSet)
+                fileSet.file(end).message_type(1).nested_type = [];
+            end
+        end
+
+        function namesOfSchemaAreValidated(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            % protoc accepts two messages that differ only in case, but the
+            % file systems of Windows and macOS hold only one of the classes.
+            protoFile = fullfile(folder, "clash.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.clash;"; "message Foo {}"; "message foo {}"], protoFile);
+            generate = @(varargin) protogen.generate(varargin{:}, OutputFolder=fullfile(folder, "out"));
+
+            testCase.verifyError(@() generate(protoFile, Protoc=testCase.Protoc), "protogen:generate:nameClash");
+            % A descriptor set may come from anywhere. Its names become file
+            % names, so they must not leave the output folder or break MATLAB.
+            for name = ["../../outside", "end", "a b", string(repmat('x', 1, 64))]
+                descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) renameFirstMessage(fileSet, name));
+                testCase.verifyError(@() generate(DescriptorSet=descriptorFile), "protogen:generate:invalidName", ...
+                    "The message name " + name + " was accepted.");
+            end
+            descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) fileSet);
+            testCase.verifyError(@() generate(DescriptorSet=descriptorFile, Namespace="a/../b"), ...
+                "protogen:generate:invalidName");
+            testCase.verifyError(@() generate(DescriptorSet=descriptorFile, RuntimeNamespace="demo.modern.Modern"), ...
+                "protogen:generate:nameClash");
+            testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
+
+            function fileSet = renameFirstMessage(fileSet, name)
+                fileSet.file(end).message_type(1).name = name;
+            end
+        end
+
+        function textsOfSchemaAreEscaped(testCase)
+            % A schema may hold any text as JSON name or default value. A
+            % quote or a line break in it must not end the string literal or
+            % the comment of the generated code that holds it.
+            info = demo.escapes.Escapes.schema();
+            source = readlines(which("demo.escapes.Escapes"));
+
+            testCase.verifyEqual([info.fields.jsonName], ...
+                ["separator", "say ""hi""", "line" + newline + "break", "finish"]);
+            message = demo.escapes.Escapes.fromJson("{""say \""hi\"""": 1, ""line\nbreak"": 2}");
+            testCase.verifyEqual([message.quoted, message.broken], int32([1, 2]));
+            testCase.verifyTrue(any(contains(source, "schema default one\ntwo)")));
+        end
+
         function generatedCodeHasNoCodeIssues(testCase)
+            % The Code Analyzer applies the rules of the project only to
+            % files below the folder that holds resources, which a temporary
+            % folder is not. A copy next to the generated code makes them
+            % apply. Releases before R2025a do not know all of the rules.
+            workFolder = fileparts(testCase.OutputFolder);
+            if ~isMATLABReleaseOlderThan("R2025a")
+                mkdir(fullfile(workFolder, "resources"));
+                copyfile(fullfile(fileparts(testCase.TestsFolder), "resources", "codeAnalyzerConfiguration.json"), ...
+                    fullfile(workFolder, "resources"));
+                % A file that breaks a rule of the project shows that they apply.
+                mkdir(fullfile(workFolder, "probe"));
+                writelines(["function y = probe(x)"; "    i = x + 1;"; "    y = i;"; "end"], ...
+                    fullfile(workFolder, "probe", "probe.m"));
+                probeIssues = codeIssues(fullfile(workFolder, "probe"));
+                testCase.assertTrue(ismember("NoImaginaryUnitVars", probeIssues.Issues.CheckID), ...
+                    "The Code Analyzer configuration of the project does not apply to the generated code.");
+            end
+
             issues = codeIssues(testCase.OutputFolder);
 
             testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
+            % A schema with a single message, like the example of the README,
+            % gets a registry with one entry, which needs no brackets.
+            singleFolder = fullfile(workFolder, "single");
+            protogen.generate(fullfile(testCase.TestsFolder, "protos", "escapes.proto"), ...
+                OutputFolder=singleFolder, Protoc=testCase.Protoc);
+            singleIssues = codeIssues(singleFolder);
+            testCase.verifyEmpty(singleIssues.Issues, formattedDisplayText(singleIssues.Issues));
         end
 
         function pluginReturnsWhatGenerateWrites(testCase)
@@ -522,10 +960,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 testCase.addTeardown(@setenv, "PROTOGEN_MATLAB", "");
             end
             outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
-            command = """" + testCase.Protoc + """ --plugin=protoc-gen-matlab=""" + script ...
-                + """ --matlab_out=""" + outputFolder + """ --matlab_opt=runtime_namespace=demo.runtime" ...
-                + " --proto_path=""" + fullfile(testCase.TestsFolder, "protos") + """" ...
-                + join(" """ + testCase.ProtoFiles + """", "");
+            quote = @protogen.internal.shellQuote;
+            command = join([quote(testCase.Protoc), "--plugin=protoc-gen-matlab=" + quote(script), ...
+                "--matlab_out=" + quote(outputFolder), "--matlab_opt=runtime_namespace=demo.runtime", ...
+                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), ...
+                quote(testCase.ProtoFiles)], " ");
 
             [status, output] = system(command);
 
@@ -535,6 +974,35 @@ classdef GeneratorTest < matlab.unittest.TestCase
             for name = names'
                 testCase.verifyEqual(readlines(fullfile(outputFolder, name)), ...
                     readlines(fullfile(testCase.OutputFolder, name)), name + " differs.");
+            end
+        end
+
+        function bootstrapReaderYieldsDescriptorClasses(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The reader written by hand takes over when the descriptor
+            % classes are missing. Nothing else calls it, so it is compared
+            % here: read with it, descriptor.proto must give the same classes.
+            madeWith = strip(readlines(fullfile(testCase.TestsFolder, "reference", "descriptor-protoc.txt")));
+            testCase.assumeEqual(testCase.ProtocVersion, madeWith(1), ...
+                "The descriptor classes were generated with " + madeWith(1) + ".");
+            descriptorFile = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "descriptor.binpb");
+            testCase.writeDescriptorSet(descriptorFile, "google/protobuf/descriptor.proto");
+            ownFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox", "+protogen", "+descriptor");
+
+            fileSet = protogen.internal.bootstrapDescriptorSet(protogen.internal.readBytes(descriptorFile));
+            types = protogen.internal.collectTypes(fileSet.file, "protogen.descriptor", "google.protobuf");
+
+            testCase.verifyNotEmpty(types);
+            for idxType = 1:numel(types)
+                type = types(idxType);
+                if type.kind == "message"
+                    lines = protogen.internal.emitMessage(type, types, "protogen.runtime");
+                else
+                    lines = protogen.internal.emitEnum(type);
+                end
+                % readlines returns a last empty element for the final line break.
+                expected = readlines(fullfile(ownFolder, type.shortName + ".m"));
+                testCase.verifyEqual(lines, expected(1:end - 1), type.shortName + " differs.");
             end
         end
 
@@ -571,42 +1039,49 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
         function bytes = referenceBytes(testCase, name)
             %REFERENCEBYTES  Binary encoding of a reference message.
-            fileId = fopen(fullfile(testCase.TestsFolder, "reference", name + ".binpb"), "r");
-            closeFile = onCleanup(@() fclose(fileId));
-            bytes = fread(fileId, [1, Inf], "*uint8");
+            bytes = protogen.internal.readBytes(fullfile(testCase.TestsFolder, "reference", name + ".binpb"));
+        end
+
+        function writeDescriptorSet(testCase, descriptorFile, protoFiles)
+            %WRITEDESCRIPTORSET  Let protoc write the descriptor set of proto files of the tests.
+            %   PROTOFILES are names in tests/protos or full names of files in it.
+            quote = @protogen.internal.shellQuote;
+            command = join([quote(testCase.Protoc), "--include_imports", ...
+                "--descriptor_set_out=" + quote(descriptorFile), ...
+                "--proto_path=" + quote(fullfile(testCase.TestsFolder, "protos")), quote(protoFiles)], " ");
+            [status, output] = system(command);
+            testCase.assertEqual(status, 0, output);
         end
 
         function descriptorFile = modernDescriptorSet(testCase, folder, edition)
             %MODERNDESCRIPTORSET  Descriptor set of modern.proto with another edition.
             %   Writes the file into FOLDER and returns its name.
-            descriptorFile = fullfile(folder, "modern.binpb");
-            command = """" + testCase.Protoc + """ --include_imports --descriptor_set_out=""" ...
-                + descriptorFile + """ --proto_path=""" + fullfile(testCase.TestsFolder, "protos") ...
-                + """ modern.proto";
-            [status, output] = system(command);
-            testCase.assertEqual(status, 0, output);
+            descriptorFile = testCase.editedDescriptorSet(folder, @setEdition);
 
-            fileId = fopen(descriptorFile, "r");
-            bytes = fread(fileId, [1, Inf], "*uint8");
-            fclose(fileId);
-            fileSet = protogen.descriptor.FileDescriptorSet.decode(bytes);
-            fileSet.file(end).edition = int32(edition);
-            fileId = fopen(descriptorFile, "w");
-            fwrite(fileId, protogen.descriptor.FileDescriptorSet.encode(fileSet));
-            fclose(fileId);
+            function fileSet = setEdition(fileSet)
+                fileSet.file(end).edition = int32(edition);
+            end
+        end
+
+        function descriptorFile = editedDescriptorSet(testCase, folder, edit)
+            %EDITEDDESCRIPTORSET  Descriptor set of modern.proto after a change.
+            %   EDIT is a function that takes and returns the decoded
+            %   FileDescriptorSet. Writes the file into FOLDER and returns its name.
+            descriptorFile = fullfile(folder, "modern.binpb");
+            testCase.writeDescriptorSet(descriptorFile, "modern.proto");
+
+            fileSet = edit(protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile)));
+            protogen.internal.writeBytes(descriptorFile, protogen.descriptor.FileDescriptorSet.encode(fileSet));
         end
 
         function requestFile = pluginRequest(testCase, folder, parameter)
             %PLUGINREQUEST  CodeGeneratorRequest of protoc for the proto files of the tests.
             %   Writes the file into FOLDER and returns its name. The request is
             %   built from a descriptor set: it holds the same proto files, but
-            %   as field 15 instead of field 1, and PARAMETER as field 2.
+            %   as field 15 instead of field 1, their names as field 1 and
+            %   PARAMETER as field 2.
             descriptorFile = fullfile(folder, "request-files.binpb");
-            command = """" + testCase.Protoc + """ --include_imports --descriptor_set_out=""" ...
-                + descriptorFile + """ --proto_path=""" + fullfile(testCase.TestsFolder, "protos") + """" ...
-                + join(" """ + testCase.ProtoFiles + """", "");
-            [status, output] = system(command);
-            testCase.assertEqual(status, 0, output);
+            testCase.writeDescriptorSet(descriptorFile, testCase.ProtoFiles);
 
             descriptorSet = protogen.internal.readBytes(descriptorFile);
             [~, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(descriptorSet);
@@ -615,11 +1090,12 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 parts{idxPart} = protogen.runtime.writeDelimited(uint8(122), ...
                     descriptorSet(idxStarts(idxPart):idxEnds(idxPart)));
             end
-            request = [protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
+            % Field 1, file_to_generate, holds the names as protoc was given them.
+            [~, names, extensions] = fileparts(testCase.ProtoFiles);
+            request = [protogen.runtime.writeRepeated(uint8(10), names + extensions, "string"), ...
+                protogen.runtime.writeScalar(uint8(18), parameter, "string"), parts{:}];
             requestFile = fullfile(folder, "request.binpb");
-            fileId = fopen(requestFile, "w");
-            fwrite(fileId, request);
-            fclose(fileId);
+            protogen.internal.writeBytes(requestFile, request);
         end
 
         function text = referenceJson(testCase, name)
@@ -630,6 +1106,22 @@ classdef GeneratorTest < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+        function nested = nestedMessages(nLevels)
+            %NESTEDMESSAGES  Chain of NLEVELS messages of the type AllTypes.Nested, each a child of the one before.
+            arguments
+                nLevels (1,1) double {mustBeInteger, mustBePositive}
+            end
+
+            nested = demo.alltypes.AllTypesNested.new();
+            nested.id = int32(nLevels);
+            for idxLevel = nLevels - 1:-1:1
+                outer = demo.alltypes.AllTypesNested.new();
+                outer.id = int32(idxLevel);
+                outer.children = nested;
+                nested = outer;
+            end
+        end
+
         function [names, contents, message] = pluginResponse(responseFile)
             %PLUGINRESPONSE  Files and error text of a CodeGeneratorResponse.
             %   NAMES is a string column, CONTENTS a cell column of uint8 rows

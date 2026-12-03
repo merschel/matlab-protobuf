@@ -14,10 +14,16 @@ function message = mergeDefaults(message, defaults)
         defaults (1,1) struct
     end
 
-    names = string(fieldnames(defaults))';
-    isUnknown = ~ismember(string(fieldnames(message))', names);
+    given = fieldnames(message);
+    expected = fieldnames(defaults);
+    if isequal(given, expected)
+        % A decoded message or one of new() has all fields: nothing to merge.
+        return
+    end
+    names = string(expected)';
+    given = string(given)';
+    isUnknown = ~ismember(given, names);
     if any(isUnknown)
-        given = string(fieldnames(message))';
         error("protobuf:message:unknownField", "The message has no field ""%s"".", given(find(isUnknown, 1)));
     end
     for name = names

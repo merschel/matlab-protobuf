@@ -1,0 +1,2 @@
+# A varint that ends with the message (AllTypes).
+18 80                              # f_int32, continuation bit set on the last byte

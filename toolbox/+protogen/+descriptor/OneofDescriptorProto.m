@@ -21,30 +21,43 @@ classdef OneofDescriptorProto
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.OneofDescriptorProto.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 2]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 18]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 2 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 18, 1, "last");
             if ~isempty(idxField)
-                message.options = protogen.descriptor.OneofOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.options = protogen.descriptor.OneofOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
         end
 
@@ -119,25 +132,38 @@ classdef OneofDescriptorProto
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.OneofDescriptorProto";
-            info.className = "protogen.descriptor.OneofDescriptorProto";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"name"; "options"}, ...
-                "jsonName", {"name"; "options"}, ...
-                "number", {1; 2}, ...
-                "type", {"string"; "message"}, ...
-                "isRepeated", {false; false}, ...
-                "hasPresence", {true; true}, ...
-                "isMap", {false; false}, ...
-                "keyType", {""; ""}, ...
-                "valueType", {""; ""}, ...
-                "className", {""; "protogen.descriptor.OneofOptions"}, ...
-                "typeName", {""; "google.protobuf.OneofOptions"}, ...
-                "oneof", {""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.OneofDescriptorProto";
+                info.className = "protogen.descriptor.OneofDescriptorProto";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"name"; "options"}, ...
+                    "protoName", {"name"; "options"}, ...
+                    "jsonName", {"name"; "options"}, ...
+                    "number", {1; 2}, ...
+                    "type", {"string"; "message"}, ...
+                    "isRepeated", {false; false}, ...
+                    "hasPresence", {true; true}, ...
+                    "isMap", {false; false}, ...
+                    "keyType", {""; ""}, ...
+                    "valueType", {""; ""}, ...
+                    "className", {""; "protogen.descriptor.OneofOptions"}, ...
+                    "typeName", {""; "google.protobuf.OneofOptions"}, ...
+                    "isClosedEnum", {false; false}, ...
+                    "oneof", {""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

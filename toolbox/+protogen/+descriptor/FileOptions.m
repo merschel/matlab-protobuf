@@ -59,32 +59,45 @@ classdef FileOptions
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.FileOptions.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [1 8 9 10 11 16 17 18 20 23 27 31 36 37 39 40 41 44 45 50 999]));
-            idxField = find(numbers == 1, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 66 72 80 90 128 136 144 160 184 216 248 290 298 314 322 330 354 362 402 7994]));
+            idxField = find(tagValues == 10, 1, "last");
             if ~isempty(idxField)
-                message.java_package = readScalar(message.java_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.java_package = readScalar(message.java_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 8, 1, "last");
+            idxField = find(tagValues == 66, 1, "last");
             if ~isempty(idxField)
-                message.java_outer_classname = readScalar(message.java_outer_classname, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.java_outer_classname = readScalar(message.java_outer_classname, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 9, 1, "last");
+            idxField = find(tagValues == 72, 1, "last");
             if ~isempty(idxField)
                 value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
                 if any(value == int32([1 2 3]))
@@ -93,81 +106,81 @@ classdef FileOptions
                     message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
                 end
             end
-            idxField = find(numbers == 10, 1, "last");
+            idxField = find(tagValues == 80, 1, "last");
             if ~isempty(idxField)
                 message.java_multiple_files = readScalar(message.java_multiple_files, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 11, 1, "last");
+            idxField = find(tagValues == 90, 1, "last");
             if ~isempty(idxField)
-                message.go_package = readScalar(message.go_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.go_package = readScalar(message.go_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 16, 1, "last");
+            idxField = find(tagValues == 128, 1, "last");
             if ~isempty(idxField)
                 message.cc_generic_services = readScalar(message.cc_generic_services, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 17, 1, "last");
+            idxField = find(tagValues == 136, 1, "last");
             if ~isempty(idxField)
                 message.java_generic_services = readScalar(message.java_generic_services, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 18, 1, "last");
+            idxField = find(tagValues == 144, 1, "last");
             if ~isempty(idxField)
                 message.py_generic_services = readScalar(message.py_generic_services, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 20, 1, "last");
+            idxField = find(tagValues == 160, 1, "last");
             if ~isempty(idxField)
                 message.java_generate_equals_and_hash = readScalar(message.java_generate_equals_and_hash, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 23, 1, "last");
+            idxField = find(tagValues == 184, 1, "last");
             if ~isempty(idxField)
                 message.deprecated = readScalar(message.deprecated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 27, 1, "last");
+            idxField = find(tagValues == 216, 1, "last");
             if ~isempty(idxField)
                 message.java_string_check_utf8 = readScalar(message.java_string_check_utf8, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 31, 1, "last");
+            idxField = find(tagValues == 248, 1, "last");
             if ~isempty(idxField)
                 message.cc_enable_arenas = readScalar(message.cc_enable_arenas, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 36, 1, "last");
+            idxField = find(tagValues == 290, 1, "last");
             if ~isempty(idxField)
-                message.objc_class_prefix = readScalar(message.objc_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.objc_class_prefix = readScalar(message.objc_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 37, 1, "last");
+            idxField = find(tagValues == 298, 1, "last");
             if ~isempty(idxField)
-                message.csharp_namespace = readScalar(message.csharp_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.csharp_namespace = readScalar(message.csharp_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 39, 1, "last");
+            idxField = find(tagValues == 314, 1, "last");
             if ~isempty(idxField)
-                message.swift_prefix = readScalar(message.swift_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.swift_prefix = readScalar(message.swift_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 40, 1, "last");
+            idxField = find(tagValues == 322, 1, "last");
             if ~isempty(idxField)
-                message.php_class_prefix = readScalar(message.php_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.php_class_prefix = readScalar(message.php_class_prefix, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 41, 1, "last");
+            idxField = find(tagValues == 330, 1, "last");
             if ~isempty(idxField)
-                message.php_namespace = readScalar(message.php_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.php_namespace = readScalar(message.php_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 44, 1, "last");
+            idxField = find(tagValues == 354, 1, "last");
             if ~isempty(idxField)
-                message.php_metadata_namespace = readScalar(message.php_metadata_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.php_metadata_namespace = readScalar(message.php_metadata_namespace, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 45, 1, "last");
+            idxField = find(tagValues == 362, 1, "last");
             if ~isempty(idxField)
-                message.ruby_package = readScalar(message.ruby_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string");
+                message.ruby_package = readScalar(message.ruby_package, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(numbers == 50 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 402, 1, "last");
             if ~isempty(idxField)
-                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            idxItems = find(numbers == 999 & wireTypes == 2);
+            idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.UninterpretedOption.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.uninterpreted_option = items;
             end
@@ -304,25 +317,38 @@ classdef FileOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.FileOptions";
-            info.className = "protogen.descriptor.FileOptions";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"java_package"; "java_outer_classname"; "optimize_for"; "java_multiple_files"; "go_package"; "cc_generic_services"; "java_generic_services"; "py_generic_services"; "java_generate_equals_and_hash"; "deprecated"; "java_string_check_utf8"; "cc_enable_arenas"; "objc_class_prefix"; "csharp_namespace"; "swift_prefix"; "php_class_prefix"; "php_namespace"; "php_metadata_namespace"; "ruby_package"; "features"; "uninterpreted_option"}, ...
-                "jsonName", {"javaPackage"; "javaOuterClassname"; "optimizeFor"; "javaMultipleFiles"; "goPackage"; "ccGenericServices"; "javaGenericServices"; "pyGenericServices"; "javaGenerateEqualsAndHash"; "deprecated"; "javaStringCheckUtf8"; "ccEnableArenas"; "objcClassPrefix"; "csharpNamespace"; "swiftPrefix"; "phpClassPrefix"; "phpNamespace"; "phpMetadataNamespace"; "rubyPackage"; "features"; "uninterpretedOption"}, ...
-                "number", {1; 8; 9; 10; 11; 16; 17; 18; 20; 23; 27; 31; 36; 37; 39; 40; 41; 44; 45; 50; 999}, ...
-                "type", {"string"; "string"; "enum"; "bool"; "string"; "bool"; "bool"; "bool"; "bool"; "bool"; "bool"; "bool"; "string"; "string"; "string"; "string"; "string"; "string"; "string"; "message"; "message"}, ...
-                "isRepeated", {false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; true}, ...
-                "hasPresence", {true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; false}, ...
-                "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                "className", {""; ""; "protogen.descriptor.FileOptionsOptimizeMode"; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
-                "typeName", {""; ""; "google.protobuf.FileOptions.OptimizeMode"; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
-                "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.FileOptions";
+                info.className = "protogen.descriptor.FileOptions";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"java_package"; "java_outer_classname"; "optimize_for"; "java_multiple_files"; "go_package"; "cc_generic_services"; "java_generic_services"; "py_generic_services"; "java_generate_equals_and_hash"; "deprecated"; "java_string_check_utf8"; "cc_enable_arenas"; "objc_class_prefix"; "csharp_namespace"; "swift_prefix"; "php_class_prefix"; "php_namespace"; "php_metadata_namespace"; "ruby_package"; "features"; "uninterpreted_option"}, ...
+                    "protoName", {"java_package"; "java_outer_classname"; "optimize_for"; "java_multiple_files"; "go_package"; "cc_generic_services"; "java_generic_services"; "py_generic_services"; "java_generate_equals_and_hash"; "deprecated"; "java_string_check_utf8"; "cc_enable_arenas"; "objc_class_prefix"; "csharp_namespace"; "swift_prefix"; "php_class_prefix"; "php_namespace"; "php_metadata_namespace"; "ruby_package"; "features"; "uninterpreted_option"}, ...
+                    "jsonName", {"javaPackage"; "javaOuterClassname"; "optimizeFor"; "javaMultipleFiles"; "goPackage"; "ccGenericServices"; "javaGenericServices"; "pyGenericServices"; "javaGenerateEqualsAndHash"; "deprecated"; "javaStringCheckUtf8"; "ccEnableArenas"; "objcClassPrefix"; "csharpNamespace"; "swiftPrefix"; "phpClassPrefix"; "phpNamespace"; "phpMetadataNamespace"; "rubyPackage"; "features"; "uninterpretedOption"}, ...
+                    "number", {1; 8; 9; 10; 11; 16; 17; 18; 20; 23; 27; 31; 36; 37; 39; 40; 41; 44; 45; 50; 999}, ...
+                    "type", {"string"; "string"; "enum"; "bool"; "string"; "bool"; "bool"; "bool"; "bool"; "bool"; "bool"; "bool"; "string"; "string"; "string"; "string"; "string"; "string"; "string"; "message"; "message"}, ...
+                    "isRepeated", {false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; true}, ...
+                    "hasPresence", {true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; true; false}, ...
+                    "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
+                    "className", {""; ""; "protogen.descriptor.FileOptionsOptimizeMode"; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "typeName", {""; ""; "google.protobuf.FileOptions.OptimizeMode"; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
+                    "isClosedEnum", {false; false; true; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
+                    "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

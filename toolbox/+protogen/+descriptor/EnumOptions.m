@@ -27,46 +27,59 @@ classdef EnumOptions
             message.unknownFields = zeros(1, 0, "uint8");
         end
 
-        function message = decode(bytes)
+        function message = decode(bytes, nLevels)
             %DECODE  Read the message from its binary encoding.
             %
             %   message = decode(bytes) decodes the uint8 array BYTES. Fields
             %   that are not in BYTES keep their default value.
+            %
+            %   message = decode(bytes, nLevels) decodes a message that is
+            %   embedded in NLEVELS others. Messages nested deeper than 100
+            %   levels throw protobuf:wire:malformed, as in other
+            %   implementations.
 
             arguments
                 bytes (1,:) uint8
+                nLevels (1,1) double = 0
             end
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
+            % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Messages are nested deeper than 100 levels.");
+            end
             message = protogen.descriptor.EnumOptions.new();
             [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes);
-            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(numbers, [2 3 6 7 999]));
-            idxField = find(numbers == 2, 1, "last");
+            % A field is recognized by its number and its wire type together. An
+            % occurrence with another wire type is unknown, like another number.
+            tagValues = numbers * 8 + wireTypes;
+            message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [16 24 48 58 7994]));
+            idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)
                 message.allow_alias = readScalar(message.allow_alias, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 3, 1, "last");
+            idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
                 message.deprecated = readScalar(message.deprecated, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 6, 1, "last");
+            idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
                 message.deprecated_legacy_json_field_conflicts = readScalar(message.deprecated_legacy_json_field_conflicts, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
-            idxField = find(numbers == 7 & wireTypes == 2, 1, "last");
+            idxField = find(tagValues == 58, 1, "last");
             if ~isempty(idxField)
-                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
             end
-            idxItems = find(numbers == 999 & wireTypes == 2);
+            idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
             if nItems > 0
                 items = repmat(protogen.descriptor.UninterpretedOption.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)));
+                    items(idxItem) = protogen.descriptor.UninterpretedOption.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.uninterpreted_option = items;
             end
@@ -155,25 +168,38 @@ classdef EnumOptions
             %
             %   info = schema() returns a struct with the full proto name,
             %   the MATLAB class and a struct array with one element per
-            %   field. The JSON mapping works with this description.
+            %   field. A field has the name of the MATLAB struct (name),
+            %   which may differ from that of the proto file (protoName)
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
-            info = struct();
-            info.fullName = "google.protobuf.EnumOptions";
-            info.className = "protogen.descriptor.EnumOptions";
-            info.unknownName = "unknownFields";
-            info.fields = struct( ...
-                "name", {"allow_alias"; "deprecated"; "deprecated_legacy_json_field_conflicts"; "features"; "uninterpreted_option"}, ...
-                "jsonName", {"allowAlias"; "deprecated"; "deprecatedLegacyJsonFieldConflicts"; "features"; "uninterpretedOption"}, ...
-                "number", {2; 3; 6; 7; 999}, ...
-                "type", {"bool"; "bool"; "bool"; "message"; "message"}, ...
-                "isRepeated", {false; false; false; false; true}, ...
-                "hasPresence", {true; true; true; true; false}, ...
-                "isMap", {false; false; false; false; false}, ...
-                "keyType", {""; ""; ""; ""; ""}, ...
-                "valueType", {""; ""; ""; ""; ""}, ...
-                "className", {""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
-                "typeName", {""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
-                "oneof", {""; ""; ""; ""; ""});
+            % The description is built once per session; the JSON mapping
+            % asks for it with every message that it reads or writes.
+            persistent cached
+            if isempty(cached)
+                info = struct();
+                info.fullName = "google.protobuf.EnumOptions";
+                info.className = "protogen.descriptor.EnumOptions";
+                info.unknownName = "unknownFields";
+                info.fields = struct( ...
+                    "name", {"allow_alias"; "deprecated"; "deprecated_legacy_json_field_conflicts"; "features"; "uninterpreted_option"}, ...
+                    "protoName", {"allow_alias"; "deprecated"; "deprecated_legacy_json_field_conflicts"; "features"; "uninterpreted_option"}, ...
+                    "jsonName", {"allowAlias"; "deprecated"; "deprecatedLegacyJsonFieldConflicts"; "features"; "uninterpretedOption"}, ...
+                    "number", {2; 3; 6; 7; 999}, ...
+                    "type", {"bool"; "bool"; "bool"; "message"; "message"}, ...
+                    "isRepeated", {false; false; false; false; true}, ...
+                    "hasPresence", {true; true; true; true; false}, ...
+                    "isMap", {false; false; false; false; false}, ...
+                    "keyType", {""; ""; ""; ""; ""}, ...
+                    "valueType", {""; ""; ""; ""; ""}, ...
+                    "className", {""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "typeName", {""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
+                    "isClosedEnum", {false; false; false; false; false}, ...
+                    "oneof", {""; ""; ""; ""; ""});
+                cached = info;
+            end
+            info = cached;
         end
     end
 end

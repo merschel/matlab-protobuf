@@ -1,0 +1,9 @@
+{
+  "name": "matlab-protobuf-interop-javascript",
+  "private": true,
+  "type": "module",
+  "description": "Interop program of protobufjs for the tests of matlab-protobuf.",
+  "dependencies": {
+    "protobufjs": "8.8.1"
+  }
+}

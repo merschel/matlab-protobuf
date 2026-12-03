@@ -19,7 +19,10 @@ function [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
     %   A field ends where the tag of the next field starts, which matters for
     %   groups: their end tag follows idxEnds.
     %
-    %   Truncated or malformed input throws protobuf:wire:malformed.
+    %   Truncated or malformed input throws protobuf:wire:malformed. That
+    %   includes field numbers beyond 536870911, the largest that the encoding
+    %   allows, and groups that are nested deeper than 100 levels, the limit
+    %   of other implementations.
     %
     %   See also protogen.runtime.collectUnknown.
 
@@ -46,13 +49,13 @@ function [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
         [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
         wireType = mod(tag, 8);
         number = floor(tag / 8);
-        if number < 1
+        if number < 1 || number > 536870911
             error("protobuf:wire:malformed", "The field number %d is not allowed.", number);
         end
         if wireType == 4
             error("protobuf:wire:malformed", "The group %d ends without having started.", number);
         end
-        [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType);
+        [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType, 1);
 
         nFields = nFields + 1;
         if nFields > capacity
@@ -77,10 +80,11 @@ function [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
     idxTags = idxTags(1:nFields);
 end
 
-function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType)
+function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number, wireType, nLevels)
     %SKIPVALUE  Skip the value of a field whose tag was read.
     %   IDXBYTE is the index behind the tag. Returns the indices of the first
     %   and the last byte of the value and the index behind the field.
+    %   NLEVELS counts the groups that enclose the value, plus one.
 
     arguments
         bytes (1,:) uint8
@@ -88,6 +92,7 @@ function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number,
         nBytes (1,1) double
         number (1,1) double
         wireType (1,1) double
+        nLevels (1,1) double
     end
 
     idxStart = idxByte;
@@ -104,7 +109,11 @@ function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number,
             idxByte = idxByte + nPayload;
             idxEnd = idxByte - 1;
         case 3
-            % Skip the fields of the group up to its end tag.
+            % Skip the fields of the group up to its end tag. Without a limit,
+            % deeply nested groups would exhaust the stack of MATLAB.
+            if nLevels > 100
+                error("protobuf:wire:malformed", "Groups are nested deeper than 100 levels.");
+            end
             while true
                 idxInnerTag = idxByte;
                 [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
@@ -118,7 +127,10 @@ function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number,
                     idxEnd = idxInnerTag - 1;
                     break
                 end
-                [~, ~, idxByte] = skipValue(bytes, idxByte, nBytes, innerNumber, innerWireType);
+                if innerNumber < 1 || innerNumber > 536870911
+                    error("protobuf:wire:malformed", "The field number %d is not allowed.", innerNumber);
+                end
+                [~, ~, idxByte] = skipValue(bytes, idxByte, nBytes, innerNumber, innerWireType, nLevels + 1);
             end
         case 5
             idxByte = idxByte + 4;
@@ -134,7 +146,8 @@ end
 
 function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
     %READVARINT  Read one varint as double and return the index behind it.
-    %   Tags and lengths stay far below 2^53, so a double holds them exactly.
+    %   Valid tags and lengths stay far below 2^53, so a double holds them
+    %   exactly; larger ones are rejected by their callers or as truncated.
 
     arguments
         bytes (1,:) uint8
@@ -143,7 +156,7 @@ function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
     end
 
     value = 0;
-    factor = 1;
+    weight = 1;
     for nRead = 1:10
         if idxByte > nBytes
             error("protobuf:wire:malformed", "The message ends within a varint.");
@@ -151,11 +164,11 @@ function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
         byte = double(bytes(idxByte));
         idxByte = idxByte + 1;
         if byte < 128
-            value = value + byte * factor;
+            value = value + byte * weight;
             return
         end
-        value = value + (byte - 128) * factor;
-        factor = factor * 128;
+        value = value + (byte - 128) * weight;
+        weight = weight * 128;
     end
     error("protobuf:wire:malformed", "A varint is longer than %d bytes.", nRead);
 end

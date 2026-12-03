@@ -1,0 +1,28 @@
+// Edition 2023 file whose features must not reach the entries of its maps.
+edition = "2023";
+
+package demo.maps;
+
+option features.message_encoding = DELIMITED;
+
+enum Level {
+  option features.enum_type = CLOSED;
+  LEVEL_NONE = 0;
+  LEVEL_LOW = 1;
+}
+
+message Maps {
+  // An entry and its value are never written as group, whatever the file says.
+  map<string, Part> parts = 1;
+  // An ordinary message field follows the file and is a group.
+  Part direct = 2;
+  // Explicit presence, the default of the edition, does not apply to key and
+  // value of an entry: one that the encoding omits has its default.
+  map<string, int32> counts = 3;
+  // An entry whose value the closed enum does not name is an unknown field.
+  map<string, Level> levels = 4;
+
+  message Part {
+    int32 amount = 1;
+  }
+}

@@ -10,7 +10,9 @@ function fileSet = bootstrapDescriptorSet(bytes)
     %   The generator normally reads descriptor sets with the classes in
     %   protogen.descriptor, which it generated from descriptor.proto. This
     %   function is only needed to create these classes for the first time or
-    %   after they were deleted, see the build task "descriptor".
+    %   after they were deleted, see the section Development of README.md. It
+    %   reads neither features nor services, so readDescriptorSet uses it for
+    %   descriptor.proto alone.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 

@@ -1,0 +1,7 @@
+# proto2 fields with presence, set to their zero or empty value, which
+# differs from the schema defaults (count 7, level LEVEL_HIGH).
+id: ""
+count: 0
+level: LEVEL_LOW
+payload: ""
+text: ""

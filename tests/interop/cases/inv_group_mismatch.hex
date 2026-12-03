@@ -1,0 +1,2 @@
+# A group closed by the end tag of another field (AllTypes).
+db 0c 08 01 e4 0c                  # starts group 203, ends group 204

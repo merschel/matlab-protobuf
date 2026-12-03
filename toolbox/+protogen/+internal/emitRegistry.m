@@ -16,16 +16,25 @@ function lines = emitRegistry(types, runtimeNamespace)
         runtimeNamespace (1,1) string
     end
 
+    import protogen.internal.textLiteral
+
     messages = types([types.kind] == "message" & ~[types.isMapEntry]);
-    names = extractAfter([messages.fullName]', 1);
-    classes = [messages.qualified]';
+    names = [messages.protoName]';
+    classes = [messages.className]';
     if isempty(messages)
         body = "registry = dictionary(string.empty(0, 1), string.empty(0, 1));";
     else
+        nameList = join(textLiteral(names), ", ..." + newline + "    ");
+        classList = join(textLiteral(classes), ", ..." + newline + "    ");
+        if ~isscalar(messages)
+            % Brackets around a single value would be flagged by the Code Analyzer.
+            nameList = "[" + nameList + "]";
+            classList = "[" + classList + "]";
+        end
         body = [
             "registry = dictionary( ..."
-            "    [" + join("""" + names + """", ", ..." + newline + "    ") + "], ..."
-            "    [" + join("""" + classes + """", ", ..." + newline + "    ") + "]);"
+            "    " + nameList + ", ..."
+            "    " + classList + ");"
             ];
     end
     lines = [

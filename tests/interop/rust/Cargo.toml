@@ -1,0 +1,14 @@
+# Interop program of prost for the tests of matlab-protobuf. build.rs lets
+# prost-build generate the code with the protoc named in the variable PROTOC.
+[package]
+name = "interop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+prost = "0.14"
+prost-types = "0.14"
+
+[build-dependencies]
+prost-build = "0.14"

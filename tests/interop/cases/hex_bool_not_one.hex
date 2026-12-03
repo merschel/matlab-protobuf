@@ -1,0 +1,3 @@
+# bool fields hold any varint; everything but 0 is true (AllTypes).
+68 02                              # f_bool = 2
+da 02 03 02 80 01                  # r_bool = [2, 128], packed

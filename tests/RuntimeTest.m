@@ -44,13 +44,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
         function varintsOfEveryLengthSurviveRoundTrip(testCase)
             % The limits of every length of 1 to 10 bytes, in one sequence.
             exponents = 7 * (1:9);
-            values = [uint64(0), bitshift(uint64(1), exponents) - 1, bitshift(uint64(1), exponents), ...
+            numbers = [uint64(0), bitshift(uint64(1), exponents) - 1, bitshift(uint64(1), exponents), ...
                 intmax("uint64")];
 
-            bytes = protogen.runtime.encodeVarints(values);
+            bytes = protogen.runtime.encodeVarints(numbers);
 
             testCase.verifyNumElements(bytes, 1 + sum(1:9) + sum(2:10) + 10);
-            testCase.verifyEqual(protogen.runtime.decodeVarints(bytes), values');
+            testCase.verifyEqual(protogen.runtime.decodeVarints(bytes), numbers');
         end
 
         function emptyInputYieldsEmptyOutput(testCase)
@@ -61,13 +61,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
         end
 
         function zigzagFollowsEncodingGuide(testCase)
-            values = [int64(0), -1, 1, -2, 2147483647, -2147483648, intmax("int64"), intmin("int64")];
+            numbers = [int64(0), -1, 1, -2, 2147483647, -2147483648, intmax("int64"), intmin("int64")];
             expected = [uint64(0), 1, 2, 3, 4294967294, 4294967295, intmax("uint64") - 1, intmax("uint64")];
 
-            encoded = protogen.runtime.encodeZigzag(values);
+            encoded = protogen.runtime.encodeZigzag(numbers);
 
             testCase.verifyEqual(encoded, expected);
-            testCase.verifyEqual(protogen.runtime.decodeZigzag(encoded), values);
+            testCase.verifyEqual(protogen.runtime.decodeZigzag(encoded), numbers);
         end
 
         function numericValuesSurviveRoundTrip(testCase, NumericCase) %#ok<naming.variable.casing> must match the name of the TestParameter property
@@ -109,8 +109,8 @@ classdef RuntimeTest < matlab.unittest.TestCase
             [numbers, ~, idxStarts, idxEnds] = protogen.runtime.splitFields(bytes);
 
             testCase.verifyEqual(numbers, ones(nFields, 1));
-            values = protogen.runtime.readRepeated(bytes, idxStarts, idxEnds, zeros(nFields, 1), "uint32");
-            testCase.verifyEqual(values, uint32(1:nFields)');
+            decoded = protogen.runtime.readRepeated(bytes, idxStarts, idxEnds, zeros(nFields, 1), "uint32");
+            testCase.verifyEqual(decoded, uint32(1:nFields)');
         end
 
         function malformedInputIsRejected(testCase)
@@ -123,6 +123,111 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() protogen.runtime.decodeVarints(uint8([1 128])), "protobuf:wire:malformed");
             testCase.verifyError(@() protogen.runtime.decodeValues(uint8([1 2 3]), "fixed32"), ...
                 "protobuf:wire:malformed");
+            % Two packed occurrences that are only whole when read as one stream:
+            % a varint that ends in the next one, and 3 + 5 bytes of fixed32.
+            readRepeated = @protogen.runtime.readRepeated;
+            testCase.verifyError(@() readRepeated(uint8([128 1]), [1; 2], [1; 2], [2; 2], "int32"), ...
+                "protobuf:wire:malformed");
+            testCase.verifyError(@() readRepeated(uint8(1:8), [1; 4], [3; 8], [2; 2], "fixed32"), ...
+                "protobuf:wire:malformed");
+            testCase.verifyEqual(readRepeated(uint8(1:8), [1; 5], [4; 8], [2; 5], "fixed32"), ...
+                typecast(uint8(1:8), "uint32")');
+        end
+
+        function numberArrayRejectsTrailingComma(testCase)
+            jsonParse = @protogen.runtime.jsonParse;
+
+            testCase.verifyEqual(jsonParse("[1, 2]"), struct("numbers", '1, 2'));
+            testCase.verifyError(@() jsonParse("[1,]"), "protobuf:json:malformed");
+            testCase.verifyError(@() jsonParse("[1, 2,]"), "protobuf:json:malformed");
+            % An empty text is not a number that silently becomes NaN.
+            testCase.verifyError(@() protogen.runtime.jsonScalarValue('', "double", ""), "protobuf:json:invalidValue");
+        end
+
+        function numberListIsCheckedLikeSingleNumbers(testCase)
+            jsonNumbers = @protogen.runtime.jsonNumbers;
+
+            testCase.verifyEqual(jsonNumbers('1, -2 ,3', "sint32"), int32([1; -2; 3]));
+            testCase.verifyEqual(jsonNumbers('7,18446744073709551615', "uint64"), [uint64(7); intmax("uint64")]);
+            testCase.verifyEqual(jsonNumbers('0,5', "uint64"), uint64([0; 5]));
+            testCase.verifyEqual(jsonNumbers('1e+2, -0.5', "float"), single([100; -0.5]));
+            % sscanf alone would read these as -5 with the bits of uint64, 2, 1, 7 and Inf.
+            testCase.verifyError(@() jsonNumbers('-5', "uint64"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('1,2x', "int32"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('1-2', "int32"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('+7', "int64"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() jsonNumbers('1e40', "float"), "protobuf:json:invalidValue");
+        end
+
+        function largestFloatIsRead(testCase)
+            % Other libraries shorten the largest float; as a double, each of
+            % these texts is a bit larger than realmax("single").
+            notations = ["3.4028235e+38", "3.4028235E38", "3.40282347e+38"];
+
+            for notation = notations
+                testCase.verifyEqual(protogen.runtime.jsonScalarValue(char(notation), "float", ""), ...
+                    realmax("single"), notation);
+                testCase.verifyEqual(protogen.runtime.jsonScalarValue(notation, "float", ""), ...
+                    realmax("single"), notation);
+            end
+            testCase.verifyEqual(protogen.runtime.jsonNumbers(char(join(notations, ",")), "float"), ...
+                repmat(realmax("single"), 3, 1));
+            testCase.verifyEqual(protogen.runtime.jsonNumbers('-3.4028235e38', "float"), -realmax("single"));
+            testCase.verifyError(@() protogen.runtime.jsonScalarValue('3.5e38', "float", ""), "protobuf:json:invalidValue");
+            testCase.verifyError(@() protogen.runtime.jsonNumbers('1, 3.5e38', "float"), "protobuf:json:invalidValue");
+        end
+
+        function unclosedStringDoesNotStallParser(testCase)
+            % A string without closing quote that holds many escaped quotes
+            % took quadratic time: minutes for a text of this size.
+            unclosed = """" + string(repmat('\"', 1, 1e5));
+
+            testCase.verifyError(@() protogen.runtime.jsonParse(unclosed), "protobuf:json:malformed");
+            testCase.verifyError(@() protogen.runtime.jsonParse(unclosed + "\"), "protobuf:json:malformed");
+            testCase.verifyEqual(protogen.runtime.jsonParse(unclosed + """"), string(repmat('"', 1, 1e5)));
+        end
+
+        function nestingAndFieldNumbersAreLimited(testCase)
+            splitFields = @protogen.runtime.splitFields;
+            groups = @(nLevels) [repmat(uint8(11), 1, nLevels), repmat(uint8(12), 1, nLevels)];
+            arrays = @(nLevels) string([repmat('[', 1, nLevels), repmat(']', 1, nLevels)]);
+
+            testCase.verifyEqual(splitFields(groups(100)), 1);
+            testCase.verifyError(@() splitFields(groups(101)), "protobuf:wire:malformed");
+            testCase.verifyEqual(protogen.runtime.jsonParse(arrays(1)), cell(0, 1));
+            testCase.verifyClass(protogen.runtime.jsonParse(arrays(100)), "cell");
+            testCase.verifyError(@() protogen.runtime.jsonParse(arrays(101)), "protobuf:json:malformed");
+            % An array that is the value of a member does not count, so that
+            % the limit applies to messages, also in repeated fields.
+            members = @(nLevels) string([repmat('{"a":[', 1, nLevels), repmat(']}', 1, nLevels)]);
+            testCase.verifyClass(protogen.runtime.jsonParse(members(100)), "struct");
+            testCase.verifyError(@() protogen.runtime.jsonParse(members(101)), "protobuf:json:malformed");
+            % 536870911 is the largest field number; the next one and a tag
+            % beyond 2^53, which a double cannot hold, are rejected.
+            testCase.verifyEqual(splitFields(uint8([248 255 255 255 15 1])), 536870911);
+            testCase.verifyError(@() splitFields(uint8([128 128 128 128 16 1])), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(uint8([138 128 128 128 128 128 128 128 128 1 0])), ...
+                "protobuf:wire:malformed");
+        end
+
+        function unpackedValuesGetOneTagEach(testCase)
+            writeUnpacked = @protogen.runtime.writeUnpacked;
+            writeScalar = @protogen.runtime.writeScalar;
+            % The tag of field 33 takes two bytes; the varints take 1, 2, 10 and 1 bytes.
+            tag = uint8([136 2]);
+            numbers = int32([1; 300; -1; 0]);
+            oneByOne = @(type) [writeScalar(tag, numbers(1), type), writeScalar(tag, numbers(2), type), ...
+                writeScalar(tag, numbers(3), type), writeScalar(tag, numbers(4), type)];
+
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "int32"), oneByOne("int32"));
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "sint64"), oneByOne("sint64"));
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "sfixed32"), oneByOne("sfixed32"));
+            testCase.verifyEqual(writeUnpacked(tag, numbers, "double"), oneByOne("double"));
+            testCase.verifyEqual(writeUnpacked(tag, zeros(0, 1, "int32"), "int32"), zeros(1, 0, "uint8"));
+            % writeRepeated is the counterpart of readRepeated for every type.
+            testCase.verifyEqual(protogen.runtime.writeRepeated(tag, numbers, "int32"), oneByOne("int32"));
+            testCase.verifyEqual(protogen.runtime.writeRepeated(uint8(10), ["a", "bc"], "string"), ...
+                uint8([10 1 97 10 2 98 99]));
         end
 
         function gathersRangesInOrder(testCase)
@@ -138,6 +243,23 @@ classdef RuntimeTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(bytes, uint8([10 5 195 159 228 184 150]));
             testCase.verifyEqual(protogen.runtime.readScalar("", bytes, 3, 7, 2, "string"), "ß世");
+        end
+
+        function invalidUtf8IsRejectedOrReplaced(testCase)
+            readScalar = @protogen.runtime.readScalar;
+            readRepeated = @protogen.runtime.readRepeated;
+            replacement = string(char(65533));
+            % A lone byte 255, an overlong encoding and half a surrogate pair.
+            for invalid = {uint8(255), uint8([192 128]), uint8([237 160 128])}
+                bytes = invalid{1};
+                nBytes = numel(bytes);
+                testCase.verifyError(@() readScalar("", bytes, 1, nBytes, 2, "string"), "protobuf:wire:malformed");
+                testCase.verifyError(@() readRepeated(bytes, 1, nBytes, 2, "string"), "protobuf:wire:malformed");
+                testCase.verifyTrue(contains(readScalar("", bytes, 1, nBytes, 2, "string", false), replacement));
+                testCase.verifyTrue(contains(readRepeated(bytes, 1, nBytes, 2, "string", false), replacement));
+            end
+            % The replacement character itself is valid text.
+            testCase.verifyEqual(readScalar("", uint8([239 191 189]), 1, 3, 2, "string"), replacement);
         end
     end
 end
