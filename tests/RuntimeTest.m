@@ -159,6 +159,24 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() jsonNumbers('1e40', "float"), "protobuf:json:invalidValue");
         end
 
+        function largestFloatIsRead(testCase)
+            % Other libraries shorten the largest float; as a double, each of
+            % these texts is a bit larger than realmax("single").
+            notations = ["3.4028235e+38", "3.4028235E38", "3.40282347e+38"];
+
+            for notation = notations
+                testCase.verifyEqual(protogen.runtime.jsonScalarValue(char(notation), "float", ""), ...
+                    realmax("single"), notation);
+                testCase.verifyEqual(protogen.runtime.jsonScalarValue(notation, "float", ""), ...
+                    realmax("single"), notation);
+            end
+            testCase.verifyEqual(protogen.runtime.jsonNumbers(char(join(notations, ",")), "float"), ...
+                repmat(realmax("single"), 3, 1));
+            testCase.verifyEqual(protogen.runtime.jsonNumbers('-3.4028235e38', "float"), -realmax("single"));
+            testCase.verifyError(@() protogen.runtime.jsonScalarValue('3.5e38', "float", ""), "protobuf:json:invalidValue");
+            testCase.verifyError(@() protogen.runtime.jsonNumbers('1, 3.5e38', "float"), "protobuf:json:invalidValue");
+        end
+
         function unclosedStringDoesNotStallParser(testCase)
             % A string without closing quote that holds many escaped quotes
             % took quadratic time: minutes for a text of this size.

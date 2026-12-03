@@ -91,7 +91,9 @@ function value = floatOf(node, type)
         invalid(node, type);
     end
     if type == "float"
-        if isfinite(value) && abs(value) > realmax("single")
+        % Text that rounds to the largest float, e.g. 3.4028235e38, is a bit
+        % larger than realmax("single") as a double; only an overflow counts.
+        if isfinite(value) && isinf(single(value))
             invalid(node, type);
         end
         value = single(value);

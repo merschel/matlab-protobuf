@@ -52,8 +52,9 @@ function numbers = jsonNumbers(chars, type)
         end
     end
     if type == "float"
-        % A number beyond the range of single is no valid float.
-        isPlain = isPlain && ~any(isfinite(numbers) & abs(numbers) > realmax("single"));
+        % A number that becomes infinite as single is no valid float. One
+        % that rounds to the largest float is, although it is larger as double.
+        isPlain = isPlain && ~any(isfinite(numbers) & isinf(single(numbers)));
         numbers = single(numbers);
     end
     if isPlain && ismember(type, ["int32", "sint32", "sfixed32", "enum", "uint32", "fixed32"])
