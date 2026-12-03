@@ -234,6 +234,21 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyError(@() protogen.runtime.jsonNumbers('1, 3.5e38', "float"), "protobuf:json:invalidValue");
         end
 
+        function numberBeyondDoubleIsRejected(testCase)
+            jsonScalarValue = @protogen.runtime.jsonScalarValue;
+            jsonNumbers = @protogen.runtime.jsonNumbers;
+            % MATLAB reads such a number as infinity, which JSON only spells "Infinity".
+            for type = ["double", "float"]
+                testCase.verifyError(@() jsonScalarValue('1.89769e+308', type, ""), "protobuf:json:invalidValue");
+                testCase.verifyError(@() jsonScalarValue('-1e400', type, ""), "protobuf:json:invalidValue");
+                testCase.verifyError(@() jsonScalarValue("1e400", type, ""), "protobuf:json:invalidValue");
+                testCase.verifyError(@() jsonNumbers('1, 1e400', type), "protobuf:json:invalidValue");
+            end
+            testCase.verifyEqual(jsonScalarValue('1.7976931348623157e308', "double", ""), realmax);
+            testCase.verifyEqual(jsonNumbers('-1.7976931348623157e308, 0', "double"), [-realmax; 0]);
+            testCase.verifyEqual(jsonScalarValue("-Infinity", "double", ""), -Inf);
+        end
+
         function unclosedStringDoesNotStallParser(testCase)
             % A string without closing quote that holds many escaped quotes
             % took quadratic time: minutes for a text of this size.
