@@ -202,8 +202,9 @@ function lines = emitMessage(type, types, runtimeNamespace)
         "            %   the MATLAB class and a struct array with one element per"
         "            %   field. A field has the name of the MATLAB struct (name),"
         "            %   which may differ from that of the proto file (protoName)"
-        "            %   and of JSON (jsonName). The JSON mapping works with this"
-        "            %   description."
+        "            %   and of JSON (jsonName). For a map field, valueType,"
+        "            %   className, typeName and isClosedEnum describe its values."
+        "            %   The JSON mapping works with this description."
         ""
         "            % The description is built once per session; the JSON mapping"
         "            % asks for it with every message that it reads or writes."
@@ -594,6 +595,7 @@ function lines = schemaCode(fields, type, unknownName)
     valueTypes = strings(nFields, 1);
     classNames = strings(nFields, 1);
     typeNames = strings(nFields, 1);
+    isClosedEnums = false(nFields, 1);
     for idxField = 1:nFields
         field = fields(idxField);
         % For a map field, the class and the type are those of its values.
@@ -603,6 +605,7 @@ function lines = schemaCode(fields, type, unknownName)
             valueTypes(idxField) = described.type;
         end
         classNames(idxField) = described.className;
+        isClosedEnums(idxField) = described.isClosedEnum;
         if described.typeName ~= ""
             typeNames(idxField) = extractAfter(described.typeName, 1);
         end
@@ -621,6 +624,7 @@ function lines = schemaCode(fields, type, unknownName)
         "valueType", textCells(valueTypes)
         "className", textCells(classNames)
         "typeName", textCells(typeNames)
+        "isClosedEnum", cellLiteral(string(isClosedEnums))
         "oneof", textCells(fieldValues(fields, "oneofName"))
         ];
     rows = "    """ + rowsSpec(:, 1) + """, " + rowsSpec(:, 2);

@@ -506,6 +506,32 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.maps.Maps.encode(message), [named, unnamed]);
         end
 
+        function closedEnumRejectsUnnamedNumbersInJson(testCase)
+            % decode keeps a number that a closed enum does not name as
+            % unknown field. JSON has no such place, so fromJson rejects it.
+            fromJson = @demo.legacy.Legacy.fromJson;
+
+            named = fromJson("{""id"": ""x"", ""level"": 2, ""levels"": [1, ""2"", ""LEVEL_LOW""]}");
+
+            testCase.verifyEqual(named.level, int32(2));
+            testCase.verifyEqual(named.levels, int32([1; 2; 1]));
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""level"": 9}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""level"": ""9""}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""levels"": [1, 9]}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""id"": ""x"", ""levels"": [""LEVEL_LOW"", 9]}"), ...
+                "protobuf:json:invalidValue");
+            testCase.verifyError(@() demo.maps.Maps.fromJson("{""levels"": {""z"": 9}}"), "protobuf:json:invalidValue");
+            % An open enum keeps the number.
+            testCase.verifyEqual(demo.alltypes.AllTypes.fromJson("{""fColor"": 77}").f_color, int32(77));
+            % IgnoreUnknownFields leaves the number out, like an unknown name.
+            ignored = fromJson("{""id"": ""x"", ""level"": 9, ""levels"": [1, 9, 2]}", IgnoreUnknownFields=true);
+            testCase.verifyEmpty(ignored.level);
+            testCase.verifyEqual(ignored.levels, int32([1; 2]));
+            testCase.verifyEmpty(fromJson("{""id"": ""x"", ""levels"": [9]}", IgnoreUnknownFields=true).levels);
+            map = demo.maps.Maps.fromJson("{""levels"": {""z"": 9, ""y"": ""LEVEL_LOW""}}", IgnoreUnknownFields=true);
+            testCase.verifyEqual(keys(map.levels), "y");
+        end
+
         function newerEditionGeneratesSameCode(testCase, NewerEdition) %#ok<naming.variable.casing> must match the name of the TestParameter property
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The editions 2024 and 2026 did not change the features that

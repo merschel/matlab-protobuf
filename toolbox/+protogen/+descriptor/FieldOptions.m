@@ -282,8 +282,9 @@ classdef FieldOptions
             %   the MATLAB class and a struct array with one element per
             %   field. A field has the name of the MATLAB struct (name),
             %   which may differ from that of the proto file (protoName)
-            %   and of JSON (jsonName). The JSON mapping works with this
-            %   description.
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
             % The description is built once per session; the JSON mapping
             % asks for it with every message that it reads or writes.
@@ -306,6 +307,7 @@ classdef FieldOptions
                     "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
                     "className", {"protogen.descriptor.FieldOptionsCType"; ""; ""; ""; "protogen.descriptor.FieldOptionsJSType"; ""; ""; ""; "protogen.descriptor.FieldOptionsOptionRetention"; "protogen.descriptor.FieldOptionsOptionTargetType"; "protogen.descriptor.FieldOptionsEditionDefault"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.FieldOptionsFeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {"google.protobuf.FieldOptions.CType"; ""; ""; ""; "google.protobuf.FieldOptions.JSType"; ""; ""; ""; "google.protobuf.FieldOptions.OptionRetention"; "google.protobuf.FieldOptions.OptionTargetType"; "google.protobuf.FieldOptions.EditionDefault"; "google.protobuf.FeatureSet"; "google.protobuf.FieldOptions.FeatureSupport"; "google.protobuf.UninterpretedOption"}, ...
+                    "isClosedEnum", {true; false; false; false; true; false; false; false; true; true; false; false; false; false}, ...
                     "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});
                 cached = info;
             end

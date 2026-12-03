@@ -241,8 +241,9 @@ classdef FeatureSet
             %   the MATLAB class and a struct array with one element per
             %   field. A field has the name of the MATLAB struct (name),
             %   which may differ from that of the proto file (protoName)
-            %   and of JSON (jsonName). The JSON mapping works with this
-            %   description.
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
             % The description is built once per session; the JSON mapping
             % asks for it with every message that it reads or writes.
@@ -265,6 +266,7 @@ classdef FeatureSet
                     "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
                     "className", {"protogen.descriptor.FeatureSetFieldPresence"; "protogen.descriptor.FeatureSetEnumType"; "protogen.descriptor.FeatureSetRepeatedFieldEncoding"; "protogen.descriptor.FeatureSetUtf8Validation"; "protogen.descriptor.FeatureSetMessageEncoding"; "protogen.descriptor.FeatureSetJsonFormat"; "protogen.descriptor.FeatureSetEnforceNamingStyle"; "protogen.descriptor.FeatureSetVisibilityFeatureDefaultSymbolVisibility"; "protogen.descriptor.FeatureSetProtoLimitsFeatureEnforceProtoLimits"}, ...
                     "typeName", {"google.protobuf.FeatureSet.FieldPresence"; "google.protobuf.FeatureSet.EnumType"; "google.protobuf.FeatureSet.RepeatedFieldEncoding"; "google.protobuf.FeatureSet.Utf8Validation"; "google.protobuf.FeatureSet.MessageEncoding"; "google.protobuf.FeatureSet.JsonFormat"; "google.protobuf.FeatureSet.EnforceNamingStyle"; "google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility"; "google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits"}, ...
+                    "isClosedEnum", {true; true; true; true; true; true; true; true; true}, ...
                     "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""});
                 cached = info;
             end

@@ -150,7 +150,8 @@ schema does not know, so that they are written back unchanged.
   (packed and expanded, both accepted when reading), `optional`, `required`, `oneof`, maps,
   groups and the delimited message encoding.
 - **Enums:** open and closed. A number that a closed enum does not name is kept as unknown
-  field, as the specification demands.
+  field, as the specification demands. `fromJson` rejects such a number, because JSON has no
+  unknown fields; with `IgnoreUnknownFields` it is left out.
 - **Unknown fields** are preserved. This includes proto2 extensions, which have no fields of
   their own.
 - **JSON:** the complete mapping including the well-known types `Timestamp`, `Duration`,

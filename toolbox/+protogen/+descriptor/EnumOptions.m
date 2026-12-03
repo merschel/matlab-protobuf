@@ -170,8 +170,9 @@ classdef EnumOptions
             %   the MATLAB class and a struct array with one element per
             %   field. A field has the name of the MATLAB struct (name),
             %   which may differ from that of the proto file (protoName)
-            %   and of JSON (jsonName). The JSON mapping works with this
-            %   description.
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
             % The description is built once per session; the JSON mapping
             % asks for it with every message that it reads or writes.
@@ -194,6 +195,7 @@ classdef EnumOptions
                     "valueType", {""; ""; ""; ""; ""}, ...
                     "className", {""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
+                    "isClosedEnum", {false; false; false; false; false}, ...
                     "oneof", {""; ""; ""; ""; ""});
                 cached = info;
             end

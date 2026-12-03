@@ -10,6 +10,9 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
     %   field at its default. A name that the message does not have
     %   throws protobuf:json:unknownField unless ISIGNORINGUNKNOWN is set; a
     %   value that does not fit its field throws protobuf:json:invalidValue.
+    %   So does a number that a closed enum does not name, because JSON has
+    %   no unknown fields to keep it in; with ISIGNORINGUNKNOWN it is left
+    %   out like an unknown enum name.
     %
     %   The well-known types of google.protobuf that have a JSON form of their
     %   own, e.g. Timestamp, are read from that form.
@@ -109,7 +112,7 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         for idxEntry = 1:nEntries
             entries(idxEntry).key = keyValue(node.keys(idxEntry), field.keyType);
             [entries(idxEntry).value, isSkipped(idxEntry)] = singleValue(field.valueType, field.className, ...
-                node.values{idxEntry}, [], isIgnoringUnknown);
+                node.values{idxEntry}, [], isIgnoringUnknown, closedEnumName(field));
         end
         entries = entries(~isSkipped);
         defaultValue = [];
@@ -124,6 +127,13 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         if isstruct(node) && isfield(node, "numbers") ...
                 && ~ismember(field.type, ["message", "string", "bytes", "bool"])
             value = jsonNumbers(node.numbers, field.type);
+            if closedEnumName(field) ~= ""
+                isNamed = namedInClosedEnum(value, field.className, closedEnumName(field), isIgnoringUnknown);
+                value = value(isNamed);
+                if isempty(value)
+                    value = current;
+                end
+            end
             return
         elseif isstruct(node) && isfield(node, "texts") && isIntegerType ...
                 && ~isempty(regexp(node.texts, '^\s*"-?\d+"(\s*,\s*"-?\d+")*\s*$', "once"))
@@ -147,7 +157,7 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
         isSkipped = false(nElements, 1);
         for idxElement = 1:nElements
             [elements{idxElement}, isSkipped(idxElement)] = singleValue(field.type, field.className, ...
-                node{idxElement}, [], isIgnoringUnknown);
+                node{idxElement}, [], isIgnoringUnknown, closedEnumName(field));
         end
         elements = elements(~isSkipped);
         if field.type == "bytes"
@@ -158,14 +168,16 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
             value = vertcat(elements{:});
         end
     else
-        value = singleValue(field.type, field.className, node, current, isIgnoringUnknown);
+        value = singleValue(field.type, field.className, node, current, isIgnoringUnknown, closedEnumName(field));
     end
 end
 
-function [value, isSkipped] = singleValue(type, className, node, current, isIgnoringUnknown)
+function [value, isSkipped] = singleValue(type, className, node, current, isIgnoringUnknown, enumName)
     %SINGLEVALUE  Value of one message or scalar from its parsed JSON value.
-    %   ISSKIPPED is true for an unknown enum name that is ignored: VALUE is
-    %   then CURRENT, and an element of an array or a map is left out.
+    %   ISSKIPPED is true for an unknown enum name or an unnamed number of a
+    %   closed enum that is ignored: VALUE is then CURRENT, and an element of
+    %   an array or a map is left out. ENUMNAME is the proto name of a closed
+    %   enum, "" for all other types.
 
     arguments
         type (1,1) string
@@ -173,6 +185,7 @@ function [value, isSkipped] = singleValue(type, className, node, current, isIgno
         node
         current
         isIgnoringUnknown (1,1) logical
+        enumName (1,1) string
     end
 
     import protogen.runtime.jsonMessageValue
@@ -197,6 +210,42 @@ function [value, isSkipped] = singleValue(type, className, node, current, isIgno
         end
     else
         value = jsonScalarValue(node, type, className);
+    end
+    if enumName ~= "" && ~isSkipped && ~namedInClosedEnum(value, className, enumName, isIgnoringUnknown)
+        value = current;
+        isSkipped = true;
+    end
+end
+
+function name = closedEnumName(field)
+    %CLOSEDENUMNAME  Proto name of the closed enum of a field or of its map values; "" for others.
+
+    arguments
+        field (1,1) struct
+    end
+
+    name = "";
+    if field.isClosedEnum
+        name = field.typeName;
+    end
+end
+
+function isNamed = namedInClosedEnum(numbers, className, enumName, isIgnoringUnknown)
+    %NAMEDINCLOSEDENUM  Mark the numbers that the closed enum names; reject the others.
+    %   An unnamed number throws protobuf:json:invalidValue unless
+    %   ISIGNORINGUNKNOWN is set.
+
+    arguments
+        numbers int32
+        className (1,1) string
+        enumName (1,1) string
+        isIgnoringUnknown (1,1) logical
+    end
+
+    isNamed = ismember(numbers, values(feval(className + ".values")));
+    if ~all(isNamed) && ~isIgnoringUnknown
+        unnamed = numbers(~isNamed);
+        error("protobuf:json:invalidValue", "%d is not a value of the closed enum %s.", unnamed(1), enumName);
     end
 end
 

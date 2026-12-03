@@ -132,8 +132,9 @@ classdef FileDescriptorSet
             %   the MATLAB class and a struct array with one element per
             %   field. A field has the name of the MATLAB struct (name),
             %   which may differ from that of the proto file (protoName)
-            %   and of JSON (jsonName). The JSON mapping works with this
-            %   description.
+            %   and of JSON (jsonName). For a map field, valueType,
+            %   className, typeName and isClosedEnum describe its values.
+            %   The JSON mapping works with this description.
 
             % The description is built once per session; the JSON mapping
             % asks for it with every message that it reads or writes.
@@ -156,6 +157,7 @@ classdef FileDescriptorSet
                     "valueType", {""}, ...
                     "className", {"protogen.descriptor.FileDescriptorProto"}, ...
                     "typeName", {"google.protobuf.FileDescriptorProto"}, ...
+                    "isClosedEnum", {false}, ...
                     "oneof", {""});
                 cached = info;
             end
