@@ -191,6 +191,9 @@ job lets the conformance test runner of protobuf judge the generated code
   the files in `tests/reference`. These were written by the Python library of protocol buffers
   (`tests/tools/make_reference.py`); the generated code must decode them, write the same bytes
   and read the reference JSON.
+- Two tests of `GeneratorTest` are fuzzing: they feed the generated code with reference
+  messages that are changed at random places and with random valid messages. The environment
+  variable `PROTOGEN_FUZZ_ROUNDS` sets the number of inputs for a longer run.
 - `protocRunsPlugin` lets `protoc` run `toolbox/bin/protoc-gen-matlab`, which starts a second
   MATLAB and takes about 15 seconds. On GitHub Actions it is skipped, unless the repository has a
   [batch licensing token](https://www.mathworks.com/support/batch-tokens.html) in the secret
