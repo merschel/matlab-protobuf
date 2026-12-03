@@ -46,7 +46,7 @@ function [numbers, wireTypes, idxStarts, idxEnds, idxTags] = splitFields(bytes)
 
     while idxByte <= nBytes
         idxTag = idxByte;
-        [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
+        [tag, idxByte] = readVarint(bytes, idxByte, nBytes, 5);
         wireType = mod(tag, 8);
         number = floor(tag / 8);
         if number < 1 || number > 536870911
@@ -116,7 +116,7 @@ function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number,
             end
             while true
                 idxInnerTag = idxByte;
-                [tag, idxByte] = readVarint(bytes, idxByte, nBytes);
+                [tag, idxByte] = readVarint(bytes, idxByte, nBytes, 5);
                 innerWireType = mod(tag, 8);
                 innerNumber = floor(tag / 8);
                 if innerWireType == 4
@@ -144,20 +144,24 @@ function [idxStart, idxEnd, idxByte] = skipValue(bytes, idxByte, nBytes, number,
     end
 end
 
-function [value, idxByte] = readVarint(bytes, idxByte, nBytes)
+function [value, idxByte] = readVarint(bytes, idxByte, nBytes, nMax)
     %READVARINT  Read one varint as double and return the index behind it.
     %   Valid tags and lengths stay far below 2^53, so a double holds them
     %   exactly; larger ones are rejected by their callers or as truncated.
+    %   NMAX is the number of bytes that the varint may take: 10 for a value
+    %   of 64 bits, 5 for a tag, which has 32 bits. A tag that is padded to
+    %   more bytes is rejected, as the other implementations do.
 
     arguments
         bytes (1,:) uint8
         idxByte (1,1) double
         nBytes (1,1) double
+        nMax (1,1) double = 10
     end
 
     value = 0;
     weight = 1;
-    for nRead = 1:10
+    for nRead = 1:nMax
         if idxByte > nBytes
             error("protobuf:wire:malformed", "The message ends within a varint.");
         end

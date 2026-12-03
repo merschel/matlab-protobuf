@@ -153,6 +153,13 @@ classdef RuntimeTest < matlab.unittest.TestCase
             tooLong = uint8([128 * ones(1, 10), 1]);
             testCase.verifyError(@() splitFields(tooLong), "protobuf:wire:malformed");
             testCase.verifyError(@() protogen.runtime.decodeVarints(tooLong), "protobuf:wire:malformed");
+            % A tag has 32 bits and thus at most 5 bytes. One that is padded
+            % to more bytes, here field 1 in 9 bytes, is rejected although its
+            % value is valid; padded to 5 bytes, it is read.
+            paddedTag = @(nBytes) uint8([136, 128 * ones(1, nBytes - 2), 0, 7]);
+            testCase.verifyError(@() splitFields(paddedTag(9)), "protobuf:wire:malformed");
+            testCase.verifyError(@() splitFields(paddedTag(6)), "protobuf:wire:malformed");
+            testCase.verifyEqual(splitFields(paddedTag(5)), 1);
             testCase.verifyEqual(protogen.runtime.decodeVarints(uint8([255 * ones(1, 9), 1])), intmax("uint64"));
         end
 
