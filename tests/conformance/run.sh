@@ -57,6 +57,8 @@ fetch() {
 # The runner is part of the sources of protobuf. Its two dependencies are
 # unpacked next to it in the versions that these sources name, so that cmake
 # neither clones them nor takes other versions that happen to be installed.
+# The protoc of the tests has the version of the sources and generates the C++
+# code of the test messages, so that protoc itself need not be built.
 build_runner() {
     local abseil jsoncpp
     fetch "https://github.com/protocolbuffers/protobuf/releases/download/v$VERSION/protobuf-$VERSION.tar.gz" \
@@ -69,11 +71,13 @@ build_runner() {
         "jsoncpp-$jsoncpp.tar.gz" "$BUILD/deps"
     cmake -S "$SOURCES" -B "$BUILD/cmake-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 \
         -Dprotobuf_BUILD_CONFORMANCE=ON -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_EXAMPLES=OFF \
-        -Dprotobuf_WITH_ZLIB=OFF \
+        -Dprotobuf_WITH_ZLIB=OFF -Dprotobuf_BUILD_LIBUPB=OFF -DWITH_PROTOC="$PROTOC" \
         -Dprotobuf_FORCE_FETCH_DEPENDENCIES=ON -DABSL_PROPAGATE_CXX_STD=ON \
         -DFETCHCONTENT_SOURCE_DIR_ABSL="$BUILD/deps/abseil-cpp-$abseil" \
         -DFETCHCONTENT_SOURCE_DIR_JSONCPP="$BUILD/deps/jsoncpp-$jsoncpp"
-    cmake --build "$BUILD/cmake-build" --target conformance_test_runner --parallel
+    # One compiler per processor: without a number, cmake starts all of them at
+    # once, which takes more memory than a runner of the CI has.
+    cmake --build "$BUILD/cmake-build" --target conformance_test_runner --parallel "$(getconf _NPROCESSORS_ONLN)"
 }
 
 # The requests are appended by testee.py, so the file must not exist before.
