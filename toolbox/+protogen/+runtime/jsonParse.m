@@ -119,9 +119,6 @@ function tree = jsonParse(text)
 
         function [value, idxNext] = parseValue(idxToken)
             %PARSEVALUE  Value that starts at a token, and the token behind it.
-            if idxToken > nTokens
-                error("protobuf:json:malformed", "The JSON text ends unexpectedly.");
-            end
             switch firstChars(idxToken)
                 case '{'
                     [value, idxNext] = parseObject(idxToken);
