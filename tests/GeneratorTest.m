@@ -647,6 +647,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() fromJson("{""fString"": ""\q""}"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""fString"": ""a" + char(9) + "b""}"), "protobuf:json:malformed");
             testCase.verifyError(@() fromJson("{""fInt64"": 1.5e0}"), "protobuf:json:invalidValue");
+            % A field named twice, by the same name or by JSON and proto name.
+            testCase.verifyError(@() fromJson("{""fInt32"": 1, ""fInt32"": 2}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fInt32"": 1, ""f_int32"": 2}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""fInt32"": null, ""fInt32"": 2}"), "protobuf:json:invalidValue");
             % The error names what arrived.
             try
                 fromJson("{""fInt32"": [1, 2]}");

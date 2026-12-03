@@ -5,8 +5,9 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
     %   NODE, a value of jsonParse, to a struct of the generated message class
     %   CLASSNAME.
     %
-    %   Names may be the JSON names or the names of the proto file. null
-    %   leaves a field at its default. A name that the message does not have
+    %   Names may be the JSON names or the names of the proto file; a field
+    %   that is named twice throws protobuf:json:invalidValue. null leaves a
+    %   field at its default. A name that the message does not have
     %   throws protobuf:json:unknownField unless ISIGNORINGUNKNOWN is set; a
     %   value that does not fit its field throws protobuf:json:invalidValue.
     %
@@ -48,6 +49,7 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
     end
     nMembers = numel(node.keys);
     seenOneofs = strings(nMembers, 1);
+    isSeen = false(numel(fields), 1);
     for idxMember = 1:nMembers
         key = node.keys(idxMember);
         idxField = find(jsonNames == key | protoNames == key, 1);
@@ -58,6 +60,13 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
             error("protobuf:json:unknownField", "The message %s has no field ""%s"".", info.fullName, key);
         end
         field = fields(idxField);
+        % A field named twice, also by its JSON name and its proto name,
+        % would let readers disagree on which value counts.
+        if isSeen(idxField)
+            error("protobuf:json:invalidValue", "The field %s of %s is named more than once.", ...
+                field.protoName, info.fullName);
+        end
+        isSeen(idxField) = true;
         value = node.values{idxMember};
         % null means "not set", except for the types that can hold a null.
         canHoldNull = field.typeName == "google.protobuf.Value" || field.typeName == "google.protobuf.NullValue";
