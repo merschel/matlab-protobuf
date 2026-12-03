@@ -40,6 +40,7 @@ tests/
   tools/make_reference.py
   interop/            optional tests against the protobuf libraries of twelve languages
   conformance/        run of the conformance test runner of protobuf, a job of its own in the CI
+  schemas/            optional run of the generator over public collections of proto files
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b, conformance tests
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
@@ -160,6 +161,14 @@ MATLAB cannot read its standard input, so the requests of the runner are recorde
 steps. `failure_list.txt` names the tests that are known to fail. The runner reports every other
 failure, and also a test of the list that passes: remove its line after a fix. The job calls
 the same MATLAB functions as the step `matlab` of `run.sh`; keep the two in step.
+
+**Public schemas.** `tests/schemas/run.sh all` downloads the proto files that ship with protobuf,
+those of OpenTelemetry and a part of googleapis, about 220 files, and lets the generator
+translate them; the Code Analyzer then checks the generated code, and every class is tried once.
+Neither `buildtool` nor the CI runs this. Run it after a change of `collectTypes`,
+`validateNames`, `describeFields` or an emitter; `tests/schemas/README.md` has the last result.
+The files that are rejected all have a nested type whose joined class name exceeds the 63
+characters of MATLAB, a field name of that length, or no package.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.
