@@ -89,7 +89,9 @@ only as `protogen.runtime.<name>` (in `import` lines), never by another spelling
 occurrences of each field by number and wire type together (`tagValues == T`) instead of looping
 over the wire, so repeated fields are decoded in one vectorized call. An occurrence with another
 wire type is an unknown field. Embedded messages are decoded with `decode(bytes, nLevels + 1)`;
-beyond 100 levels `decode` throws, like `splitFields` for groups. Unset fields with presence are `[]`. Every message has the
+beyond 100 levels `decode` throws, like `splitFields` for groups. The occurrences of a singular
+message field are parts of one message: `decode` gets their bytes one after the other
+(`gatherBytes`), which merges them; in a oneof only the parts since another member count. Unset fields with presence are `[]`. Every message has the
 field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
 
 A schema may hold any text (`json_name`, default values, file names). The emitters write such
@@ -205,6 +207,6 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 ## Not supported (do not assume it works)
 
 gRPC or any transport, access to proto2 extensions by name, custom options (including the JSON
-name of enum values of edition 2026), merging of repeated occurrences of a singular message,
+name of enum values of edition 2026),
 proto2 default values at runtime (an unset field is `[]`), keeping invalid UTF-8 of proto2
 `string` fields (it becomes U+FFFD; proto3 and editions reject it, see `readText`).

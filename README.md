@@ -154,6 +154,8 @@ schema does not know, so that they are written back unchanged.
   unknown fields; with `IgnoreUnknownFields` it is left out.
 - **Unknown fields** are preserved. This includes proto2 extensions, which have no fields of
   their own.
+- **Merging:** an embedded message that arrives in several parts is merged, so two encoded
+  messages written one after the other read as one.
 - **JSON:** the complete mapping including the well-known types `Timestamp`, `Duration`,
   `FieldMask`, `Struct`, `Value`, `ListValue`, `Any` and the wrappers.
 - **Services:** described by a class per service; no transport.
@@ -164,7 +166,6 @@ Not supported:
 - access to proto2 extensions by name (they survive as unknown fields)
 - default values of proto2 fields: an unset field is `[]`; the help text of the class shows the
   default of the schema
-- several occurrences of a singular embedded message are not merged; the last one counts
 - bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
   the message is read, because a MATLAB string cannot keep them; proto3 and editions files
   reject such a message, as their specification demands

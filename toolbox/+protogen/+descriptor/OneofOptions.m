@@ -38,6 +38,7 @@ classdef OneofOptions
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.splitFields
 
             % Without a limit, deeply nested messages would exhaust the stack of MATLAB.
@@ -50,9 +51,11 @@ classdef OneofOptions
             % occurrence with another wire type is unknown, like another number.
             tagValues = numbers * 8 + wireTypes;
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [10 7994]));
-            idxField = find(tagValues == 10, 1, "last");
-            if ~isempty(idxField)
-                message.features = protogen.descriptor.FeatureSet.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 10);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.features = protogen.descriptor.FeatureSet.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);

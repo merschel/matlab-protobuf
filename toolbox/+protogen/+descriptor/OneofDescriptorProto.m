@@ -38,6 +38,7 @@ classdef OneofDescriptorProto
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -55,9 +56,11 @@ classdef OneofDescriptorProto
             if ~isempty(idxField)
                 message.name = readScalar(message.name, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
-            idxField = find(tagValues == 18, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.OneofOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 18);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.OneofOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
         end
 

@@ -40,6 +40,7 @@ classdef DescriptorProtoExtensionRange
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -61,9 +62,11 @@ classdef DescriptorProtoExtensionRange
             if ~isempty(idxField)
                 message.end_ = readScalar(message.end_, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
-            idxField = find(tagValues == 26, 1, "last");
-            if ~isempty(idxField)
-                message.options = protogen.descriptor.ExtensionRangeOptions.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+            idxParts = find(tagValues == 26);
+            if ~isempty(idxParts)
+                % Several occurrences are parts of one message. Decoding their
+                % bytes one after the other merges them.
+                message.options = protogen.descriptor.ExtensionRangeOptions.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
         end
 

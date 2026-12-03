@@ -293,9 +293,11 @@ function lines = decodeField(field, unknown)
             ];
     elseif field.isMessage
         lines = [
-            "idxField = find(" + tagValueTest(field) + ", 1, ""last"");"
-            "if ~isempty(idxField)"
-            "    " + target + " = " + field.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);"
+            "idxParts = find(" + tagValueTest(field) + ");"
+            "if ~isempty(idxParts)"
+            "    % Several occurrences are parts of one message. Decoding their"
+            "    % bytes one after the other merges them."
+            "    " + target + " = " + field.className + ".decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);"
             "end"
             ];
     else
@@ -331,6 +333,9 @@ end
 
 function lines = decodeOneof(members, unknown)
     %DECODEONEOF  Code that reads the members of a oneof; the last one on the wire wins.
+    %   A member that is a message may arrive in several parts. They are
+    %   merged as long as no other member of the oneof comes between them,
+    %   which would have replaced the message.
 
     arguments
         members (:,1) struct
@@ -343,15 +348,30 @@ function lines = decodeOneof(members, unknown)
         member = members(idxMember);
         target = "message." + member.name;
         if member.isMessage
-            body = target + " = " + member.className + ".decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);";
+            body = [
+                "% The occurrences since another member was set are parts of one message."
+                "idxParts = idxMembers(find([true; numbers(idxMembers) ~= " + member.number + "], 1, ""last""):end);"
+                target + " = " + member.className + ".decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);"
+                ];
         else
             body = readScalarCode(member, target, "[]", unknown);
         end
         cases{idxMember} = ["    case " + member.number; indent(body, 8)];
     end
+    if any([members.isMessage])
+        selection = [
+            "idxMembers = find(ismember(tagValues, " + tagValueList(members) + "));"
+            "if ~isempty(idxMembers)"
+            "    idxField = idxMembers(end);"
+            ];
+    else
+        selection = [
+            "idxField = find(ismember(tagValues, " + tagValueList(members) + "), 1, ""last"");"
+            "if ~isempty(idxField)"
+            ];
+    end
     lines = [
-        "idxField = find(ismember(tagValues, " + tagValueList(members) + "), 1, ""last"");"
-        "if ~isempty(idxField)"
+        selection
         "    switch numbers(idxField)"
         indent(vertcat(cases{:}), 4)
         "    end"

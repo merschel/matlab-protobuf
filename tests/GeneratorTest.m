@@ -269,6 +269,50 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEmpty(message.c_string);
         end
 
+        function partsOfMessageFieldAreMerged(testCase)
+            % A message field may arrive in several parts, e.g. when two
+            % encoded messages are written one after the other. A scalar of a
+            % later part replaces that of an earlier one, repeated fields
+            % are appended.
+            encode = @demo.alltypes.AllTypes.encode;
+            first = encode(struct("f_nested", struct("id", 1, "children", struct("id", 10))));
+            second = encode(struct("f_nested", struct("label", "x", "children", struct("id", 20))));
+
+            message = demo.alltypes.AllTypes.decode([first, encode(struct("f_int32", 7)), second]);
+
+            testCase.verifyEqual(message.f_nested.id, int32(1));
+            testCase.verifyEqual(message.f_nested.label, "x");
+            testCase.verifyEqual([message.f_nested.children.id], int32([10 20]));
+            testCase.verifyEqual(message.f_int32, int32(7));
+            % The same holds for a message that is written as a group: field 7
+            % of Legacy with its fields 1 (x) and 2 (y) as doubles.
+            id = protogen.runtime.writeScalar(uint8(10), "a", "string");
+            group = @(tag, number) [uint8(59), protogen.runtime.writeScalar(uint8(tag), number, "double"), uint8(60)];
+            legacy = demo.legacy.Legacy.decode([id, group(9, 1.5), group(17, 2.5)]);
+            testCase.verifyEqual([legacy.position.x, legacy.position.y], [1.5, 2.5]);
+        end
+
+        function oneofMessageIsMergedUntilOtherMember(testCase)
+            encode = @demo.alltypes.AllTypes.encode;
+            decode = @demo.alltypes.AllTypes.decode;
+            first = encode(struct("c_nested", struct("id", 1)));
+            second = encode(struct("c_nested", struct("label", "x")));
+            other = encode(struct("c_uint32", 5));
+
+            merged = decode([first, second]);
+            replaced = decode([first, other, second]);
+            last = decode([first, second, other]);
+
+            testCase.verifyEqual(merged.c_nested.id, int32(1));
+            testCase.verifyEqual(merged.c_nested.label, "x");
+            % Another member in between clears the message that was there.
+            testCase.verifyEqual(replaced.c_nested.id, int32(0));
+            testCase.verifyEqual(replaced.c_nested.label, "x");
+            testCase.verifyEmpty(replaced.c_uint32);
+            testCase.verifyEmpty(last.c_nested);
+            testCase.verifyEqual(last.c_uint32, uint32(5));
+        end
+
         function acceptsUnpackedAndPackedMixed(testCase)
             % Field 33 (r_int32): one unpacked value, a packed run, one unpacked value.
             bytes = [protogen.runtime.writeScalar(uint8([136 2]), 1, "int32"), ...
