@@ -1,0 +1,7 @@
+# Special floating-point values: NaN, infinities, negative zero (which is not
+# the default and must be written), the smallest numbers, and float values
+# that a double cannot print in few digits.
+f_double: -0.0
+f_float: 0.1
+r_double: [nan, inf, -inf, -0.0, 0.0, 4.9e-324, 2.2250738585072014e-308, 1.7976931348623157e308, 0.1, -1e-300]
+r_float: [nan, inf, -inf, -0.0, 1.4e-45, 1.17549435e-38, 3.4028235e38, 0.1, 16777217]

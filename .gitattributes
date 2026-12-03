@@ -1,2 +1,7 @@
 # cmd reads labels reliably only with Windows line ends.
 *.cmd text eol=crlf
+
+# The interop tests hold programs in twelve languages; they do not make this a
+# project in these languages. The MATLAB part counts as usual.
+tests/interop/** linguist-vendored
+tests/interop/matlab/** -linguist-vendored

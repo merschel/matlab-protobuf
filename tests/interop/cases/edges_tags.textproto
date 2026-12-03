@@ -1,0 +1,10 @@
+# Tags of one to five bytes, up to the largest field number 536870911.
+f1: 1
+f15: 15
+f16: 16
+f2047: 2047
+f2048: 2048
+f262143: 262143
+f262144: 262144
+f33554432: 33554432
+f_max: -1

@@ -1,0 +1,6 @@
+# The fields of a group in reverse order (Legacy).
+0a 01 67                           # id = "g"
+3b                                 # Position {
+11 00 00 00 00 00 00 f0 3f         #   y = 1.0
+09 00 00 00 00 00 00 00 40         #   x = 2.0
+3c                                 # }

@@ -1,0 +1,7 @@
+# Groups: a required field in a group, empty groups, a group in a nested message.
+id: "groups"
+Position { x: -0.0 y: nan }
+Step { }
+Step { name: "" }
+Step { name: "third" }
+child { id: "c" Position { x: 1e-300 } Step { name: "inner" } child { id: "cc" } }

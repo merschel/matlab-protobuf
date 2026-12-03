@@ -1,0 +1,4 @@
+# Varints and tags that use more bytes than needed (AllTypes).
+18 81 80 80 80 80 80 80 80 80 00   # f_int32 = 1 in ten bytes
+a8 00 03                           # f_uint32 = 3 behind a tag of two bytes
+38 81 80 80 80 00                  # f_sint32 = -1 (zigzag 1) in six bytes

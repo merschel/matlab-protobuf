@@ -1,0 +1,5 @@
+# Open enums of proto3 keep numbers that they do not name.
+f_color: 77
+f_mode: MODE_SLOW
+r_color: [1, 99, -5, 0]
+c_color: 1000

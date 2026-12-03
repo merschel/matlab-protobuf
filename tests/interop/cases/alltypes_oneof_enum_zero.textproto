@@ -1,0 +1,2 @@
+# An enum member of a oneof at its default value is set.
+c_color: COLOR_UNSPECIFIED

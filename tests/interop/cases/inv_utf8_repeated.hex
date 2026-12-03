@@ -1,0 +1,2 @@
+# A repeated proto3 string with a broken two-byte sequence (AllTypes).
+e2 02 02 c3 28

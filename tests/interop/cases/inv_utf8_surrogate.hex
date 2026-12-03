@@ -1,0 +1,2 @@
+# Half a surrogate pair encoded as UTF-8, which UTF-8 forbids (AllTypes).
+72 03 ed a0 80

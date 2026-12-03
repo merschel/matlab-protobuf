@@ -1,0 +1,22 @@
+# The smallest value of every scalar type; false and "" are the defaults of
+# proto3 and are therefore not written.
+f_double: -1.7976931348623157e308
+f_float: -3.4028235e38
+f_int32: -2147483648
+f_int64: -9223372036854775808
+f_uint32: 1
+f_uint64: 1
+f_sint32: -2147483648
+f_sint64: -9223372036854775808
+f_fixed32: 1
+f_fixed64: 1
+f_sfixed32: -2147483648
+f_sfixed64: -9223372036854775808
+f_mode: MODE_SLOW
+r_int32: [-2147483648, -1, 0]
+r_int64: [-9223372036854775808, -1]
+r_sint32: [-2147483648, -1]
+r_sint64: [-9223372036854775808, -1]
+r_sfixed32: [-2147483648]
+r_sfixed64: [-9223372036854775808]
+r_unpacked: [-2147483648, -1]

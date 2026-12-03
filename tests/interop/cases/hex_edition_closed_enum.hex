@@ -1,0 +1,4 @@
+# A closed enum of edition 2023 with a number it does not name (Modern).
+1a 00                              # needed = ""
+48 07                              # shape = 7, not a Shape
+50 07                              # open_shape = 7, an open enum keeps it

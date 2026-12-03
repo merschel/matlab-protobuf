@@ -1,0 +1,10 @@
+# A Newer message, read and written by programs that only know Older: all
+# fields but id are unknown to them and must survive.
+id: 5
+v_varint: 18446744073709551615
+v_fixed64: 1
+v_text: "unknown"
+v_fixed32: 4294967295
+v_packed: [-1, 0, 1]
+v_child { id: 6 v_text: "deeper" }
+v_double: -0.0

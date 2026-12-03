@@ -1,0 +1,14 @@
+{
+  "name": "matlab-protobuf-interop-typescript",
+  "private": true,
+  "type": "module",
+  "description": "Interop program of protobuf-es for the tests of matlab-protobuf.",
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0"
+  },
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "typescript": "7.0.2",
+    "@types/node": "24.19.4"
+  }
+}

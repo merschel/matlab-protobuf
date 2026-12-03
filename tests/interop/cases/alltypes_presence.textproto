@@ -1,0 +1,4 @@
+# Optional fields at their default value are set and must be written.
+o_int32: 0
+o_string: ""
+o_bool: false

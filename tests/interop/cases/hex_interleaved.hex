@@ -1,0 +1,8 @@
+# Fields in any order, repeated fields spread out, the last singular value wins (AllTypes).
+18 01                              # f_int32 = 1
+88 02 01                           # r_int32 += 1, unpacked
+72 01 61                           # f_string = "a"
+88 02 02                           # r_int32 += 2, unpacked
+18 02                              # f_int32 = 2, replaces 1
+8a 02 02 03 04                     # r_int32 += 3, 4, packed
+72 00                              # f_string = "", replaces "a"

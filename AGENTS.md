@@ -37,6 +37,7 @@ tests/
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
+  interop/            optional tests against the protobuf libraries of twelve languages
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
@@ -127,6 +128,16 @@ changing that file also changes the version in the CI; the checksums of the new 
 belong into `.github/protoc-sha256.txt`, else the download is rejected. The workflow names the
 actions by commit; `.github/dependabot.yml` proposes newer ones. The tests must keep running with R2022b:
 no test fixtures or functions that are newer.
+
+**Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
+of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in
+both directions, binary and JSON, with 108 cases that include many edge cases and invalid
+inputs. The tests are optional: neither `buildtool` nor the CI runs them, because they need all
+twelve toolchains. Run them with `tests/interop/run.sh all` after a change of the wire format,
+of JSON or of `describeFields`, and compare the result tables of `tests/interop/summarize.py`
+with the previous run; `tests/interop/README.md` explains the procedure. The MATLAB part
+(`tests/interop/matlab/+interop`) follows the style rules of this file like any other code. A
+new case goes into `tests/interop/cases/manifest.tsv`; the test classes do not use them.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.

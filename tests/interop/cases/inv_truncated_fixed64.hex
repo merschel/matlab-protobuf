@@ -1,0 +1,2 @@
+# A 64-bit value with four bytes (AllTypes).
+09 00 00 00 00                     # f_double

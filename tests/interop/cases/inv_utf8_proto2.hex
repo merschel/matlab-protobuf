@@ -1,0 +1,2 @@
+# Invalid UTF-8 in a proto2 string, which proto2 does not check (Legacy).
+0a 01 ff                           # id

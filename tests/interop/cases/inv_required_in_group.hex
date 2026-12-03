@@ -1,0 +1,3 @@
+# A group without its required field x (Legacy).
+0a 01 61                           # id = "a"
+3b 11 00 00 00 00 00 00 f0 3f 3c   # Position { y = 1.0 }

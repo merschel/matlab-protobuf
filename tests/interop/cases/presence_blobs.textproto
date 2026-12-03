@@ -1,0 +1,4 @@
+# Required and optional bytes fields and a oneof member, all set and empty.
+data: ""
+extra: ""
+chosen: ""
