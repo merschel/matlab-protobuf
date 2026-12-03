@@ -7,8 +7,8 @@ function texts = jsonScalarText(elements, type, className, typeName)
     %
     %     32-bit integers  numbers
     %     64-bit integers  strings, because JSON numbers lose digits elsewhere
-    %     floats           numbers that read back unchanged; "NaN", "Infinity"
-    %                      and "-Infinity" as strings
+    %     floats           numbers that read back unchanged, -0 as -0.0;
+    %                      "NaN", "Infinity" and "-Infinity" as strings
     %     bool             true or false
     %     string           string
     %     bytes            base64 string; ELEMENTS is a uint8 array (one value)
@@ -74,26 +74,28 @@ function texts = jsonScalarText(elements, type, className, typeName)
             texts = compose("%.15g", elements);
             isInexact = double(texts) ~= elements;
             texts(isInexact) = compose("%.17g", elements(isInexact));
-            texts = nonFinite(texts, elements);
+            texts = specialValues(texts, elements);
         case "float"
             elements = single(elements(:));
             texts = compose("%.7g", elements);
             isInexact = single(double(texts)) ~= elements;
             texts(isInexact) = compose("%.9g", elements(isInexact));
-            texts = nonFinite(texts, elements);
+            texts = specialValues(texts, elements);
         otherwise
             error("protobuf:runtime:unknownType", "Unknown scalar field type ""%s"".", type);
     end
 end
 
-function texts = nonFinite(texts, elements)
-    %NONFINITE  Replace the text of NaN and infinite values by their JSON strings.
+function texts = specialValues(texts, elements)
+    %SPECIALVALUES  Replace the text of -0, NaN and infinite values by their JSON form.
 
     arguments
         texts (:,1) string
         elements (:,1)
     end
 
+    % -0 looks like an integer, and several libraries read the integer -0 as 0.
+    texts(texts == "-0") = "-0.0";
     texts(isnan(elements)) = """NaN""";
     texts(elements == Inf) = """Infinity""";
     texts(elements == -Inf) = """-Infinity""";

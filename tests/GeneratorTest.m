@@ -212,6 +212,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
             text = demo.alltypes.AllTypes.toJson(message);
 
             testCase.verifyEqual(bytes, uint8([9 0 0 0 0 0 0 0 128, 21 0 0 0 128]));
+            % -0 would look like an integer, which Python, Java and PHP read as 0.
+            testCase.verifyEqual(text, "{""fDouble"":-0.0,""fFloat"":-0.0}");
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_double", [-0; 0; -1.5])), ...
+                "{""rDouble"":[-0.0,0,-1.5]}");
             decoded = demo.alltypes.AllTypes.decode(bytes);
             testCase.verifyEqual(1 ./ [decoded.f_double, double(decoded.f_float)], [-Inf, -Inf]);
             fromText = demo.alltypes.AllTypes.fromJson(text);
