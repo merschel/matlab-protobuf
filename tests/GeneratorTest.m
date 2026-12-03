@@ -578,6 +578,36 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 + """anyDuration"":{""@type"":""type.googleapis.com/google.protobuf.Duration"",""value"":""2s""}}");
         end
 
+        function wellKnownTypesAreCheckedWhenWritten(testCase)
+            toJson = @demo.wellknown.WellKnown.toJson;
+            message = demo.wellknown.WellKnown.new();
+            % Values without a JSON form: times outside of the years 0001 to
+            % 9999, nanoseconds beyond a second, durations of more than 10000
+            % years or with two signs, numbers that are not finite, and a
+            % packed message whose type the Any does not name.
+            invalid = {
+                "time", struct("seconds", 253402300800)
+                "time", struct("seconds", -62135596801)
+                "time", struct("nanos", -1)
+                "time", struct("nanos", 1000000000)
+                "duration", struct("seconds", 315576000001)
+                "duration", struct("seconds", 1, "nanos", -1)
+                "duration", struct("nanos", 1000000000)
+                "value", struct("number_value", NaN)
+                "value", struct("number_value", -Inf)
+                "any_item", struct("value", uint8([8 1]))
+                };
+
+            for idxCase = 1:size(invalid, 1)
+                broken = message;
+                broken.(invalid{idxCase, 1}) = invalid{idxCase, 2};
+                testCase.verifyError(@() toJson(broken), "protobuf:json:invalidValue", ...
+                    jsonencode(invalid{idxCase, 2}) + " was written as " + invalid{idxCase, 1} + ".");
+            end
+            message.any_item = struct("type_url", "type.googleapis.com/demo.Missing");
+            testCase.verifyError(@() toJson(message), "protobuf:json:unknownType");
+        end
+
         function fieldMaskMustReadBackUnchanged(testCase)
             % fooBar would be written as fooBar and read back as foo_bar.
             message = demo.wellknown.WellKnown.new();
