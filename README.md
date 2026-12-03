@@ -180,6 +180,12 @@ Not supported:
   (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
   an extension of the type `string` is not checked for valid UTF-8. The three conformance tests
   of protobuf that fail do so for this reason (`tests/conformance/failure_list.txt`).
+- **Long names of nested types.** A nested message or enum becomes a class whose name joins the
+  names of all enclosing messages, e.g. `OuterInner` for `Outer.Inner`. If that name exceeds the
+  63 characters that MATLAB allows, `protogen.generate` rejects the file with
+  `protogen:generate:invalidName`, and with it every file that imports it. This happens with
+  real schemas: `google/api/metric.proto` of the Google APIs has such a type. The same limit
+  holds for the name of a field.
 - **`protoc --matlab_out` on Windows is untested.** The script `toolbox/bin/protoc-gen-matlab.cmd`,
   which `protoc` starts there, has never been run. `protogen.generate` itself is tested on
   Windows.
