@@ -197,6 +197,11 @@ classdef RuntimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(protogen.runtime.jsonParse(arrays(1)), cell(0, 1));
             testCase.verifyClass(protogen.runtime.jsonParse(arrays(100)), "cell");
             testCase.verifyError(@() protogen.runtime.jsonParse(arrays(101)), "protobuf:json:malformed");
+            % An array that is the value of a member does not count, so that
+            % the limit applies to messages, also in repeated fields.
+            members = @(nLevels) string([repmat('{"a":[', 1, nLevels), repmat(']}', 1, nLevels)]);
+            testCase.verifyClass(protogen.runtime.jsonParse(members(100)), "struct");
+            testCase.verifyError(@() protogen.runtime.jsonParse(members(101)), "protobuf:json:malformed");
             % 536870911 is the largest field number; the next one and a tag
             % beyond 2^53, which a double cannot hold, are rejected.
             testCase.verifyEqual(splitFields(uint8([248 255 255 255 15 1])), 536870911);

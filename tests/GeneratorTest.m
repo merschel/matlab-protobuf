@@ -640,6 +640,32 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function jsonNestingCountsMessages(testCase)
+            % A message in a repeated field takes two brackets, [ and {. The
+            % limit of 100 levels counts messages, as other libraries do.
+            message = demo.alltypes.AllTypes.new();
+            message.f_nested = nestedMessages(99);
+            tooDeep = demo.alltypes.AllTypes.new();
+            tooDeep.f_nested = nestedMessages(100);
+
+            text = demo.alltypes.AllTypes.toJson(message);
+
+            testCase.verifyEqual(demo.alltypes.AllTypes.fromJson(text), message);
+            testCase.verifyError(@() demo.alltypes.AllTypes.fromJson(demo.alltypes.AllTypes.toJson(tooDeep)), ...
+                "protobuf:json:malformed");
+
+            function nested = nestedMessages(nLevels)
+                nested = demo.alltypes.AllTypesNested.new();
+                nested.id = int32(nLevels);
+                for idxLevel = nLevels - 1:-1:1
+                    outer = demo.alltypes.AllTypesNested.new();
+                    outer.id = int32(idxLevel);
+                    outer.children = nested;
+                    nested = outer;
+                end
+            end
+        end
+
         function jsonKnowsProtoNameOfRenamedField(testCase)
             % The field end of the proto file is end_ in MATLAB and finish in
             % JSON. JSON may use the JSON name or the proto name, nothing else.

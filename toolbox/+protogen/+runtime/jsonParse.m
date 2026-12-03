@@ -77,11 +77,6 @@ function tree = jsonParse(text)
     % Nesting level of every token: brackets carry the level of their content.
     levels = cumsum(isOpen) - cumsum(isClose);
     levels(isClose) = levels(isClose) + 1;
-    % The limit of other implementations. Without one, deeply nested arrays
-    % would exhaust the stack of MATLAB in the recursive functions below.
-    if any(levels > 100)
-        error("protobuf:json:malformed", "The JSON text is nested deeper than 100 levels.");
-    end
 
     % On one level, opening and closing brackets alternate, so the k-th opening
     % bracket of a level belongs to the k-th closing one.
@@ -94,6 +89,20 @@ function tree = jsonParse(text)
     [~, orderCloses] = sort(levels(idxCloses));
     idxMatching = zeros(1, nTokens);
     idxMatching(idxOpens(orderOpens)) = idxCloses(orderCloses);
+    % Other implementations stop at 100 nested messages. A message in a
+    % repeated field takes two brackets, so an array that is the value of a
+    % member does not count. Without a limit, deeply nested arrays would
+    % exhaust the stack of MATLAB in the recursive functions below; an
+    % array that does not count lies directly in an object that does, so
+    % the recursion stays below 200 levels.
+    isMemberArray = firstChars == '[' & [false, firstChars(1:end-1) == ':'];
+    idxCounted = find(isOpen & ~isMemberArray);
+    steps = zeros(1, nTokens);
+    steps(idxCounted) = 1;
+    steps(idxMatching(idxCounted)) = -1;
+    if any(cumsum(steps) > 100)
+        error("protobuf:json:malformed", "The JSON text is nested deeper than 100 levels.");
+    end
     % Running number of tokens that are neither a number nor a comma, to
     % recognize arrays that only hold numbers.
     nOthers = cumsum(~(isNumber | isComma));
