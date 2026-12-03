@@ -863,6 +863,27 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function fileWithoutMessagesGetsEmptyRegistry(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            % A file may hold only enums, or no type at all.
+            writelines(["syntax = ""proto3"";"; "package onlyenum;"; "enum Kind { KIND_UNSPECIFIED = 0; }"], ...
+                fullfile(folder, "onlyenum.proto"));
+            writelines(["syntax = ""proto3"";"; "package notypes;"], fullfile(folder, "notypes.proto"));
+
+            protogen.generate(fullfile(folder, "onlyenum.proto"), OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            written = protogen.generate(fullfile(folder, "notypes.proto"), OutputFolder=outputFolder, ...
+                Protoc=testCase.Protoc);
+            testCase.applyFixture(PathFixture(outputFolder));
+
+            testCase.verifyEqual(onlyenum.Kind.toName(int32(0)), "KIND_UNSPECIFIED");
+            testCase.verifyEqual(numEntries(onlyenum.runtime.typeRegistry()), 0);
+            testCase.verifyTrue(all(startsWith(written, fullfile(outputFolder, "+notypes", "+runtime"))));
+            testCase.verifyEqual(numEntries(notypes.runtime.typeRegistry()), 0);
+        end
+
         function textsOfSchemaAreEscaped(testCase)
             % A schema may hold any text as JSON name or default value. A
             % quote or a line break in it must not end the string literal or
