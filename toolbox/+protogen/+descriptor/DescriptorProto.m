@@ -108,10 +108,10 @@ classdef DescriptorProto
             idxItems = find(tagValues == 42);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.DescriptorProtoExtensionRange.new(), nItems, 1);
+                items = repmat(protogen.descriptor.DescriptorProto.ExtensionRange.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProtoExtensionRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.DescriptorProto.ExtensionRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.extension_range = items;
             end
@@ -144,10 +144,10 @@ classdef DescriptorProto
             idxItems = find(tagValues == 74);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.DescriptorProtoReservedRange.new(), nItems, 1);
+                items = repmat(protogen.descriptor.DescriptorProto.ReservedRange.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.DescriptorProtoReservedRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.DescriptorProto.ReservedRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.reserved_range = items;
             end
@@ -209,7 +209,7 @@ classdef DescriptorProto
             nItems = numel(message.extension_range);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(42), protogen.descriptor.DescriptorProtoExtensionRange.encode(message.extension_range(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(42), protogen.descriptor.DescriptorProto.ExtensionRange.encode(message.extension_range(idxItem)));
             end
             parts{5} = [itemParts{:}];
             nItems = numel(message.extension);
@@ -230,7 +230,7 @@ classdef DescriptorProto
             nItems = numel(message.reserved_range);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(74), protogen.descriptor.DescriptorProtoReservedRange.encode(message.reserved_range(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(74), protogen.descriptor.DescriptorProto.ReservedRange.encode(message.reserved_range(idxItem)));
             end
             parts{9} = [itemParts{:}];
             parts{10} = writeRepeated(uint8(82), message.reserved_name, "string");
@@ -310,7 +310,7 @@ classdef DescriptorProto
                     "isMap", {false; false; false; false; false; false; false; false; false; false; false}, ...
                     "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
                     "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                    "className", {""; "protogen.descriptor.FieldDescriptorProto"; "protogen.descriptor.DescriptorProto"; "protogen.descriptor.EnumDescriptorProto"; "protogen.descriptor.DescriptorProtoExtensionRange"; "protogen.descriptor.FieldDescriptorProto"; "protogen.descriptor.MessageOptions"; "protogen.descriptor.OneofDescriptorProto"; "protogen.descriptor.DescriptorProtoReservedRange"; ""; "protogen.descriptor.SymbolVisibility"}, ...
+                    "className", {""; "protogen.descriptor.FieldDescriptorProto"; "protogen.descriptor.DescriptorProto"; "protogen.descriptor.EnumDescriptorProto"; "protogen.descriptor.DescriptorProto.ExtensionRange"; "protogen.descriptor.FieldDescriptorProto"; "protogen.descriptor.MessageOptions"; "protogen.descriptor.OneofDescriptorProto"; "protogen.descriptor.DescriptorProto.ReservedRange"; ""; "protogen.descriptor.SymbolVisibility"}, ...
                     "typeName", {""; "google.protobuf.FieldDescriptorProto"; "google.protobuf.DescriptorProto"; "google.protobuf.EnumDescriptorProto"; "google.protobuf.DescriptorProto.ExtensionRange"; "google.protobuf.FieldDescriptorProto"; "google.protobuf.MessageOptions"; "google.protobuf.OneofDescriptorProto"; "google.protobuf.DescriptorProto.ReservedRange"; ""; "google.protobuf.SymbolVisibility"}, ...
                     "isClosedEnum", {false; false; false; false; false; false; false; false; false; false; true}, ...
                     "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""});

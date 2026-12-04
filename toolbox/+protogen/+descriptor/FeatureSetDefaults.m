@@ -56,10 +56,10 @@ classdef FeatureSetDefaults
             idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.new(), nItems, 1);
+                items = repmat(protogen.descriptor.FeatureSetDefaults.FeatureSetEditionDefault.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.FeatureSetDefaults.FeatureSetEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.defaults = items;
             end
@@ -103,7 +103,7 @@ classdef FeatureSetDefaults
             nItems = numel(message.defaults);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(10), protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault.encode(message.defaults(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(10), protogen.descriptor.FeatureSetDefaults.FeatureSetEditionDefault.encode(message.defaults(idxItem)));
             end
             parts{1} = [itemParts{:}];
             if ~isempty(message.minimum_edition)
@@ -185,7 +185,7 @@ classdef FeatureSetDefaults
                     "isMap", {false; false; false}, ...
                     "keyType", {""; ""; ""}, ...
                     "valueType", {""; ""; ""}, ...
-                    "className", {"protogen.descriptor.FeatureSetDefaultsFeatureSetEditionDefault"; "protogen.descriptor.Edition"; "protogen.descriptor.Edition"}, ...
+                    "className", {"protogen.descriptor.FeatureSetDefaults.FeatureSetEditionDefault"; "protogen.descriptor.Edition"; "protogen.descriptor.Edition"}, ...
                     "typeName", {"google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault"; "google.protobuf.Edition"; "google.protobuf.Edition"}, ...
                     "isClosedEnum", {false; true; true}, ...
                     "oneof", {""; ""; ""});

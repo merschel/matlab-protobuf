@@ -15,9 +15,15 @@ function validateNames(types, runtimeNamespace)
     %     at most 63 characters, the limit of R2022b, the oldest release that
     %     the generated code supports. This also keeps "..", slashes and the
     %     like out of the paths of the written files.
-    %   - Two classes or namespaces must not differ only in case, because the
-    %     file systems of Windows and macOS would hold only one of them, and a
-    %     class must not be named like a namespace.
+    %   - Two classes, or two namespaces, must not differ only in case,
+    %     because the file systems of Windows and macOS would hold only one of
+    %     them.
+    %   - A class and a namespace may share a name: the namespace of a message
+    %     holds the types that are nested in it. A type in such a namespace
+    %     must not be named like a static method of the class, e.g. decode,
+    %     because MATLAB would then find the type instead of the method.
+    %   - The namespace of the runtime functions must not be the one of a
+    %     class or lie below it.
     %
     %   Throws protogen:generate:invalidName or protogen:generate:nameClash.
 
@@ -50,16 +56,53 @@ function validateNames(types, runtimeNamespace)
         parents{idxNamespace} = arrayfun(@(nParts) join(parts(1:nParts), "."), (1:numel(parts))');
     end
     namespaces = unique(vertcat(parents{:}));
-    classes = reshape([types.className], [], 1);
-    names = [classes; namespaces];
+    % A string column also without types, so that it can be compared with text.
+    classes = reshape([types.className, strings(1, 0)], [], 1);
+    requireDistinct(classes, "classes");
+    requireDistinct(namespaces, "namespaces");
+
+    % The static methods of the generated classes, see emitMessage, emitEnum
+    % and emitService. A new method must be added here.
+    methodNames = dictionary(["message", "enum", "service"], ...
+        {["new", "decode", "encode", "toJson", "fromJson", "schema"], ["values", "toName", "fromName"], "rpcs"});
+    for idxType = 1:numel(types)
+        type = types(idxType);
+        idxOuter = find(classes == type.namespace, 1);
+        if isempty(idxOuter)
+            continue
+        end
+        hidden = methodNames(types(idxOuter).kind);
+        if ismember(type.shortName, hidden{1})
+            error("protogen:generate:nameClash", ...
+                "The %s %s would hide the method %s of the class %s: MATLAB finds a class in the " ...
+                + "namespace of another class before a static method of that name.", ...
+                type.kind, type.protoName, type.shortName, type.namespace);
+        end
+    end
+    isBelowClass = classes == runtimeNamespace | startsWith(runtimeNamespace, classes + ".");
+    if any(isBelowClass)
+        error("protogen:generate:nameClash", ...
+            "The namespace of the runtime functions, %s, is the one of the class %s or lies below it. " ...
+            + "That namespace holds the types that are nested in the class.", ...
+            runtimeNamespace, classes(find(isBelowClass, 1)));
+    end
+end
+
+function requireDistinct(names, kind)
+    %REQUIREDISTINCT  Throw if two names are the same or differ only in case.
+
+    arguments
+        names (:,1) string
+        kind (1,1) string
+    end
+
     [~, idxFirst] = unique(lower(names), "stable");
     if numel(idxFirst) < numel(names)
         idxClash = find(~ismember(1:numel(names), idxFirst), 1);
         other = names(find(lower(names) == lower(names(idxClash)), 1));
         error("protogen:generate:nameClash", ...
-            "The MATLAB names %s and %s are the same or differ only in case. " ...
-            + "A class and a namespace, or two of them on a file system that ignores case, cannot share a name.", ...
-            other, names(idxClash));
+            "The MATLAB %s %s and %s are the same or differ only in case. " ...
+            + "A file system that ignores case cannot hold both.", kind, other, names(idxClash));
     end
 end
 

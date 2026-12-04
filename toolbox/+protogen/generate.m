@@ -5,7 +5,9 @@ function writtenFiles = generate(protoFiles, opts)
     %   and the files they import. It writes one MATLAB class per message and
     %   per enum into the current folder, in namespace folders that follow the
     %   proto package, e.g. +com/+example/Person.m for the message Person of
-    %   the package com.example.
+    %   the package com.example. A type that is nested in Person keeps its
+    %   name: Person.Address is the class com.example.Person.Address in
+    %   +com/+example/+Person/Address.m.
     %
     %   A message is a struct. Its class has the static methods
     %     new()              message with all fields at their default value

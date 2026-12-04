@@ -51,10 +51,10 @@ classdef SourceCodeInfo
             idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.SourceCodeInfoLocation.new(), nItems, 1);
+                items = repmat(protogen.descriptor.SourceCodeInfo.Location.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.SourceCodeInfoLocation.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.SourceCodeInfo.Location.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.location = items;
             end
@@ -79,7 +79,7 @@ classdef SourceCodeInfo
             nItems = numel(message.location);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(10), protogen.descriptor.SourceCodeInfoLocation.encode(message.location(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(10), protogen.descriptor.SourceCodeInfo.Location.encode(message.location(idxItem)));
             end
             parts{1} = [itemParts{:}];
             parts{2} = reshape(uint8(message.unknownFields), 1, []);
@@ -155,7 +155,7 @@ classdef SourceCodeInfo
                     "isMap", {false}, ...
                     "keyType", {""}, ...
                     "valueType", {""}, ...
-                    "className", {"protogen.descriptor.SourceCodeInfoLocation"}, ...
+                    "className", {"protogen.descriptor.SourceCodeInfo.Location"}, ...
                     "typeName", {"google.protobuf.SourceCodeInfo.Location"}, ...
                     "isClosedEnum", {false}, ...
                     "oneof", {""});
