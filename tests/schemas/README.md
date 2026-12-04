@@ -27,37 +27,29 @@ They are not part of `buildtool`, because the files must be downloaded; `run.sh`
 
 ## Result
 
-With `protoc` 36.2, on 2026-12-03:
+With `protoc` 36.2, on 2026-12-04:
 
 | Collection | Proto files | translated | Classes | work | Code Analyzer issues |
 |---|---:|---:|---:|---:|---:|
-| protobuf | 77 | 68 | 595 | 595 | 0 |
+| protobuf | 77 | 75 | 1034 | 1034 | 0 |
 | opentelemetry | 11 | 11 | 72 | 72 | 0 |
-| googleapis | 130 | 119 | 1227 | 1227 | 0 |
+| googleapis | 130 | 130 | 1465 | 1465 | 0 |
 
-All 1894 generated classes work, and no names collide between files. 20 files are rejected, each
+All 2571 generated classes work, and no names collide. Two files of protobuf are rejected, each
 with an error of the generator that names the cause:
 
 | Cause | Files | Kind |
 |---|---:|---|
-| The class of a nested type gets a name of more than 63 characters | 18 | limitation, see below |
 | A field name has 63 characters or more | 1 | a test of protobuf with a name of 110 characters |
 | The file has no package and the option `Namespace` is not given | 1 | as documented |
 
-**Long names of nested types.** A nested type becomes a class whose name joins the names of all
-enclosing messages: `MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel`
-becomes `MetricDescriptorMetricDescriptorMetadataTimeSeriesResourceHierarchyLevel`. MATLAB allows
-63 characters for a name, and this one has 70. The generator then rejects the file, and with it
-every file that imports it. Six types cause the 18 rejections:
-
-| Type | Characters | Files |
-|---|---:|---|
-| `google.api.MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel` | 70 | `google/api/metric.proto` and 5 files that import it |
-| `google.monitoring.v3.UptimeCheckConfig.HttpCheck.ServiceAgentAuthentication.ServiceAgentAuthenticationType` | 82 | 2 |
-| `google.bigtable.v2.SessionDiversionConfiguration.PerScopeDiversion.ScopeDiversionsEntry` (the entry of a map) | 66 | 2 |
-| `google.cloud.kms.v1.ApproveSingleTenantHsmInstanceProposalRequest.RequiredActionQuorumReply` | 69 | 1 |
-| `proto2_unittest.TestChildExtensionData.NestedTestAllExtensionsData.NestedDynamicExtensions` | 71 | `unittest.proto` and 5 files that import it |
-| the same type in `edition_unittest` | 71 | 1 |
+**Nested types.** Until 2026-12-04, the class of a nested type joined the names of all enclosing
+messages, and 18 files were rejected because such a name exceeded the 63 characters of MATLAB:
+`google/api/metric.proto` with
+`MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel` and the files that
+import it, three more types of googleapis and one of protobuf. A nested type is now a class in
+the namespace of its message, so every level has its own 63 characters. Among the 2571 types,
+none is named like a static method of its enclosing class, which the generator would reject.
 
 ## Running the tests
 

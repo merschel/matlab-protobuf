@@ -84,10 +84,10 @@ classdef EnumDescriptorProto
             idxItems = find(tagValues == 34);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.EnumDescriptorProtoEnumReservedRange.new(), nItems, 1);
+                items = repmat(protogen.descriptor.EnumDescriptorProto.EnumReservedRange.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.EnumDescriptorProtoEnumReservedRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.EnumDescriptorProto.EnumReservedRange.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.reserved_range = items;
             end
@@ -140,7 +140,7 @@ classdef EnumDescriptorProto
             nItems = numel(message.reserved_range);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(34), protogen.descriptor.EnumDescriptorProtoEnumReservedRange.encode(message.reserved_range(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(34), protogen.descriptor.EnumDescriptorProto.EnumReservedRange.encode(message.reserved_range(idxItem)));
             end
             parts{4} = [itemParts{:}];
             parts{5} = writeRepeated(uint8(42), message.reserved_name, "string");
@@ -269,7 +269,7 @@ classdef EnumDescriptorProto
                     "isMap", {false; false; false; false; false; false}, ...
                     "keyType", {""; ""; ""; ""; ""; ""}, ...
                     "valueType", {""; ""; ""; ""; ""; ""}, ...
-                    "className", {""; "protogen.descriptor.EnumValueDescriptorProto"; "protogen.descriptor.EnumOptions"; "protogen.descriptor.EnumDescriptorProtoEnumReservedRange"; ""; "protogen.descriptor.SymbolVisibility"}, ...
+                    "className", {""; "protogen.descriptor.EnumValueDescriptorProto"; "protogen.descriptor.EnumOptions"; "protogen.descriptor.EnumDescriptorProto.EnumReservedRange"; ""; "protogen.descriptor.SymbolVisibility"}, ...
                     "typeName", {""; "google.protobuf.EnumValueDescriptorProto"; "google.protobuf.EnumOptions"; "google.protobuf.EnumDescriptorProto.EnumReservedRange"; ""; "google.protobuf.SymbolVisibility"}, ...
                     "isClosedEnum", {false; false; false; false; false; true}, ...
                     "oneof", {""; ""; ""; ""; ""; ""}, ...

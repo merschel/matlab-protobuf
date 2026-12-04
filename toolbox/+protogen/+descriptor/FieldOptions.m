@@ -142,10 +142,10 @@ classdef FieldOptions
             idxItems = find(tagValues == 162);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.FieldOptionsEditionDefault.new(), nItems, 1);
+                items = repmat(protogen.descriptor.FieldOptions.EditionDefault.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.FieldOptionsEditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.FieldOptions.EditionDefault.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.edition_defaults = items;
             end
@@ -159,7 +159,7 @@ classdef FieldOptions
             if ~isempty(idxParts)
                 % Several occurrences are parts of one message. Decoding their
                 % bytes one after the other merges them.
-                message.feature_support = protogen.descriptor.FieldOptionsFeatureSupport.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
+                message.feature_support = protogen.descriptor.FieldOptions.FeatureSupport.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
@@ -222,14 +222,14 @@ classdef FieldOptions
             nItems = numel(message.edition_defaults);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8([162 1]), protogen.descriptor.FieldOptionsEditionDefault.encode(message.edition_defaults(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8([162 1]), protogen.descriptor.FieldOptions.EditionDefault.encode(message.edition_defaults(idxItem)));
             end
             parts{11} = [itemParts{:}];
             if ~isempty(message.features)
                 parts{12} = writeDelimited(uint8([170 1]), protogen.descriptor.FeatureSet.encode(message.features));
             end
             if ~isempty(message.feature_support)
-                parts{13} = writeDelimited(uint8([178 1]), protogen.descriptor.FieldOptionsFeatureSupport.encode(message.feature_support));
+                parts{13} = writeDelimited(uint8([178 1]), protogen.descriptor.FieldOptions.FeatureSupport.encode(message.feature_support));
             end
             nItems = numel(message.uninterpreted_option);
             itemParts = cell(1, nItems);
@@ -359,7 +359,7 @@ classdef FieldOptions
                     "isMap", {false; false; false; false; false; false; false; false; false; false; false; false; false; false}, ...
                     "keyType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
                     "valueType", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...
-                    "className", {"protogen.descriptor.FieldOptionsCType"; ""; ""; ""; "protogen.descriptor.FieldOptionsJSType"; ""; ""; ""; "protogen.descriptor.FieldOptionsOptionRetention"; "protogen.descriptor.FieldOptionsOptionTargetType"; "protogen.descriptor.FieldOptionsEditionDefault"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.FieldOptionsFeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "className", {"protogen.descriptor.FieldOptions.CType"; ""; ""; ""; "protogen.descriptor.FieldOptions.JSType"; ""; ""; ""; "protogen.descriptor.FieldOptions.OptionRetention"; "protogen.descriptor.FieldOptions.OptionTargetType"; "protogen.descriptor.FieldOptions.EditionDefault"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.FieldOptions.FeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {"google.protobuf.FieldOptions.CType"; ""; ""; ""; "google.protobuf.FieldOptions.JSType"; ""; ""; ""; "google.protobuf.FieldOptions.OptionRetention"; "google.protobuf.FieldOptions.OptionTargetType"; "google.protobuf.FieldOptions.EditionDefault"; "google.protobuf.FeatureSet"; "google.protobuf.FieldOptions.FeatureSupport"; "google.protobuf.UninterpretedOption"}, ...
                     "isClosedEnum", {true; false; false; false; true; false; false; false; true; true; false; false; false; false}, ...
                     "oneof", {""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""; ""}, ...

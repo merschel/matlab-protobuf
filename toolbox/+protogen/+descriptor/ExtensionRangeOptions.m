@@ -59,10 +59,10 @@ classdef ExtensionRangeOptions
             idxItems = find(tagValues == 18);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.ExtensionRangeOptionsDeclaration.new(), nItems, 1);
+                items = repmat(protogen.descriptor.ExtensionRangeOptions.Declaration.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.ExtensionRangeOptionsDeclaration.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.ExtensionRangeOptions.Declaration.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.declaration = items;
             end
@@ -113,7 +113,7 @@ classdef ExtensionRangeOptions
             nItems = numel(message.declaration);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(18), protogen.descriptor.ExtensionRangeOptionsDeclaration.encode(message.declaration(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(18), protogen.descriptor.ExtensionRangeOptions.Declaration.encode(message.declaration(idxItem)));
             end
             parts{1} = [itemParts{:}];
             if ~isempty(message.verification)
@@ -250,7 +250,7 @@ classdef ExtensionRangeOptions
                     "isMap", {false; false; false; false}, ...
                     "keyType", {""; ""; ""; ""}, ...
                     "valueType", {""; ""; ""; ""}, ...
-                    "className", {"protogen.descriptor.ExtensionRangeOptionsDeclaration"; "protogen.descriptor.ExtensionRangeOptionsVerificationState"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "className", {"protogen.descriptor.ExtensionRangeOptions.Declaration"; "protogen.descriptor.ExtensionRangeOptions.VerificationState"; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {"google.protobuf.ExtensionRangeOptions.Declaration"; "google.protobuf.ExtensionRangeOptions.VerificationState"; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
                     "isClosedEnum", {false; true; false; false}, ...
                     "oneof", {""; ""; ""; ""}, ...

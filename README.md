@@ -132,8 +132,12 @@ and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB 
 64-bit integers keep all their digits, also in JSON, because they are never converted to
 `double`.
 
-Nested types become classes whose name joins the names of the enclosing messages: the message
-`Outer.Inner` is the class `OuterInner`.
+A nested type keeps its name of the schema: the message `Outer.Inner` of the package `pkg` is
+the class `pkg.Outer.Inner`. MATLAB has no nested classes, so the class `Inner` lies in a
+namespace that is named like the class `Outer`, in the folder `+pkg/+Outer` next to
+`+pkg/Outer.m`. A nested type must not be named like a static method of a generated class, e.g.
+`decode`, because MATLAB would find the type instead of the method; the generator rejects such
+a schema.
 
 Every message has the additional field `unknownFields`. It keeps the encoding of fields that the
 schema does not know, so that they are written back unchanged.
@@ -196,12 +200,11 @@ Not supported:
   (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
   an extension of the type `string` is not checked for valid UTF-8. The three conformance tests
   of protobuf that fail do so for this reason (`tests/conformance/failure_list.txt`).
-- **Long names of nested types.** A nested message or enum becomes a class whose name joins the
-  names of all enclosing messages, e.g. `OuterInner` for `Outer.Inner`. If that name exceeds the
-  63 characters that MATLAB allows, `protogen.generate` rejects the file with
-  `protogen:generate:invalidName`, and with it every file that imports it. This happens with
-  real schemas: `google/api/metric.proto` of the Google APIs has such a type. The same limit
-  holds for the name of a field.
+- **Names of more than 63 characters.** MATLAB allows 63 characters for a name. A message, enum
+  or package part whose own name is longer, or a field name of 63 characters or more, cannot be
+  generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
+  it every file that imports it. Names of real schemas stay far below that; nesting does not
+  add up, because every level is a namespace of its own.
 - **`protoc --matlab_out` on Windows is untested.** The script `toolbox/bin/protoc-gen-matlab.cmd`,
   which `protoc` starts there, has never been run. `protogen.generate` itself is tested on
   Windows.

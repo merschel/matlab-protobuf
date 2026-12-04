@@ -44,7 +44,7 @@ classdef PerformanceTest < matlab.perftest.TestCase
 
     methods (Test)
         function encodesPackedIntegers(testCase)
-            encode = @protogen.descriptor.SourceCodeInfoLocation.encode;
+            encode = @protogen.descriptor.SourceCodeInfo.Location.encode;
 
             secondsPerValue = testCase.verifyLinearTime(@PerformanceTest.locationWithNumbers, encode, 100000);
             testCase.verifyFasterThanOneByOne(secondsPerValue, ...
@@ -52,10 +52,10 @@ classdef PerformanceTest < matlab.perftest.TestCase
         end
 
         function decodesPackedIntegers(testCase)
-            prepare = @(nValues) protogen.descriptor.SourceCodeInfoLocation.encode( ...
+            prepare = @(nValues) protogen.descriptor.SourceCodeInfo.Location.encode( ...
                 PerformanceTest.locationWithNumbers(nValues));
 
-            secondsPerValue = testCase.verifyLinearTime(prepare, @protogen.descriptor.SourceCodeInfoLocation.decode, 100000);
+            secondsPerValue = testCase.verifyLinearTime(prepare, @protogen.descriptor.SourceCodeInfo.Location.decode, 100000);
             testCase.verifyFasterThanOneByOne(secondsPerValue, PerformanceTest.readOneValue(int32(123456), "int32"));
         end
 
@@ -97,20 +97,20 @@ classdef PerformanceTest < matlab.perftest.TestCase
         end
 
         function encodesManyStrings(testCase)
-            encode = @protogen.descriptor.SourceCodeInfoLocation.encode;
+            encode = @protogen.descriptor.SourceCodeInfo.Location.encode;
 
             testCase.verifyLinearTime(@PerformanceTest.locationWithComments, encode, 15000);
         end
 
         function decodesManyStrings(testCase)
-            prepare = @(nTexts) protogen.descriptor.SourceCodeInfoLocation.encode( ...
+            prepare = @(nTexts) protogen.descriptor.SourceCodeInfo.Location.encode( ...
                 PerformanceTest.locationWithComments(nTexts));
 
-            testCase.verifyLinearTime(prepare, @protogen.descriptor.SourceCodeInfoLocation.decode, 15000);
+            testCase.verifyLinearTime(prepare, @protogen.descriptor.SourceCodeInfo.Location.decode, 15000);
         end
 
         function writesJsonNumberList(testCase)
-            toJson = @protogen.descriptor.SourceCodeInfoLocation.toJson;
+            toJson = @protogen.descriptor.SourceCodeInfo.Location.toJson;
 
             secondsPerValue = testCase.verifyLinearTime(@PerformanceTest.locationWithNumbers, toJson, 50000);
             testCase.verifyFasterThanOneByOne(secondsPerValue, ...
@@ -118,10 +118,10 @@ classdef PerformanceTest < matlab.perftest.TestCase
         end
 
         function readsJsonNumberList(testCase)
-            prepare = @(nValues) protogen.descriptor.SourceCodeInfoLocation.toJson( ...
+            prepare = @(nValues) protogen.descriptor.SourceCodeInfo.Location.toJson( ...
                 PerformanceTest.locationWithNumbers(nValues));
 
-            secondsPerValue = testCase.verifyLinearTime(prepare, @protogen.descriptor.SourceCodeInfoLocation.fromJson, 50000);
+            secondsPerValue = testCase.verifyLinearTime(prepare, @protogen.descriptor.SourceCodeInfo.Location.fromJson, 50000);
             testCase.verifyFasterThanOneByOne(secondsPerValue, ...
                 @() protogen.runtime.jsonScalarValue('123456', "int32", ""));
         end
@@ -239,7 +239,7 @@ classdef PerformanceTest < matlab.perftest.TestCase
                 nValues (1,1) double {mustBeInteger, mustBePositive}
             end
 
-            message = protogen.descriptor.SourceCodeInfoLocation.new();
+            message = protogen.descriptor.SourceCodeInfo.Location.new();
             message.path = int32(mod((1:nValues)' * 7919, 1000000) - 500000);
         end
 
@@ -249,7 +249,7 @@ classdef PerformanceTest < matlab.perftest.TestCase
                 nTexts (1,1) double {mustBeInteger, mustBePositive}
             end
 
-            message = protogen.descriptor.SourceCodeInfoLocation.new();
+            message = protogen.descriptor.SourceCodeInfo.Location.new();
             message.leading_detached_comments = "comment " + (1:nTexts)';
         end
 

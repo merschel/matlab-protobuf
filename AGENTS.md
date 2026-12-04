@@ -31,7 +31,8 @@ toolbox/+protogen/
   plugin.m            answers the request of protoc when it runs the generator as a plugin
   +internal/          generator: descriptor model, feature resolution, code emitters
   +runtime/           functions that generated code calls; copied into every output
-  +descriptor/        GENERATED from google/protobuf/descriptor.proto, do not edit
+  +descriptor/        GENERATED from google/protobuf/descriptor.proto, do not edit; nested
+                      types are in subfolders, e.g. +DescriptorProto/ExtensionRange.m
 toolbox/bin/          protoc-gen-matlab (sh) and protoc-gen-matlab.cmd: what protoc starts
 tests/
   GeneratorTest.m     generates code for tests/protos and compares with tests/reference
@@ -61,8 +62,14 @@ build/                not committed; may hold build/protoc-<version>/bin/protoc
    `bootstrapDescriptorSet` takes over, a reader written by hand that knows just enough to
    generate them and is accepted for `descriptor.proto` only.
 3. `collectTypes` flattens messages, enums and services into one list with their MATLAB names.
-   Nested names are joined (`Outer.Inner` becomes class `OuterInner`). `validateNames` then
-   rejects names that MATLAB or the file system cannot hold, before anything is written.
+   A nested type keeps its name: `Outer.Inner` becomes the class `Inner` in the namespace
+   `pkg.Outer`, i.e. `+pkg/+Outer/Inner.m` next to `+pkg/Outer.m`. MATLAB allows a namespace
+   that is named like a class (checked with R2022b and the latest release on all systems of
+   the CI). `validateNames` then rejects names that MATLAB or the file system cannot hold,
+   before anything is written, among them a nested type that is named like a static method of
+   its enclosing class: MATLAB would find the type instead of the method. A new static method
+   of generated classes must be added to the list in `validateNames`. This naming is part of
+   the interface of generated code and must not change.
 4. `describeFields` turns each field into the facts the emitters need (presence, packing, group
    encoding, closed enum, map, tags, default expression).
 5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string
@@ -127,6 +134,8 @@ protogen.generate("google/protobuf/descriptor.proto", OutputFolder="toolbox", ..
 ```
 
 Use the `protoc` version named in `tests/reference/descriptor-protoc.txt`, or update that file.
+The generator does not remove files. If a type of `descriptor.proto` was renamed or removed,
+delete the folder `+descriptor` first; the bootstrap reader then takes over for this one run.
 
 **After changing a file in `tests/protos`**, run `tests/tools/make_reference.py` with a Python
 that has the `protobuf` package matching the `protoc` version, and commit `tests/reference`.
@@ -191,8 +200,7 @@ those of OpenTelemetry and a part of googleapis, about 220 files, and lets the g
 translate them; the Code Analyzer then checks the generated code, and every class is tried once.
 Neither `buildtool` nor the CI runs this. Run it after a change of `collectTypes`,
 `validateNames`, `describeFields` or an emitter; `tests/schemas/README.md` has the last result.
-The files that are rejected all have a nested type whose joined class name exceeds the 63
-characters of MATLAB, a field name of that length, or no package.
+The two files that are rejected have a field name of 110 characters and no package.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.

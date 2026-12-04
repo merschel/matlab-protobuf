@@ -395,11 +395,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
         function nestingOfMessagesIsLimited(testCase)
             % The innermost of 101 messages is embedded in 100 others, the
             % limit of other implementations; one more level is rejected.
-            allowed = demo.alltypes.AllTypesNested.encode(GeneratorTest.nestedMessages(101));
-            tooDeep = demo.alltypes.AllTypesNested.encode(GeneratorTest.nestedMessages(102));
+            allowed = demo.alltypes.AllTypes.Nested.encode(GeneratorTest.nestedMessages(101));
+            tooDeep = demo.alltypes.AllTypes.Nested.encode(GeneratorTest.nestedMessages(102));
 
-            testCase.verifyEqual(demo.alltypes.AllTypesNested.decode(allowed), GeneratorTest.nestedMessages(101));
-            testCase.verifyError(@() demo.alltypes.AllTypesNested.decode(tooDeep), "protobuf:wire:malformed");
+            testCase.verifyEqual(demo.alltypes.AllTypes.Nested.decode(allowed), GeneratorTest.nestedMessages(101));
+            testCase.verifyError(@() demo.alltypes.AllTypes.Nested.decode(tooDeep), "protobuf:wire:malformed");
             % A singular message field counts like a repeated one.
             outer = demo.alltypes.AllTypes.new();
             outer.f_nested = GeneratorTest.nestedMessages(101);
@@ -454,7 +454,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.Color.toName(int32([5 0 77])), ...
                 ["COLOR_BLUE", "COLOR_UNSPECIFIED", "77"]);
             testCase.verifyEqual(demo.alltypes.Color.fromName(["COLOR_RED"; "77"]), int32([1; 77]));
-            testCase.verifyEqual(demo.alltypes.AllTypesMode.fromName("MODE_SLOW"), int32(-1));
+            testCase.verifyEqual(demo.alltypes.AllTypes.Mode.fromName("MODE_SLOW"), int32(-1));
             numbers = demo.alltypes.Color.values();
             testCase.verifyEqual(numbers("COLOR_BLUE"), int32(5));
             testCase.verifyError(@() demo.alltypes.Color.fromName("COLOR_PINK"), "protobuf:enum:unknownName");
@@ -1026,11 +1026,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
             message.f_int32 = int32(0);
             message.f_string = "";
             message.plain_bytes = zeros(1, 0, "uint8");
-            message.inner = demo.defaults.DefaultsInner.new();
-            deep = demo.defaults.DefaultsInner.new();
+            message.inner = demo.defaults.Defaults.Inner.new();
+            deep = demo.defaults.Defaults.Inner.new();
             deep.depth = int32(1);
-            message.inners = [deep; demo.defaults.DefaultsInner.new()];
-            message.inner_by_name("a") = demo.defaults.DefaultsInner.new();
+            message.inners = [deep; demo.defaults.Defaults.Inner.new()];
+            message.inner_by_name("a") = demo.defaults.Defaults.Inner.new();
             message.chosen_text = "x";
 
             filled = demo.defaults.Defaults.withDefaults(message);
@@ -1075,8 +1075,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % A message field that is not set yields a new message, so that
             % its fields can be asked for in turn.
             inner = get(message, "inner");
-            testCase.verifyEqual(inner, demo.defaults.DefaultsInner.new());
-            testCase.verifyEqual(demo.defaults.DefaultsInner.get(inner, "depth"), int32(5));
+            testCase.verifyEqual(inner, demo.defaults.Defaults.Inner.new());
+            testCase.verifyEqual(demo.defaults.Defaults.Inner.get(inner, "depth"), int32(5));
             % Every member of a oneof has a value, the set one its own.
             testCase.verifyEqual(get(message, "chosen_text"), "x");
             testCase.verifyEqual(get(message, "chosen_number"), int32(9));
@@ -1308,13 +1308,79 @@ classdef GeneratorTest < matlab.unittest.TestCase
             descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) fileSet);
             testCase.verifyError(@() generate(DescriptorSet=descriptorFile, Namespace="a/../b"), ...
                 "protogen:generate:invalidName");
+            % protoc names every type once; another source of a descriptor set might not.
+            descriptorFile = testCase.editedDescriptorSet(folder, @repeatFirstMessage);
+            testCase.verifyError(@() generate(DescriptorSet=descriptorFile), "protogen:generate:nameClash");
+            descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) fileSet);
+            % The namespace of a class holds its nested types, not the runtime.
             testCase.verifyError(@() generate(DescriptorSet=descriptorFile, RuntimeNamespace="demo.modern.Modern"), ...
+                "protogen:generate:nameClash");
+            testCase.verifyError(@() generate(DescriptorSet=descriptorFile, RuntimeNamespace="demo.modern.Modern.runtime"), ...
                 "protogen:generate:nameClash");
             testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
 
             function fileSet = renameFirstMessage(fileSet, name)
                 fileSet.file(end).message_type(1).name = name;
             end
+
+            function fileSet = repeatFirstMessage(fileSet)
+                fileSet.file(end).message_type(end + 1) = fileSet.file(end).message_type(1);
+            end
+        end
+
+        function nestedTypesKeepTheirNames(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            % Types on three levels with the names of google/api/metric.proto,
+            % which would not fit into one class name of 63 characters, and a
+            % message OuterInner next to Outer.Inner.
+            protoFile = fullfile(folder, "nested.proto");
+            writelines(["syntax = ""proto3"";"; "package nested;"; "message MetricDescriptor {"; ...
+                "  message MetricDescriptorMetadata {"; ...
+                "    enum TimeSeriesResourceHierarchyLevel { LEVEL_UNSPECIFIED = 0; LEVEL_PROJECT = 1; }"; ...
+                "    TimeSeriesResourceHierarchyLevel level = 1;"; ...
+                "    map<string, int32> counts_by_time_series_resource_hierarchy = 2;"; "  }"; ...
+                "  MetricDescriptorMetadata metadata = 1;"; "}"; ...
+                "message Outer { message Inner { int32 id = 1; } Inner inner = 1; }"; ...
+                "message OuterInner { string label = 1; }"], protoFile);
+
+            written = protogen.generate(protoFile, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            testCase.applyFixture(PathFixture(outputFolder));
+
+            % A nested type is a class in the namespace of its message: the
+            % folder +Outer next to Outer.m.
+            names = replace(extractAfter(written(~contains(written, "+runtime")), strlength(outputFolder) + 1), ...
+                filesep, "/");
+            metadata = "+nested/+MetricDescriptor/+MetricDescriptorMetadata/";
+            testCase.verifyEqual(sort(names), sort(["+nested/MetricDescriptor.m"; ...
+                "+nested/+MetricDescriptor/MetricDescriptorMetadata.m"; ...
+                metadata + "TimeSeriesResourceHierarchyLevel.m"; ...
+                metadata + "CountsByTimeSeriesResourceHierarchyEntry.m"; ...
+                "+nested/Outer.m"; "+nested/+Outer/Inner.m"; "+nested/OuterInner.m"]));
+            % The classes are called by their names of the schema.
+            message = nested.MetricDescriptor.new();
+            message.metadata = nested.MetricDescriptor.MetricDescriptorMetadata.new();
+            message.metadata.level = ...
+                nested.MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel.fromName("LEVEL_PROJECT");
+            message.metadata.counts_by_time_series_resource_hierarchy("a") = int32(2);
+            decoded = nested.MetricDescriptor.decode(nested.MetricDescriptor.encode(message));
+            testCase.verifyEqual(decoded.metadata.level, int32(1));
+            testCase.verifyEqual(decoded.metadata.counts_by_time_series_resource_hierarchy("a"), int32(2));
+            text = "{""metadata"":{""level"":""LEVEL_PROJECT"",""countsByTimeSeriesResourceHierarchy"":{""a"":2}}}";
+            testCase.verifyEqual(nested.MetricDescriptor.toJson(decoded), text);
+            testCase.verifyEqual(nested.MetricDescriptor.fromJson(text).metadata.level, int32(1));
+            info = nested.MetricDescriptor.MetricDescriptorMetadata.schema();
+            testCase.verifyEqual(info.className, "nested.MetricDescriptor.MetricDescriptorMetadata");
+            testCase.verifyEqual(info.fields(1).className, ...
+                "nested.MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel");
+            % Outer.Inner and OuterInner are two classes.
+            outer = nested.Outer.decode(nested.Outer.encode(struct("inner", struct("id", 4))));
+            testCase.verifyEqual(outer.inner.id, int32(4));
+            testCase.verifyEqual(nested.OuterInner.new().label, "");
+            registry = nested.runtime.typeRegistry();
+            testCase.verifyEqual(registry("nested.Outer.Inner"), "nested.Outer.Inner");
         end
 
         function namesThatCollideAfterRenamingAreRejected(testCase)
@@ -1322,10 +1388,12 @@ classdef GeneratorTest < matlab.unittest.TestCase
             folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
             generate = @(protoFile) protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), ...
                 Protoc=testCase.Protoc);
-            % Outer.Inner becomes the class OuterInner, which exists already.
+            % A type that is nested in Outer becomes a class in the namespace
+            % of Outer, where MATLAB finds it before the static method decode
+            % of the class Outer.
             classes = fullfile(folder, "classes.proto");
-            writelines(["syntax = ""proto3"";"; "package demo.collide;"; "message Outer { message Inner {} }"; ...
-                "message OuterInner {}"], classes);
+            writelines(["syntax = ""proto3"";"; "package demo.collide;"; "message Outer { message decode {} }"], ...
+                classes);
             % The keyword end becomes the field end_, which exists already.
             % proto3 would reject the two fields for their JSON names.
             fields = fullfile(folder, "fields.proto");
@@ -1513,7 +1581,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 "The descriptor classes were generated with " + madeWith(1) + ".");
             descriptorFile = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "descriptor.binpb");
             testCase.writeDescriptorSet(descriptorFile, "google/protobuf/descriptor.proto");
-            ownFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox", "+protogen", "+descriptor");
+            toolboxFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox");
 
             fileSet = protogen.internal.bootstrapDescriptorSet(protogen.internal.readBytes(descriptorFile));
             types = protogen.internal.collectTypes(fileSet.file, "protogen.descriptor", "google.protobuf");
@@ -1526,9 +1594,11 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 else
                     lines = protogen.internal.emitEnum(type);
                 end
+                % A nested type is in the folder of the namespace of its message.
                 % readlines returns a last empty element for the final line break.
-                expected = readlines(fullfile(ownFolder, type.shortName + ".m"));
-                testCase.verifyEqual(lines, expected(1:end - 1), type.shortName + " differs.");
+                expected = readlines(fullfile(toolboxFolder, join("+" + split(type.namespace, "."), filesep), ...
+                    type.shortName + ".m"));
+                testCase.verifyEqual(lines, expected(1:end - 1), type.className + " differs.");
             end
         end
 
@@ -1542,17 +1612,23 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.assumeEqual(testCase.ProtocVersion, madeWith(1), ...
                 "The descriptor classes were generated with " + madeWith(1) + ".");
             outputFolder = testCase.applyFixture(TemporaryFolderFixture).Folder;
-            ownFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox", "+protogen", "+descriptor");
+            toolboxFolder = fullfile(fileparts(testCase.TestsFolder), "toolbox");
 
             files = protogen.generate("google/protobuf/descriptor.proto", OutputFolder=outputFolder, ...
                 Namespace="protogen.descriptor", RuntimeNamespace="protogen.runtime", Protoc=testCase.Protoc);
 
             testCase.verifyNotEmpty(files);
             for file = files'
-                [~, name] = fileparts(file);
-                testCase.verifyEqual(readlines(file), readlines(fullfile(ownFolder, name + ".m")), ...
+                name = extractAfter(file, strlength(outputFolder) + 1);
+                testCase.verifyEqual(readlines(file), readlines(fullfile(toolboxFolder, name)), ...
                     name + " is outdated. Generate the descriptor classes again, see README.");
             end
+            % A class that is not generated any more, e.g. after a type was
+            % renamed, must not stay behind.
+            subfolder = fullfile("+protogen", "+descriptor");
+            testCase.verifyEqual(testCase.generatedNames(fullfile(toolboxFolder, subfolder)), ...
+                testCase.generatedNames(fullfile(outputFolder, subfolder)), ...
+                "The folder of the descriptor classes holds other files than the generator writes.");
         end
     end
 
@@ -1638,10 +1714,10 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 nLevels (1,1) double {mustBeInteger, mustBePositive}
             end
 
-            nested = demo.alltypes.AllTypesNested.new();
+            nested = demo.alltypes.AllTypes.Nested.new();
             nested.id = int32(nLevels);
             for idxLevel = nLevels - 1:-1:1
-                outer = demo.alltypes.AllTypesNested.new();
+                outer = demo.alltypes.AllTypes.Nested.new();
                 outer.id = int32(idxLevel);
                 outer.children = nested;
                 nested = outer;

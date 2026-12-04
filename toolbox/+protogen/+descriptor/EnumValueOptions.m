@@ -76,7 +76,7 @@ classdef EnumValueOptions
             if ~isempty(idxParts)
                 % Several occurrences are parts of one message. Decoding their
                 % bytes one after the other merges them.
-                message.feature_support = protogen.descriptor.FieldOptionsFeatureSupport.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
+                message.feature_support = protogen.descriptor.FieldOptions.FeatureSupport.decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);
             end
             idxItems = find(tagValues == 7994);
             nItems = numel(idxItems);
@@ -117,7 +117,7 @@ classdef EnumValueOptions
                 parts{3} = writeScalar(uint8(24), message.debug_redact, "bool");
             end
             if ~isempty(message.feature_support)
-                parts{4} = writeDelimited(uint8(34), protogen.descriptor.FieldOptionsFeatureSupport.encode(message.feature_support));
+                parts{4} = writeDelimited(uint8(34), protogen.descriptor.FieldOptions.FeatureSupport.encode(message.feature_support));
             end
             nItems = numel(message.uninterpreted_option);
             itemParts = cell(1, nItems);
@@ -247,7 +247,7 @@ classdef EnumValueOptions
                     "isMap", {false; false; false; false; false}, ...
                     "keyType", {""; ""; ""; ""; ""}, ...
                     "valueType", {""; ""; ""; ""; ""}, ...
-                    "className", {""; "protogen.descriptor.FeatureSet"; ""; "protogen.descriptor.FieldOptionsFeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
+                    "className", {""; "protogen.descriptor.FeatureSet"; ""; "protogen.descriptor.FieldOptions.FeatureSupport"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {""; "google.protobuf.FeatureSet"; ""; "google.protobuf.FieldOptions.FeatureSupport"; "google.protobuf.UninterpretedOption"}, ...
                     "isClosedEnum", {false; false; false; false; false}, ...
                     "oneof", {""; ""; ""; ""; ""}, ...
