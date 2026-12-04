@@ -172,6 +172,28 @@ Not supported:
 - options of your own (custom options) are not evaluated; this includes the JSON name of enum
   values that edition 2026 allows to set with `(pb.enumvalue.json).string`
 
+## Known issues
+
+- **Extensions.** A field that a proto2 or editions file declares with `extend` is no field of
+  the MATLAB struct. Its bytes are kept among the unknown fields and written back unchanged,
+  but there is no access by name, JSON does not know the name `"[package.extension]"`
+  (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
+  an extension of the type `string` is not checked for valid UTF-8. The three conformance tests
+  of protobuf that fail do so for this reason (`tests/conformance/failure_list.txt`).
+- **Long names of nested types.** A nested message or enum becomes a class whose name joins the
+  names of all enclosing messages, e.g. `OuterInner` for `Outer.Inner`. If that name exceeds the
+  63 characters that MATLAB allows, `protogen.generate` rejects the file with
+  `protogen:generate:invalidName`, and with it every file that imports it. This happens with
+  real schemas: `google/api/metric.proto` of the Google APIs has such a type. The same limit
+  holds for the name of a field.
+- **`protoc --matlab_out` on Windows is untested.** The script `toolbox/bin/protoc-gen-matlab.cmd`,
+  which `protoc` starts there, has never been run. `protogen.generate` itself is tested on
+  Windows.
+- **The plugin scripts are not run by the CI.** The test that lets `protoc` start
+  `toolbox/bin/protoc-gen-matlab` needs a second MATLAB and is skipped on GitHub Actions, unless
+  the repository has a batch licensing token (see Development). It runs on a machine with a
+  licensed MATLAB, so far on macOS only.
+
 ## Performance
 
 Repeated numeric fields are decoded and encoded without loops over the values. A packed field

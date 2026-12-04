@@ -221,3 +221,7 @@ gRPC or any transport, access to proto2 extensions by name, custom options (incl
 name of enum values of edition 2026),
 proto2 default values at runtime (an unset field is `[]`), keeping invalid UTF-8 of proto2
 `string` fields (it becomes U+FFFD; proto3 and editions reject it, see `readText`).
+
+README.md lists what a user may run into under "Known issues": extensions, and the plugin
+scripts in `toolbox/bin`, which the CI does not run and of which the Windows one has never run.
+Add a point there when something is found that is not fixed.
