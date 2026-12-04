@@ -11,6 +11,7 @@
 | `maps.proto` | edition 2023 with features on file level that must not reach map entries; no reference message |
 | `presence.proto` | proto2 bytes fields that are set and empty, and a string field, whose UTF-8 proto2 does not verify; no reference message |
 | `escapes.proto` | quotes and line breaks in texts that reach the generated code; no reference message |
+| `defaults.proto` | proto2 with a default value for every kind of scalar field, and fields without one; no reference message |
 
 `newer.textproto` is a message of `legacy.proto` written with a newer version of its schema.
 

@@ -148,6 +148,52 @@ classdef ServiceOptions
             message = jsonRead("protogen.descriptor.ServiceOptions", text, opts.IgnoreUnknownFields);
         end
 
+        function message = withDefaults(message)
+            %WITHDEFAULTS  Fill the fields that are not set with their default values.
+            %
+            %   message = withDefaults(message) returns MESSAGE with the
+            %   default value in every scalar field that is not set, i.e.
+            %   that is []: the default that the schema names, else the
+            %   zero of the type or the first value of the enum. Embedded
+            %   messages that are set are filled alike. Message fields
+            %   that are not set stay [], and so do the members of a
+            %   oneof, of which the one that is set tells the case.
+            %
+            %   The result is for reading. encode would write the filled
+            %   fields as if they had been set.
+
+            arguments
+                message (1,1) struct
+            end
+
+            import protogen.runtime.fillDefaults
+
+            message = fillDefaults("protogen.descriptor.ServiceOptions", message);
+        end
+
+        function value = get(message, name)
+            %GET  Value of a field, or its default value if the field is not set.
+            %
+            %   value = get(message, name) returns the field NAME of MESSAGE.
+            %   For a field that is not set, i.e. that is [], it returns
+            %   what the field stands for: the default that the schema
+            %   names, else the zero of the type or the first value of
+            %   the enum, and for a message field a new message. A
+            %   member of a oneof that is not set yields its default as
+            %   well. Whether a field is set, isempty(message.(name)) tells.
+            %
+            %   withDefaults does the same for all fields at once.
+
+            arguments
+                message (1,1) struct
+                name (1,1) string
+            end
+
+            import protogen.runtime.fieldValue
+
+            value = fieldValue("protogen.descriptor.ServiceOptions", message, name);
+        end
+
         function info = schema()
             %SCHEMA  Description of the message and its fields.
             %
@@ -157,6 +203,9 @@ classdef ServiceOptions
             %   which may differ from that of the proto file (protoName)
             %   and of JSON (jsonName). For a map field, valueType,
             %   className, typeName and isClosedEnum describe its values.
+            %   defaultValue is what a scalar field stands for while it is
+            %   not set, see get and withDefaults; it is [] for the other
+            %   fields.
             %   The JSON mapping works with this description.
 
             % The description is built once per session; the JSON mapping
@@ -181,7 +230,8 @@ classdef ServiceOptions
                     "className", {""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
                     "isClosedEnum", {false; false; false}, ...
-                    "oneof", {""; ""; ""});
+                    "oneof", {""; ""; ""}, ...
+                    "defaultValue", {false; []; []});
                 cached = info;
             end
             info = cached;

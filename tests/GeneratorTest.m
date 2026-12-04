@@ -97,7 +97,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.ProtocVersion = strip(string(versionText));
             majorVersion = double(extract(testCase.ProtocVersion, digitsPattern));
 
-            names = ["alltypes", "legacy", "modern", "wellknown", "escapes", "maps", "presence"];
+            names = ["alltypes", "legacy", "modern", "wellknown", "escapes", "maps", "presence", "defaults"];
             if majorVersion(1) >= 32
                 names(end + 1) = "edition2024";
             end
@@ -981,6 +981,167 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.verifyError(generate, "protogen:generate:unknownType");
             testCase.verifyFalse(isfolder(fullfile(folder, "out")));
+        end
+
+        function withDefaultsFillsUnsetFields(testCase)
+            % A field that is not set is [], so that it can be told from one
+            % that is set. withDefaults returns what such a field stands for.
+            filled = demo.defaults.Defaults.withDefaults(demo.defaults.Defaults.new());
+
+            testCase.verifyEqual(filled.f_int32, int32(-7));
+            % 64-bit defaults keep the digits that a double cannot hold.
+            testCase.verifyEqual(filled.f_int64, -int64(9007199254740992) - 1);
+            testCase.verifyEqual(filled.f_fixed64, uint64(9007199254740992) + 1);
+            testCase.verifyEqual(filled.f_uint32, intmax("uint32"));
+            testCase.verifyEqual(filled.f_uint64, intmax("uint64"));
+            testCase.verifyEqual(filled.f_sint32, int32(-1));
+            testCase.verifyEqual(filled.f_double, -1.5e300);
+            testCase.verifyEqual(filled.f_float, single(0.1));
+            testCase.verifyEqual(filled.f_infinite, -Inf);
+            testCase.verifyEqual(filled.f_nan, single(NaN));
+            testCase.verifyEqual(filled.f_bool, true);
+            testCase.verifyEqual(filled.f_string, "a""b" + newline + "c" + char(228));
+            testCase.verifyEqual(filled.f_bytes, uint8([0 1 255 10 97 92]));
+            testCase.verifyEqual(filled.f_shade, int32(1));
+            % Without a default in the schema: the first value of the enum,
+            % which need not be zero, and the zero of the type.
+            testCase.verifyEqual(filled.plain_shade, int32(3));
+            testCase.verifyEqual(filled.plain_string, "");
+            testCase.verifyEqual(filled.plain_bytes, zeros(1, 0, "uint8"));
+            testCase.verifyEqual(filled.plain_double, 0);
+            testCase.verifyEqual(filled.plain_bool, false);
+            % Not filled: a message that is not set and the members of a oneof.
+            testCase.verifyEmpty(filled.inner);
+            testCase.verifyEmpty(filled.chosen_number);
+            testCase.verifyEmpty(filled.chosen_text);
+            % Editions and proto3 optional work alike; proto2 required too.
+            testCase.verifyEqual(demo.modern.Modern.withDefaults(struct()).with_default, "fallback");
+            testCase.verifyEqual(demo.alltypes.AllTypes.withDefaults(struct()).o_string, "");
+            legacy = demo.legacy.Legacy.withDefaults(struct());
+            testCase.verifyEqual({legacy.id, legacy.count, legacy.level}, {"", int32(7), int32(2)});
+        end
+
+        function withDefaultsKeepsWhatIsSet(testCase)
+            message = demo.defaults.Defaults.new();
+            message.f_int32 = int32(0);
+            message.f_string = "";
+            message.plain_bytes = zeros(1, 0, "uint8");
+            message.inner = demo.defaults.Defaults.Inner.new();
+            deep = demo.defaults.Defaults.Inner.new();
+            deep.depth = int32(1);
+            message.inners = [deep; demo.defaults.Defaults.Inner.new()];
+            message.inner_by_name("a") = demo.defaults.Defaults.Inner.new();
+            message.chosen_text = "x";
+
+            filled = demo.defaults.Defaults.withDefaults(message);
+
+            % A value that is set stays, also if it is the zero of its type.
+            testCase.verifyEqual(filled.f_int32, int32(0));
+            testCase.verifyEqual(filled.f_string, "");
+            testCase.verifyEqual(filled.plain_bytes, zeros(1, 0, "uint8"));
+            % Embedded messages that are set are filled as well.
+            testCase.verifyEqual(filled.inner.depth, int32(5));
+            testCase.verifyEqual([filled.inners.depth], int32([1 5]));
+            testCase.verifyEqual(filled.inner_by_name("a").depth, int32(5));
+            % The member of the oneof that is set still tells the case.
+            testCase.verifyEqual(filled.chosen_text, "x");
+            testCase.verifyEmpty(filled.chosen_number);
+            % A message may lack fields, as for encode, also an embedded one.
+            partial = demo.defaults.Defaults.withDefaults(struct("f_bool", false, "inner", struct()));
+            testCase.verifyEqual(partial.f_bool, false);
+            testCase.verifyEqual(partial.f_int32, int32(-7));
+            testCase.verifyEqual(partial.inner.depth, int32(5));
+            testCase.verifyError(@() demo.defaults.Defaults.withDefaults(struct("nope", 1)), ...
+                "protobuf:message:unknownField");
+        end
+
+        function getReturnsValueOrDefault(testCase)
+            get = @demo.defaults.Defaults.get;
+            message = demo.defaults.Defaults.new();
+            message.f_string = "";
+            message.plain_double = 2.5;
+            message.chosen_text = "x";
+
+            % A field that is set yields its value, also the zero of its type;
+            % one that is not set yields what it stands for.
+            testCase.verifyEqual(get(message, "plain_double"), 2.5);
+            testCase.verifyEqual(get(message, "f_string"), "");
+            testCase.verifyEqual(get(message, "f_int32"), int32(-7));
+            testCase.verifyEqual(get(message, "f_uint64"), intmax("uint64"));
+            testCase.verifyEqual(get(message, "plain_shade"), int32(3));
+            testCase.verifyEqual(get(message, "plain_bytes"), zeros(1, 0, "uint8"));
+            % The message itself still tells that the field is not set.
+            testCase.verifyEmpty(message.f_int32);
+            % A message field that is not set yields a new message, so that
+            % its fields can be asked for in turn.
+            inner = get(message, "inner");
+            testCase.verifyEqual(inner, demo.defaults.Defaults.Inner.new());
+            testCase.verifyEqual(demo.defaults.Defaults.Inner.get(inner, "depth"), int32(5));
+            % Every member of a oneof has a value, the set one its own.
+            testCase.verifyEqual(get(message, "chosen_text"), "x");
+            testCase.verifyEqual(get(message, "chosen_number"), int32(9));
+            % Repeated fields and maps are returned as they are.
+            testCase.verifyEqual(get(message, "inners"), message.inners);
+            testCase.verifyEqual(get(message, "inner_by_name"), message.inner_by_name);
+            % A message may lack fields, as for encode; a name must exist.
+            testCase.verifyEqual(get(struct("f_bool", false), "f_bool"), false);
+            testCase.verifyEqual(get(struct(), "f_bool"), true);
+            testCase.verifyError(@() get(message, "nope"), "protobuf:message:unknownField");
+            testCase.verifyError(@() google.protobuf.Empty.get(struct(), "nope"), "protobuf:message:unknownField");
+            % proto3: a field without presence holds its value already.
+            testCase.verifyEqual(demo.alltypes.AllTypes.get(struct(), "f_int32"), int32(0));
+            testCase.verifyEqual(demo.alltypes.AllTypes.get(struct(), "o_string"), "");
+        end
+
+        function schemaNamesDefaultValues(testCase)
+            defaultOf = @(info, name) info.fields([info.fields.name] == name).defaultValue;
+            defaults = demo.defaults.Defaults.schema();
+            alltypes = demo.alltypes.AllTypes.schema();
+
+            testCase.verifyEqual(defaultOf(defaults, "f_int32"), int32(-7));
+            testCase.verifyEqual(defaultOf(defaults, "chosen_number"), int32(9));
+            testCase.verifyEqual(defaultOf(alltypes, "f_int64"), int64(0));
+            testCase.verifyEqual(defaultOf(alltypes, "f_color"), int32(0));
+            % Message, repeated and map fields have none.
+            testCase.verifyEqual(defaultOf(defaults, "inner"), []);
+            testCase.verifyEqual(defaultOf(alltypes, "r_int32"), []);
+            testCase.verifyEqual(defaultOf(alltypes, "m_counts"), []);
+        end
+
+        function invalidDefaultOfSchemaIsRejected(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            generate = @(descriptorFile) protogen.generate(DescriptorSet=descriptorFile, OutputFolder=fullfile(folder, "out"));
+            % protoc checks the defaults of a proto file. A descriptor set may
+            % come from anywhere; its default must not become code as it is.
+            % Field 1 of Modern is an int32, field 9 an enum.
+            for idxField = [1 9]
+                descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) setDefault(fileSet, idxField));
+                testCase.verifyError(@() generate(descriptorFile), "protogen:generate:invalidDefault");
+            end
+            testCase.verifyFalse(isfolder(fullfile(folder, "out")));
+
+            function fileSet = setDefault(fileSet, idxField)
+                fileSet.file(end).message_type(1).field(idxField).default_value = "1); disp(""x""); (";
+            end
+        end
+
+        function bytesDefaultMayUseHexEscapes(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            % protoc writes the default of a bytes field with octal escapes;
+            % the escapes of C also know the hexadecimal form.
+            descriptorFile = fullfile(folder, "defaults.binpb");
+            testCase.writeDescriptorSet(descriptorFile, "defaults.proto");
+            fileSet = protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile));
+            fields = fileSet.file(end).message_type(1).field;
+            fileSet.file(end).message_type(1).field([fields.name] == "f_bytes").default_value = "\x41\x4aZ\t";
+            protogen.internal.writeBytes(descriptorFile, protogen.descriptor.FileDescriptorSet.encode(fileSet));
+
+            protogen.generate(DescriptorSet=descriptorFile, OutputFolder=fullfile(folder, "out"));
+
+            source = join(readlines(fullfile(folder, "out", "+demo", "+defaults", "Defaults.m")), newline);
+            testCase.verifySubstring(source, "uint8([65 74 90 9])");
         end
 
         function schemaDescribesFields(testCase)

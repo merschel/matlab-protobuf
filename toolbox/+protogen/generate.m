@@ -15,6 +15,10 @@ function writtenFiles = generate(protoFiles, opts)
     %     encode(message)    write the message in its binary encoding
     %     toJson(message)    write the message in the protobuf JSON format
     %     fromJson(text)     read the message from the protobuf JSON format
+    %     get(message, name)  value of a field, or its default value if the
+    %                        field is not set
+    %     withDefaults(message)  fill the fields that are not set with the
+    %                        default values of the schema
     %     schema()           description of the message and its fields
     %   The class of an enum converts between numbers and names with toName,
     %   fromName and values. The class of a service lists its methods with

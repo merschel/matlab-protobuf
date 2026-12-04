@@ -64,7 +64,8 @@ function validateNames(types, runtimeNamespace)
     % The static methods of the generated classes, see emitMessage, emitEnum
     % and emitService. A new method must be added here.
     methodNames = dictionary(["message", "enum", "service"], ...
-        {["new", "decode", "encode", "toJson", "fromJson", "schema"], ["values", "toName", "fromName"], "rpcs"});
+        {["new", "decode", "encode", "toJson", "fromJson", "withDefaults", "get", "schema"], ...
+        ["values", "toName", "fromName"], "rpcs"});
     for idxType = 1:numel(types)
         type = types(idxType);
         idxOuter = find(classes == type.namespace, 1);
