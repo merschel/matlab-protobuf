@@ -50,7 +50,7 @@ tests/
   schemas/            optional run of the generator over public collections of proto files
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b, conformance tests
-.github/workflows/release.yml              a tag v<version> builds the toolbox file and publishes the release
+.github/workflows/release.yml              a tag <version> builds the toolbox file and publishes the release
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
 .github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
 .github/use-license-token.sh               passes a batch licensing token on to the later steps
@@ -168,10 +168,12 @@ new major version and the consent of the maintainer.
 
 **Releases.** The version is the text in `toolbox/+protogen/version.m`, nowhere else. To release:
 set the version there, describe it under a heading `## <version>` at the top of `CHANGELOG.md`
-(`ReleaseTest` checks that the two fit), merge, then tag the commit of `main` with `v<version>`
-and push the tag. `.github/workflows/release.yml` checks tag, version and changelog, runs
-`buildtool check test package` and creates the release of GitHub with the toolbox file and the
-notes from the changelog. `buildtool package` builds the file from a copy of `toolbox` plus
+(`ReleaseTest` checks that the two fit), merge, then tag the commit of `main` with the version,
+e.g. `1.0.0` without a leading `v`, and push the tag. `.github/workflows/release.yml` checks
+tag, version and changelog, runs `buildtool check test package` and creates the release of
+GitHub with the toolbox file and the notes from the changelog. File Exchange, once it is
+connected to the repository through GitHub Releases, takes every release from there: it offers
+the attached toolbox file and wants the release to carry the version of that file. `buildtool package` builds the file from a copy of `toolbox` plus
 `LICENSE`; the identifier in `buildfile.m` names the toolbox for the Add-On Manager and must
 never change. A patch version fixes, a minor version adds, a major version may break.
 

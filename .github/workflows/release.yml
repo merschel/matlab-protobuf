@@ -1,12 +1,16 @@
 # Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 name: Release
 
-# A tag v<version> publishes that version: the workflow builds the toolbox file
-# and creates the release of GitHub with it. The tag must name the version that
-# protogen.version returns, and CHANGELOG.md must describe it.
+# A tag <version>, e.g. 1.0.0, publishes that version: the workflow builds the
+# toolbox file and creates the release of GitHub with it. The tag must be the
+# version that protogen.version returns, and CHANGELOG.md must describe it.
+#
+# The tag has no leading "v": File Exchange takes the version of a submission
+# from the release of GitHub and asks for the form major.minor.patch, the same
+# number that the toolbox file carries.
 on:
   push:
-    tags: ["v*"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
@@ -26,7 +30,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^ *number = "\([0-9]*\.[0-9]*\.[0-9]*\)";$/\1/p' toolbox/+protogen/version.m)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
             echo "The tag is $GITHUB_REF_NAME, but toolbox/+protogen/version.m names the version $version." >&2
             exit 1
           fi
@@ -56,9 +60,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+        # The release becomes visible only with the toolbox file attached:
+        # File Exchange reads a release when it is published and would offer
+        # the source archive if the file came later.
         run: |
           gh release create "$GITHUB_REF_NAME" \
             "build/release/protocol-buffers-for-matlab-$VERSION.mltbx" \
             --title "Protocol Buffers for MATLAB $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            --verify-tag
+            --verify-tag --draft
+          gh release edit "$GITHUB_REF_NAME" --draft=false
