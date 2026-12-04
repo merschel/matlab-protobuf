@@ -153,6 +153,14 @@ belong into `.github/protoc-sha256.txt`, else the download is rejected. The work
 actions by commit; `.github/dependabot.yml` proposes newer ones. The tests must keep running with R2022b:
 no test fixtures or functions that are newer.
 
+**Compatibility.** Since version 1.0, README.md promises under "Compatibility" what code of
+users can rely on within a major version: the names of generated classes, the form of a message,
+the static methods of generated classes, `protogen.generate` with its options, the identifiers
+of errors and R2022b as oldest release. Read that section before changing an emitter,
+`collectTypes`, `validateNames`, `describeFields` or an error identifier. A change may add to
+the interface; it must not alter or remove what is there. Whatever breaks that promise needs a
+new major version and the consent of the maintainer.
+
 **Coverage.** `buildtool coverage` runs the tests and reports the share of the statements of
 generator and runtime that ran; the Linux job of the CI shows the text in the summary of its run.
 Generated code calls a copy of the runtime in its own namespace, so the coverage plugin alone
