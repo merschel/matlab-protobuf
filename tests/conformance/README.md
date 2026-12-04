@@ -80,8 +80,8 @@ addpath(conformancetest.generateClasses());
 conformancetest.respond("build/conformance/requests.bin", "build/conformance/responses.bin")
 ```
 
-The CI keeps the built runner and the sources in a cache, whose key changes with
-`sources-sha256.txt` and `run.sh`.
+The CI keeps the built runner, the shared library of jsoncpp that it loads (`cmake-build/lib`)
+and the sources in a cache, whose key changes with `sources-sha256.txt` and `run.sh`.
 
 The runner prints one line per suite, e.g.
 
