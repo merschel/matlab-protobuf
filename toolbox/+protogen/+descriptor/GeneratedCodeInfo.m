@@ -51,10 +51,10 @@ classdef GeneratedCodeInfo
             idxItems = find(tagValues == 10);
             nItems = numel(idxItems);
             if nItems > 0
-                items = repmat(protogen.descriptor.GeneratedCodeInfoAnnotation.new(), nItems, 1);
+                items = repmat(protogen.descriptor.GeneratedCodeInfo.Annotation.new(), nItems, 1);
                 for idxItem = 1:nItems
                     idxField = idxItems(idxItem);
-                    items(idxItem) = protogen.descriptor.GeneratedCodeInfoAnnotation.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
+                    items(idxItem) = protogen.descriptor.GeneratedCodeInfo.Annotation.decode(bytes(idxStarts(idxField):idxEnds(idxField)), nLevels + 1);
                 end
                 message.annotation = items;
             end
@@ -79,7 +79,7 @@ classdef GeneratedCodeInfo
             nItems = numel(message.annotation);
             itemParts = cell(1, nItems);
             for idxItem = 1:nItems
-                itemParts{idxItem} = writeDelimited(uint8(10), protogen.descriptor.GeneratedCodeInfoAnnotation.encode(message.annotation(idxItem)));
+                itemParts{idxItem} = writeDelimited(uint8(10), protogen.descriptor.GeneratedCodeInfo.Annotation.encode(message.annotation(idxItem)));
             end
             parts{1} = [itemParts{:}];
             parts{2} = reshape(uint8(message.unknownFields), 1, []);
@@ -155,7 +155,7 @@ classdef GeneratedCodeInfo
                     "isMap", {false}, ...
                     "keyType", {""}, ...
                     "valueType", {""}, ...
-                    "className", {"protogen.descriptor.GeneratedCodeInfoAnnotation"}, ...
+                    "className", {"protogen.descriptor.GeneratedCodeInfo.Annotation"}, ...
                     "typeName", {"google.protobuf.GeneratedCodeInfo.Annotation"}, ...
                     "isClosedEnum", {false}, ...
                     "oneof", {""});
