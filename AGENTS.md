@@ -16,6 +16,7 @@ Run from the project root in MATLAB.
 | Only the tests | `buildtool test` |
 | Tests with statement coverage | `buildtool coverage` (writes `build/coverage/summary.md`) |
 | Running times of the performance tests | `buildtool benchmark` (writes `build/benchmark/summary.md`) |
+| Toolbox file of the current version | `buildtool package` (writes `build/release/*.mltbx`) |
 | One test class | `runtests("tests/GeneratorTest.m")` |
 | Create the descriptor classes again | see "Descriptor classes" below |
 | Create the reference files again | `python tests/tools/make_reference.py` (see below) |
@@ -28,6 +29,7 @@ the Code Analyzer configuration in `resources/` rejects it.
 ```
 toolbox/+protogen/
   generate.m          public entry point
+  version.m           the one place that names the version
   plugin.m            answers the request of protoc when it runs the generator as a plugin
   +internal/          generator: descriptor model, feature resolution, code emitters
   +runtime/           functions that generated code calls; copied into every output
@@ -38,6 +40,7 @@ tests/
   GeneratorTest.m     generates code for tests/protos and compares with tests/reference
   PerformanceTest.m   running times of the code that handles many values at once
   RuntimeTest.m       runtime functions against the encoding guide
+  ReleaseTest.m       version and changelog fit together
   +fuzz/              random inputs and random messages for the fuzzing in GeneratorTest
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
@@ -47,10 +50,12 @@ tests/
   schemas/            optional run of the generator over public collections of proto files
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b, conformance tests
+.github/workflows/release.yml              a tag v<version> builds the toolbox file and publishes the release
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
 .github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
 .github/use-license-token.sh               passes a batch licensing token on to the later steps
 .github/dependabot.yml                     proposes newer commits of the actions
+CHANGELOG.md          what every version brought; the release takes its notes from it
 build/                not committed; may hold build/protoc-<version>/bin/protoc
 ```
 
@@ -160,6 +165,15 @@ of errors and R2022b as oldest release. Read that section before changing an emi
 `collectTypes`, `validateNames`, `describeFields` or an error identifier. A change may add to
 the interface; it must not alter or remove what is there. Whatever breaks that promise needs a
 new major version and the consent of the maintainer.
+
+**Releases.** The version is the text in `toolbox/+protogen/version.m`, nowhere else. To release:
+set the version there, describe it under a heading `## <version>` at the top of `CHANGELOG.md`
+(`ReleaseTest` checks that the two fit), merge, then tag the commit of `main` with `v<version>`
+and push the tag. `.github/workflows/release.yml` checks tag, version and changelog, runs
+`buildtool check test package` and creates the release of GitHub with the toolbox file and the
+notes from the changelog. `buildtool package` builds the file from a copy of `toolbox` plus
+`LICENSE`; the identifier in `buildfile.m` names the toolbox for the Add-On Manager and must
+never change. A patch version fixes, a minor version adds, a major version may break.
 
 **Coverage.** `buildtool coverage` runs the tests and reports the share of the statements of
 generator and runtime that ran; the Linux job of the CI shows the text in the summary of its run.

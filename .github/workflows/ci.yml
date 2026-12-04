@@ -27,11 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        # One system also measures the coverage. Its task runs the tests
-        # itself, so the task test is left out there.
+        # One system also measures the coverage and builds the toolbox file,
+        # so that a release does not fail at that step. The task coverage
+        # runs the tests itself, so the task test is left out there.
         include:
           - os: ubuntu-latest
-            tasks: check coverage
+            tasks: check coverage package
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download protoc

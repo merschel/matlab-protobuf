@@ -8,6 +8,7 @@ function plan = buildfile
     %                        the share of the statements that the tests run
     %   buildtool benchmark  measures the performance tests and writes
     %                        build/benchmark/summary.md, their running times
+    %   buildtool package    writes the toolbox file into build/release
     %
     %   The tests add the toolbox to the path themselves. GeneratorTest needs
     %   the protocol buffer compiler protoc and is skipped without it.
@@ -24,7 +25,57 @@ function plan = buildfile
         Actions=@reportCoverage);
     plan("benchmark") = Task(Description="Measure the running times of the performance tests", ...
         Actions=@reportBenchmark);
+    plan("package") = Task(Description="Package the toolbox file", Actions=@packageToolbox);
     plan.DefaultTasks = ["check", "test"];
+end
+
+function packageToolbox(context)
+    %PACKAGETOOLBOX  Write the toolbox file of the current version.
+    %   Writes build/release/protocol-buffers-for-matlab-<version>.mltbx, the
+    %   file that installs the toolbox in MATLAB. It holds the folder toolbox
+    %   and the license. The version is the one that protogen.version
+    %   returns; the build reads it from the text of that function, because
+    %   the toolbox is not on its path.
+    %
+    %   The identifier names the toolbox for the Add-On Manager of MATLAB: a
+    %   newer file with the same identifier replaces the installed one. It
+    %   must never change.
+
+    arguments
+        context (1,1) matlab.buildtool.TaskContext
+    end
+
+    identifier = "f48de68d-a923-479f-8c27-2dd11d21ffa2";
+    rootFolder = string(context.Plan.RootFolder);
+    source = fileread(fullfile(rootFolder, "toolbox", "+protogen", "version.m"));
+    number = regexp(string(source), "number = ""(\d+\.\d+\.\d+)"";", "tokens", "once");
+    if isempty(number)
+        error("buildfile:package:noVersion", "toolbox/+protogen/version.m names no version of three numbers.");
+    end
+
+    % The file is built from a copy, so that the license lies in the toolbox.
+    releaseFolder = fullfile(rootFolder, "build", "release");
+    stagingFolder = fullfile(releaseFolder, "staging");
+    if isfolder(stagingFolder)
+        rmdir(stagingFolder, "s");
+    end
+    copyfile(fullfile(rootFolder, "toolbox"), stagingFolder);
+    copyfile(fullfile(rootFolder, "LICENSE"), stagingFolder);
+
+    options = matlab.addons.toolbox.ToolboxOptions(stagingFolder, identifier);
+    options.ToolboxName = "Protocol Buffers for MATLAB";
+    options.ToolboxVersion = number;
+    options.AuthorName = "merschel";
+    options.Summary = "Code generator and runtime for Protocol Buffers in plain MATLAB code";
+    options.Description = "Turns .proto files into MATLAB classes that read and write the binary encoding " ...
+        + "and the JSON mapping of Protocol Buffers: proto2, proto3 and the editions 2023, 2024 and 2026. " ...
+        + "The generated code needs base MATLAB only, no Java, Python, MEX files or toolboxes. " ...
+        + "Generating code needs protoc, the protocol buffer compiler, which is not part of this toolbox.";
+    options.MinimumMatlabRelease = "R2022b";
+    options.ToolboxMatlabPath = stagingFolder;
+    options.OutputFile = fullfile(releaseFolder, "protocol-buffers-for-matlab-" + number + ".mltbx");
+    matlab.addons.toolbox.packageToolbox(options);
+    fprintf("Wrote %s\n", options.OutputFile);
 end
 
 function reportBenchmark(context)

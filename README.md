@@ -1,4 +1,4 @@
-# matlab-protobuf
+# Protocol Buffers for MATLAB
 
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
 
@@ -8,8 +8,9 @@ and the runtime that this code needs.
 The generated code has no dependencies: no Java, no Python, no MEX files and no toolboxes. The
 folder that the generator writes can be passed on as is and works wherever MATLAB runs.
 
-> **Status: work in progress.** Binary encoding and JSON mapping are tested against the Python
-> library of protocol buffers. The generated API may still change.
+Binary encoding and JSON mapping are tested with the conformance tests of protobuf and against
+the protobuf libraries of twelve other languages. Since version 1.0, the interface is stable,
+see [Compatibility](#compatibility); [CHANGELOG.md](CHANGELOG.md) lists the versions.
 
 ## Requirements
 
@@ -17,10 +18,19 @@ folder that the generator writes can be passed on as is and works wherever MATLA
 - [`protoc`](https://protobuf.dev/installation/), the protocol buffer compiler — only for
   generating code, not for using the generated code
 
+## Installation
+
+Download the file `protocol-buffers-for-matlab-<version>.mltbx` of the
+[latest release](https://github.com/merschel/matlab-protobuf/releases/latest) and open it in
+MATLAB, or install it with `matlab.addons.install`. The toolbox then appears in the Add-On
+Manager as "Protocol Buffers for MATLAB", and `protogen.version()` returns its version.
+
+Without the file, clone this repository and put its folder `toolbox` on the path:
+`addpath("path/to/matlab-protobuf/toolbox")`.
+
 ## Usage
 
 ```matlab
-addpath("path/to/matlab-protobuf/toolbox")
 protogen.generate("person.proto", OutputFolder="generated");
 ```
 
@@ -109,6 +119,8 @@ Without changing the `PATH`, name the script with
 - Options follow `--matlab_opt=` or precede the folder, separated by commas:
   `--matlab_out=namespace=myapp.pb,runtime_namespace=myapp.runtime:generated`. They are the
   options `Namespace` and `RuntimeNamespace` from above.
+- After installing the toolbox file, the scripts are in the folder `bin` of the toolbox;
+  `fullfile(fileparts(fileparts(which("protogen.generate"))), "bin")` returns it.
 
 To generate without MATLAB, e.g. in a build pipeline, let `protoc` write a descriptor set there
 and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB is available.
