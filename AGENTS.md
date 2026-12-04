@@ -82,7 +82,9 @@ into a descriptor set (the proto files are field 15 instead of field 1), calls `
 temporary folder and packs the written files. Request and response are read and written with the
 runtime functions; there are no generated classes for `plugin.proto`. The `maximum_edition` of the response is
 the newest of `supportedEditions`. Keep both scripts in step; the Windows one has not been run
-yet. Called with `matlab-batch` in `PROTOGEN_MATLAB`, the scripts leave out `-batch`.
+yet. Called with `matlab-batch` in `PROTOGEN_MATLAB`, the scripts leave out `-batch`. The plugin
+is experimental: README.md excludes it from what a major version keeps stable, until the scripts
+run in the CI on all three systems.
 
 **Features.** The generator thinks in the features of editions (`fileFeatures`,
 `resolveFeatures`). proto2 and proto3 are fixed feature sets; `required`, `group`, `[packed]`

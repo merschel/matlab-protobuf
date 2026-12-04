@@ -77,7 +77,13 @@ Options of `protogen.generate`:
 | `Protoc` | file of `protoc`, or its name on the system path (default: found automatically); an error if it does not run |
 | `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc`; the proto files then name files of the set (default: its last file) |
 
-### As a plugin of `protoc`
+### As a plugin of `protoc` (experimental)
+
+> **Experimental.** The plugin is not part of what version 1.0 keeps stable: its scripts, its
+> options and its behaviour may change in any version. The script for Windows has never been
+> run, and the CI does not run the scripts on any system, because they start a second MATLAB,
+> which needs a batch licensing token there. On macOS the plugin is tested on a machine with a
+> licensed MATLAB. `protogen.generate` is the tested way to generate code.
 
 `protoc` can also call the generator, as it does for other languages:
 
@@ -103,7 +109,6 @@ Without changing the `PATH`, name the script with
 - Options follow `--matlab_opt=` or precede the folder, separated by commas:
   `--matlab_out=namespace=myapp.pb,runtime_namespace=myapp.runtime:generated`. They are the
   options `Namespace` and `RuntimeNamespace` from above.
-- The Windows script has not been run yet.
 
 To generate without MATLAB, e.g. in a build pipeline, let `protoc` write a descriptor set there
 and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB is available.
@@ -205,13 +210,9 @@ Not supported:
   generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
   it every file that imports it. Names of real schemas stay far below that; nesting does not
   add up, because every level is a namespace of its own.
-- **`protoc --matlab_out` on Windows is untested.** The script `toolbox/bin/protoc-gen-matlab.cmd`,
-  which `protoc` starts there, has never been run. `protogen.generate` itself is tested on
-  Windows.
-- **The plugin scripts are not run by the CI.** The test that lets `protoc` start
-  `toolbox/bin/protoc-gen-matlab` needs a second MATLAB and is skipped on GitHub Actions, unless
-  the repository has a batch licensing token (see Development). It runs on a machine with a
-  licensed MATLAB, so far on macOS only.
+- **The plugin of `protoc` is experimental.** `protoc --matlab_out` has never been run on
+  Windows, and the CI runs the plugin scripts on no system; see "As a plugin of `protoc`".
+  `protogen.generate` itself is tested on Linux, Windows and macOS.
 
 ## Performance
 

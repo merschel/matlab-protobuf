@@ -28,6 +28,11 @@ function plugin(requestFile, responseFile)
     %   An error of the generator is not thrown but passed on in the response,
     %   so that protoc reports it. Other errors are thrown.
     %
+    %   The plugin is experimental: it is not part of what a major version
+    %   keeps stable, the script for Windows has never been run, and the
+    %   scripts are tested on macOS only. protogen.generate is the tested way
+    %   to generate code.
+    %
     %   See also protogen.generate.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
