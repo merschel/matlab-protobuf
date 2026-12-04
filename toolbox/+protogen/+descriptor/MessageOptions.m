@@ -184,6 +184,29 @@ classdef MessageOptions
             message = jsonRead("protogen.descriptor.MessageOptions", text, opts.IgnoreUnknownFields);
         end
 
+        function message = withDefaults(message)
+            %WITHDEFAULTS  Fill the fields that are not set with their default values.
+            %
+            %   message = withDefaults(message) returns MESSAGE with the
+            %   default value in every scalar field that is not set, i.e.
+            %   that is []: the default that the schema names, else the
+            %   zero of the type or the first value of the enum. Embedded
+            %   messages that are set are filled alike. Message fields
+            %   that are not set stay [], and so do the members of a
+            %   oneof, of which the one that is set tells the case.
+            %
+            %   The result is for reading. encode would write the filled
+            %   fields as if they had been set.
+
+            arguments
+                message (1,1) struct
+            end
+
+            import protogen.runtime.fillDefaults
+
+            message = fillDefaults("protogen.descriptor.MessageOptions", message);
+        end
+
         function info = schema()
             %SCHEMA  Description of the message and its fields.
             %
@@ -193,6 +216,8 @@ classdef MessageOptions
             %   which may differ from that of the proto file (protoName)
             %   and of JSON (jsonName). For a map field, valueType,
             %   className, typeName and isClosedEnum describe its values.
+            %   defaultValue is what a scalar field stands for while it is
+            %   not set, see withDefaults; it is [] for the other fields.
             %   The JSON mapping works with this description.
 
             % The description is built once per session; the JSON mapping
@@ -217,7 +242,8 @@ classdef MessageOptions
                     "className", {""; ""; ""; ""; ""; "protogen.descriptor.FeatureSet"; "protogen.descriptor.UninterpretedOption"}, ...
                     "typeName", {""; ""; ""; ""; ""; "google.protobuf.FeatureSet"; "google.protobuf.UninterpretedOption"}, ...
                     "isClosedEnum", {false; false; false; false; false; false; false}, ...
-                    "oneof", {""; ""; ""; ""; ""; ""; ""});
+                    "oneof", {""; ""; ""; ""; ""; ""; ""}, ...
+                    "defaultValue", {false; false; false; false; false; []; []});
                 cached = info;
             end
             info = cached;

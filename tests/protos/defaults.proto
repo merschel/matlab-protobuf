@@ -1,0 +1,49 @@
+// Test schema in proto2 with a default value for every kind of scalar field,
+// and fields without one, whose default follows from their type.
+syntax = "proto2";
+
+package demo.defaults;
+
+// The first value is the default of the enum, and it is not zero.
+enum Shade {
+  SHADE_DARK = 3;
+  SHADE_LIGHT = 1;
+}
+
+message Defaults {
+  message Inner {
+    optional int32 depth = 1 [default = 5];
+  }
+
+  optional int32 f_int32 = 1 [default = -7];
+  // 2^53 + 1 is the first integer that a double cannot hold.
+  optional int64 f_int64 = 2 [default = -9007199254740993];
+  optional uint32 f_uint32 = 3 [default = 4294967295];
+  optional uint64 f_uint64 = 4 [default = 18446744073709551615];
+  optional sint32 f_sint32 = 5 [default = -1];
+  optional fixed64 f_fixed64 = 6 [default = 9007199254740993];
+  optional double f_double = 7 [default = -1.5e300];
+  optional float f_float = 8 [default = 0.1];
+  optional double f_infinite = 9 [default = -inf];
+  optional float f_nan = 10 [default = nan];
+  optional bool f_bool = 11 [default = true];
+  // A quote, a line break and a character beyond ASCII.
+  optional string f_string = 12 [default = "a\"b\nc\303\244"];
+  // Bytes as octal and hexadecimal escapes, a line feed, a letter and a backslash.
+  optional bytes f_bytes = 13 [default = "\000\001\xff\na\\"];
+  optional Shade f_shade = 14 [default = SHADE_LIGHT];
+
+  optional Shade plain_shade = 15;
+  optional string plain_string = 16;
+  optional bytes plain_bytes = 17;
+  optional double plain_double = 18;
+  optional bool plain_bool = 19;
+
+  optional Inner inner = 20;
+  repeated Inner inners = 21;
+  map<string, Inner> inner_by_name = 22;
+  oneof choice {
+    int32 chosen_number = 23 [default = 9];
+    string chosen_text = 24;
+  }
+}

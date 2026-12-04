@@ -37,7 +37,12 @@ function fields = describeFields(type, types)
     %                    arrive packed (2) or with one tag per value
     %     tag            encoded tag as uint8 row
     %     endTag         encoded end tag of a group as uint8 row, else empty
-    %     default        MATLAB expression of the default value
+    %     default        MATLAB expression of the value that the field of a
+    %                    new message holds: [] for a field with presence
+    %     schemaDefault  MATLAB expression of the value that an unset field
+    %                    stands for: the default of the schema for a scalar
+    %                    field, the zero of its type if the schema names
+    %                    none, and [] for message, repeated and map fields
     %     description    type as shown in the help text
     %
     %   TYPES is the list of all types, see collectTypes. Presence, packing,
@@ -79,7 +84,8 @@ function fields = describeFields(type, types)
         "oneofName", "", "className", "", "typeName", "", "isClosedEnum", false, ...
         "enumNumbers", zeros(1, 0, "int32"), "isMap", false, "keyType", "", "valueField", [], ...
         "isAlwaysWritten", type.isMapEntry, "wireTypes", zeros(1, 0), "isUtf8Checked", false, ...
-        "tag", zeros(1, 0, "uint8"), "endTag", zeros(1, 0, "uint8"), "default", "", "description", "");
+        "tag", zeros(1, 0, "uint8"), "endTag", zeros(1, 0, "uint8"), "default", "", "schemaDefault", "[]", ...
+        "description", "");
     fields = repmat(template, nFields, 1);
     for idxField = 1:nFields
         descriptor = descriptors(idxField);
@@ -88,6 +94,8 @@ function fields = describeFields(type, types)
         isProto3Optional = valueOr(descriptor, "proto3_optional", false);
 
         field = template;
+        declaredNames = strings(1, 0);
+        declaredNumbers = zeros(1, 0, "int32");
         field.protoName = descriptor.name;
         field.name = descriptor.name;
         % 63 is namelengthmax of R2022b, the oldest release that the generated
@@ -137,6 +145,9 @@ function fields = describeFields(type, types)
                 field.isClosedEnum = referenced.features.enum_type == 2;
                 enumValues = valueOr(referenced.descriptor, "value", struct.empty(0, 1));
                 field.enumNumbers = unique(reshape([enumValues.number], 1, []));
+                % In the order of the schema: the first value is the default.
+                declaredNames = reshape([enumValues.name, strings(1, 0)], 1, []);
+                declaredNumbers = reshape([enumValues.number, zeros(1, 0, "int32")], 1, []);
             elseif referenced.isMapEntry
                 entryFields = describeFields(referenced, types);
                 field.isMap = true;
@@ -185,7 +196,10 @@ function fields = describeFields(type, types)
             end
         end
         field.default = defaultOf(field, fieldClass, fieldClasses);
-        field.description = typeDescription(field, fieldClass, shownType, valueOr(descriptor, "default_value", ""));
+        defaultText = valueOr(descriptor, "default_value", "");
+        field.schemaDefault = schemaDefaultOf(field, fieldClass, defaultText, declaredNames, declaredNumbers, ...
+            type.protoName);
+        field.description = typeDescription(field, fieldClass, shownType, defaultText);
         fields(idxField) = field;
     end
 
@@ -250,6 +264,120 @@ function expression = defaultOf(field, fieldClass, fieldClasses)
     else
         expression = fieldClass + "(0)";
     end
+end
+
+function expression = schemaDefaultOf(field, fieldClass, defaultText, declaredNames, declaredNumbers, messageName)
+    %SCHEMADEFAULTOF  MATLAB expression of the value that an unset field stands for.
+    %   DEFAULTTEXT is default_value of the descriptor, "" if the schema names
+    %   no default: the text of a number, true or false, the name of an enum
+    %   value, the text of a string as it is, and the bytes of a bytes field
+    %   with the escapes of C. Without it, the default is the zero of the
+    %   type, and for an enum its first value, DECLAREDNUMBERS(1).
+    %
+    %   The text comes from the schema, so it reaches the generated code only
+    %   as a string literal or after it was checked to be a number.
+
+    arguments
+        field (1,1) struct
+        fieldClass (1,1) string
+        defaultText (1,1) string
+        declaredNames (1,:) string
+        declaredNumbers (1,:) int32
+        messageName (1,1) string
+    end
+
+    import protogen.internal.textLiteral
+
+    if field.isRepeated || field.isMessage
+        expression = "[]";
+        return
+    end
+    isGiven = defaultText ~= "";
+    switch field.type
+        case "string"
+            expression = textLiteral(defaultText);
+        case "bytes"
+            bytes = unescapedBytes(defaultText);
+            expression = "zeros(1, 0, ""uint8"")";
+            if ~isempty(bytes)
+                expression = "uint8([" + join(string(bytes), " ") + "])";
+            end
+        case "bool"
+            expression = string(defaultText == "true");
+        case "enum"
+            number = int32(0);
+            if isGiven
+                number = declaredNumbers(declaredNames == defaultText);
+            elseif ~isempty(declaredNumbers)
+                number = declaredNumbers(1);
+            end
+            if isempty(number)
+                error("protogen:generate:invalidDefault", ...
+                    "The default %s of the field %s of %s is no value of its enum.", ...
+                    defaultText, field.protoName, messageName);
+            end
+            expression = "int32(" + number(1) + ")";
+        case {"double", "float"}
+            % str2double also reads inf, -inf and nan, as protoc writes them.
+            expression = "0";
+            if isGiven
+                expression = "str2double(" + textLiteral(defaultText) + ")";
+            end
+            if field.type == "float"
+                expression = "single(" + expression + ")";
+            end
+        otherwise
+            if ~isGiven
+                defaultText = "0";
+            elseif isempty(regexp(defaultText, "^-?\d+$", "once"))
+                error("protogen:generate:invalidDefault", ...
+                    "The default %s of the field %s of %s is no integer.", defaultText, field.protoName, messageName);
+            end
+            if fieldClass == "int64"
+                % A literal would pass through a double and lose digits beyond 2^53.
+                expression = "sscanf(""" + defaultText + """, ""%ld"")";
+            elseif fieldClass == "uint64"
+                expression = "sscanf(""" + defaultText + """, ""%lu"")";
+            else
+                expression = fieldClass + "(" + defaultText + ")";
+            end
+    end
+end
+
+function bytes = unescapedBytes(text)
+    %UNESCAPEDBYTES  Bytes of the default of a bytes field, which protoc writes with the escapes of C.
+    %   Octal and hexadecimal escapes stand for one byte each, the others for
+    %   the character that C defines; every other character stands for itself.
+
+    arguments
+        text (1,1) string
+    end
+
+    pieces = regexp(text, "\\[0-7]{1,3}|\\x[0-9a-fA-F]{1,2}|\\.|[^\\]+", "match");
+    parts = cell(1, numel(pieces));
+    letters = 'abfnrtv';
+    codes = [7 8 12 10 13 9 11];
+    for idxPiece = 1:numel(pieces)
+        piece = pieces(idxPiece);
+        if ~startsWith(piece, "\")
+            parts{idxPiece} = unicode2native(char(piece), "UTF-8");
+        elseif ~isempty(regexp(piece, "^\\[0-7]", "once"))
+            parts{idxPiece} = uint8(mod(base2dec(extractAfter(piece, 1), 8), 256));
+        elseif startsWith(piece, "\x")
+            parts{idxPiece} = uint8(hex2dec(extractAfter(piece, 2)));
+        else
+            % char, because one character is compared with a list of characters.
+            escaped = char(extractAfter(piece, 1));
+            isLetter = letters == escaped;
+            if any(isLetter)
+                parts{idxPiece} = uint8(codes(isLetter));
+            else
+                % A quote, a question mark or the backslash itself.
+                parts{idxPiece} = unicode2native(escaped, "UTF-8");
+            end
+        end
+    end
+    bytes = [zeros(1, 0, "uint8"), parts{:}];
 end
 
 function description = typeDescription(field, fieldClass, shownType, defaultText)

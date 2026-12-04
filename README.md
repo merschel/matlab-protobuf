@@ -156,6 +156,17 @@ schema does not know, so that they are written back unchanged.
   their own.
 - **Merging:** an embedded message that arrives in several parts is merged, so two encoded
   messages written one after the other read as one.
+- **Default values:** a field that is not set is `[]`, so that it can be told from one that is
+  set. `withDefaults` returns the message with the default value in every scalar field that is
+  not set: the default that the schema names (`[default = 7]` in proto2 and editions), else the
+  zero of the type or the first value of the enum. `schema()` names the default of every field.
+
+  ```matlab
+  person = com.example.Person.decode(bytes);
+  isempty(person.age)                                % true: the sender did not set it
+  person = com.example.Person.withDefaults(person);
+  person.age                                         % 0, the default of the schema
+  ```
 - **JSON:** the complete mapping including the well-known types `Timestamp`, `Duration`,
   `FieldMask`, `Struct`, `Value`, `ListValue`, `Any` and the wrappers.
 - **Services:** described by a class per service; no transport.
@@ -163,9 +174,8 @@ schema does not know, so that they are written back unchanged.
 Not supported:
 
 - gRPC or any other transport for services
-- access to proto2 extensions by name (they survive as unknown fields)
-- default values of proto2 fields: an unset field is `[]`; the help text of the class shows the
-  default of the schema
+- access to proto2 extensions by name (they survive as unknown fields); this is not planned for
+  version 1.0
 - bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
   the message is read, because a MATLAB string cannot keep them; proto3 and editions files
   reject such a message, as their specification demands
