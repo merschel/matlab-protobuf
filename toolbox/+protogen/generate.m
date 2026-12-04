@@ -59,6 +59,7 @@ function writtenFiles = generate(protoFiles, opts)
     %
     %   protoc can also call the generator as a plugin, as in
     %   "protoc --matlab_out=generated person.proto", see protogen.plugin.
+    %   The plugin is experimental.
     %
     %   Example
     %     protogen.generate("person.proto", OutputFolder="generated");

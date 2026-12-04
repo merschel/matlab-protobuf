@@ -3,6 +3,10 @@
 #
 # Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 #
+# Experimental: the plugin is not part of what a major version keeps stable, and
+# it is tested on macOS only. protogen.generate is the tested way to generate
+# code.
+#
 # Usage, with this folder on the PATH:
 #   protoc --matlab_out=generated person.proto
 # or without:

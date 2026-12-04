@@ -3,6 +3,10 @@ rem protoc-gen-matlab  Plugin that lets protoc write MATLAB code (Windows).
 rem
 rem Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 rem
+rem Experimental: this script has never been run, and the plugin is not part of
+rem what a major version keeps stable. protogen.generate is the tested way to
+rem generate code.
+rem
 rem Usage, with this folder on the PATH:
 rem   protoc --matlab_out=generated person.proto
 rem or without:

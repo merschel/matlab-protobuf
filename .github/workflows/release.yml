@@ -1,0 +1,72 @@
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+name: Release
+
+# A tag <version>, e.g. 1.0.0, publishes that version: the workflow builds the
+# toolbox file and creates the release of GitHub with it. The tag must be the
+# version that protogen.version returns, and CHANGELOG.md must describe it.
+#
+# The tag has no leading "v": File Exchange takes the version of a submission
+# from the release of GitHub and asks for the form major.minor.patch, the same
+# number that the toolbox file carries.
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+# The actions are named by commit, because a tag can be moved to other code.
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Creating the release and attaching the toolbox file.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check that the tag names the version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^ *number = "\([0-9]*\.[0-9]*\.[0-9]*\)";$/\1/p' toolbox/+protogen/version.m)
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but toolbox/+protogen/version.m names the version $version." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Take the notes of the release from the changelog
+        shell: bash
+        run: |
+          # The lines between the heading of this version and the next heading.
+          awk -v heading="## $VERSION" '$0 == heading { isInside = 1; next } /^## / { isInside = 0 } isInside' \
+            CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "CHANGELOG.md does not describe the version $VERSION." >&2
+            exit 1
+          fi
+      - name: Download protoc
+        shell: bash
+        run: .github/download-protoc.sh
+      - uses: matlab-actions/setup-matlab@561cd5a9cb2e0fad85552fa38f63101ac36c8e17 # v3.2.0
+        with:
+          release: latest
+          cache: true
+      # Nothing is published that does not pass the Code Analyzer and the tests.
+      - uses: matlab-actions/run-build@00dc868bd6ab21ae754b8aab0c78889f8b11a5f0 # v3.5.0
+        with:
+          tasks: check test package
+      - name: Create the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The release becomes visible only with the toolbox file attached:
+        # File Exchange reads a release when it is published and would offer
+        # the source archive if the file came later.
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "build/release/protocol-buffers-for-matlab-$VERSION.mltbx" \
+            --title "Protocol Buffers for MATLAB $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag --draft
+          gh release edit "$GITHUB_REF_NAME" --draft=false

@@ -1,4 +1,4 @@
-# matlab-protobuf
+# Protocol Buffers for MATLAB
 
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
 
@@ -8,8 +8,9 @@ and the runtime that this code needs.
 The generated code has no dependencies: no Java, no Python, no MEX files and no toolboxes. The
 folder that the generator writes can be passed on as is and works wherever MATLAB runs.
 
-> **Status: work in progress.** Binary encoding and JSON mapping are tested against the Python
-> library of protocol buffers. The generated API may still change.
+Binary encoding and JSON mapping are tested with the conformance tests of protobuf and against
+the protobuf libraries of twelve other languages. Since version 1.0, the interface is stable,
+see [Compatibility](#compatibility); [CHANGELOG.md](CHANGELOG.md) lists the versions.
 
 ## Requirements
 
@@ -17,10 +18,19 @@ folder that the generator writes can be passed on as is and works wherever MATLA
 - [`protoc`](https://protobuf.dev/installation/), the protocol buffer compiler — only for
   generating code, not for using the generated code
 
+## Installation
+
+Download the file `protocol-buffers-for-matlab-<version>.mltbx` of the
+[latest release](https://github.com/merschel/matlab-protobuf/releases/latest) and open it in
+MATLAB, or install it with `matlab.addons.install`. The toolbox then appears in the Add-On
+Manager as "Protocol Buffers for MATLAB", and `protogen.version()` returns its version.
+
+Without the file, clone this repository and put its folder `toolbox` on the path:
+`addpath("path/to/matlab-protobuf/toolbox")`.
+
 ## Usage
 
 ```matlab
-addpath("path/to/matlab-protobuf/toolbox")
 protogen.generate("person.proto", OutputFolder="generated");
 ```
 
@@ -77,7 +87,13 @@ Options of `protogen.generate`:
 | `Protoc` | file of `protoc`, or its name on the system path (default: found automatically); an error if it does not run |
 | `DescriptorSet` | file written by `protoc --include_imports --descriptor_set_out`, to generate without calling `protoc`; the proto files then name files of the set (default: its last file) |
 
-### As a plugin of `protoc`
+### As a plugin of `protoc` (experimental)
+
+> **Experimental.** The plugin is not part of what version 1.0 keeps stable: its scripts, its
+> options and its behaviour may change in any version. The script for Windows has never been
+> run, and the CI does not run the scripts on any system, because they start a second MATLAB,
+> which needs a batch licensing token there. On macOS the plugin is tested on a machine with a
+> licensed MATLAB. `protogen.generate` is the tested way to generate code.
 
 `protoc` can also call the generator, as it does for other languages:
 
@@ -103,7 +119,8 @@ Without changing the `PATH`, name the script with
 - Options follow `--matlab_opt=` or precede the folder, separated by commas:
   `--matlab_out=namespace=myapp.pb,runtime_namespace=myapp.runtime:generated`. They are the
   options `Namespace` and `RuntimeNamespace` from above.
-- The Windows script has not been run yet.
+- After installing the toolbox file, the scripts are in the folder `bin` of the toolbox;
+  `fullfile(fileparts(fileparts(which("protogen.generate"))), "bin")` returns it.
 
 To generate without MATLAB, e.g. in a build pipeline, let `protoc` write a descriptor set there
 and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB is available.
@@ -205,13 +222,43 @@ Not supported:
   generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
   it every file that imports it. Names of real schemas stay far below that; nesting does not
   add up, because every level is a namespace of its own.
-- **`protoc --matlab_out` on Windows is untested.** The script `toolbox/bin/protoc-gen-matlab.cmd`,
-  which `protoc` starts there, has never been run. `protogen.generate` itself is tested on
-  Windows.
-- **The plugin scripts are not run by the CI.** The test that lets `protoc` start
-  `toolbox/bin/protoc-gen-matlab` needs a second MATLAB and is skipped on GitHub Actions, unless
-  the repository has a batch licensing token (see Development). It runs on a machine with a
-  licensed MATLAB, so far on macOS only.
+- **The plugin of `protoc` is experimental.** `protoc --matlab_out` has never been run on
+  Windows, and the CI runs the plugin scripts on no system; see "As a plugin of `protoc`".
+  `protogen.generate` itself is tested on Linux, Windows and macOS.
+
+## Compatibility
+
+The versions follow [semantic versioning](https://semver.org/). Within a major version, code
+that uses the toolbox keeps working. This holds for:
+
+- **The names of the generated classes:** the namespace of the package, the name of the type,
+  nested types in the namespace of their message, and the renaming of names that MATLAB cannot
+  use.
+- **The form of a message:** a struct with one field per field of the schema and
+  `unknownFields`; `[]` for a field that is not set; the MATLAB types of the values as listed
+  under "How proto types appear in MATLAB"; `dictionary` for maps.
+- **The static methods of the generated classes** and their arguments: `new`, `decode`,
+  `encode`, `toJson`, `fromJson`, `get`, `withDefaults` and `schema` of a message, `values`,
+  `toName` and `fromName` of an enum, `rpcs` of a service. The struct that `schema` returns
+  keeps its fields.
+- **`protogen.generate`** with its options, and `protogen.version`.
+- **The identifiers of the errors,** e.g. `protobuf:json:invalidValue`: a cause keeps its
+  identifier.
+- **MATLAB R2022b** as the oldest release that generated code needs.
+
+A minor version may add to all of this: a method, an option, a field of `schema()`, an error
+identifier for a new cause, support for something that was rejected before. Code that was
+generated by an older version keeps working, because it brings its own runtime functions;
+generate it again to get the corrections of a newer version.
+
+Not covered, and free to change in any version:
+
+- the text of error messages and of the generated source code,
+- the functions in `protogen.internal`, `protogen.runtime` and `protogen.descriptor`, and the
+  runtime functions that are copied next to generated code: only generated code calls them,
+- the plugin of `protoc` (`protoc-gen-matlab`, `protogen.plugin`), which is experimental,
+- what is listed under "Not supported". Support for extensions is not planned for version 1.x
+  in a way that would change existing messages.
 
 ## Performance
 
@@ -261,5 +308,7 @@ job lets the conformance test runner of protobuf judge the generated code
 BSD 3-Clause, see [LICENSE](LICENSE). The generated code may be used under any terms; the copied
 runtime functions keep their license notice.
 
-MATLAB is a registered trademark of The MathWorks, Inc. This project is not affiliated with or
-endorsed by MathWorks.
+MATLAB is a registered trademark of The MathWorks, Inc. See
+[mathworks.com/trademarks](https://www.mathworks.com/trademarks) for a list of additional
+trademarks. Protocol Buffers were developed by Google. This project is not affiliated with or
+endorsed by MathWorks or Google.
