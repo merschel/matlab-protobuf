@@ -90,7 +90,7 @@ only as `protogen.runtime.<name>` (in `import` lines), never by another spelling
 `typeRegistry.m` is a template that `emitRegistry` overwrites in the output.
 
 **Generated code.** A message is a struct; its class has static methods `new`, `decode`,
-`encode`, `toJson`, `fromJson`, `withDefaults`, `schema`. `decode` calls `splitFields` once and then selects the
+`encode`, `toJson`, `fromJson`, `get`, `withDefaults`, `schema`. `decode` calls `splitFields` once and then selects the
 occurrences of each field by number and wire type together (`tagValues == T`) instead of looping
 over the wire, so repeated fields are decoded in one vectorized call. An occurrence with another
 wire type is an unknown field. Embedded messages are decoded with `decode(bytes, nLevels + 1)`;
@@ -99,8 +99,8 @@ message field are parts of one message: `decode` gets their bytes one after the 
 (`gatherBytes`), which merges them; in a oneof only the parts since another member count. Unset fields with presence are `[]`. Every message has the
 field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
 `describeFields` turns the default of the schema into the expression `schemaDefault`, which
-`schema()` holds as `defaultValue`; `withDefaults` (`fillDefaults` of the runtime) puts it into
-the scalar fields that are `[]`. This form of a message is final: a new feature must not change
+`schema()` holds as `defaultValue`; `get` (`fieldValue` of the runtime) returns it for one field
+that is `[]`, and `withDefaults` (`fillDefaults`) puts it into all scalar fields that are `[]`. This form of a message is final: a new feature must not change
 what a field holds, only add to it.
 
 A schema may hold any text (`json_name`, default values, file names). The emitters write such

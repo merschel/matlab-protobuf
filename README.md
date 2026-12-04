@@ -157,16 +157,22 @@ schema does not know, so that they are written back unchanged.
 - **Merging:** an embedded message that arrives in several parts is merged, so two encoded
   messages written one after the other read as one.
 - **Default values:** a field that is not set is `[]`, so that it can be told from one that is
-  set. `withDefaults` returns the message with the default value in every scalar field that is
-  not set: the default that the schema names (`[default = 7]` in proto2 and editions), else the
-  zero of the type or the first value of the enum. `schema()` names the default of every field.
+  set. `get` returns the value of a field, or its default if the field is not set: the default
+  that the schema names (`[default = 7]` in proto2 and editions), else the zero of the type or
+  the first value of the enum. `withDefaults` returns the whole message with these defaults, and
+  `schema()` names the default of every field.
 
   ```matlab
   person = com.example.Person.decode(bytes);
   isempty(person.age)                                % true: the sender did not set it
+  com.example.Person.get(person, "age")              % 0, the default of the schema
   person = com.example.Person.withDefaults(person);
-  person.age                                         % 0, the default of the schema
+  person.age                                         % 0 as well; now in the message itself
   ```
+
+  The libraries of C++, Java and Python return the default when a field is read and tell with
+  a method of its own (`has_age`, `HasField`) whether it is set. Here it is the other way
+  round, as in Rust and Go: the field tells whether it is set, and `get` returns the default.
 - **JSON:** the complete mapping including the well-known types `Timestamp`, `Duration`,
   `FieldMask`, `Struct`, `Value`, `ListValue`, `Any` and the wrappers.
 - **Services:** described by a class per service; no transport.

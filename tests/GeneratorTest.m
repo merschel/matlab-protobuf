@@ -1055,6 +1055,44 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 "protobuf:message:unknownField");
         end
 
+        function getReturnsValueOrDefault(testCase)
+            get = @demo.defaults.Defaults.get;
+            message = demo.defaults.Defaults.new();
+            message.f_string = "";
+            message.plain_double = 2.5;
+            message.chosen_text = "x";
+
+            % A field that is set yields its value, also the zero of its type;
+            % one that is not set yields what it stands for.
+            testCase.verifyEqual(get(message, "plain_double"), 2.5);
+            testCase.verifyEqual(get(message, "f_string"), "");
+            testCase.verifyEqual(get(message, "f_int32"), int32(-7));
+            testCase.verifyEqual(get(message, "f_uint64"), intmax("uint64"));
+            testCase.verifyEqual(get(message, "plain_shade"), int32(3));
+            testCase.verifyEqual(get(message, "plain_bytes"), zeros(1, 0, "uint8"));
+            % The message itself still tells that the field is not set.
+            testCase.verifyEmpty(message.f_int32);
+            % A message field that is not set yields a new message, so that
+            % its fields can be asked for in turn.
+            inner = get(message, "inner");
+            testCase.verifyEqual(inner, demo.defaults.DefaultsInner.new());
+            testCase.verifyEqual(demo.defaults.DefaultsInner.get(inner, "depth"), int32(5));
+            % Every member of a oneof has a value, the set one its own.
+            testCase.verifyEqual(get(message, "chosen_text"), "x");
+            testCase.verifyEqual(get(message, "chosen_number"), int32(9));
+            % Repeated fields and maps are returned as they are.
+            testCase.verifyEqual(get(message, "inners"), message.inners);
+            testCase.verifyEqual(get(message, "inner_by_name"), message.inner_by_name);
+            % A message may lack fields, as for encode; a name must exist.
+            testCase.verifyEqual(get(struct("f_bool", false), "f_bool"), false);
+            testCase.verifyEqual(get(struct(), "f_bool"), true);
+            testCase.verifyError(@() get(message, "nope"), "protobuf:message:unknownField");
+            testCase.verifyError(@() google.protobuf.Empty.get(struct(), "nope"), "protobuf:message:unknownField");
+            % proto3: a field without presence holds its value already.
+            testCase.verifyEqual(demo.alltypes.AllTypes.get(struct(), "f_int32"), int32(0));
+            testCase.verifyEqual(demo.alltypes.AllTypes.get(struct(), "o_string"), "");
+        end
+
         function schemaNamesDefaultValues(testCase)
             defaultOf = @(info, name) info.fields([info.fields.name] == name).defaultValue;
             defaults = demo.defaults.Defaults.schema();
