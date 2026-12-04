@@ -77,14 +77,16 @@ jobs:
           release: latest
           cache: true
       # Building the runner takes minutes. It only changes with the sources of
-      # protobuf or with the way run.sh builds it; the sources are kept as
-      # well, because MATLAB generates its classes from their proto files.
+      # protobuf or with the way run.sh builds it. Kept are the runner, the
+      # shared library that it loads when it starts, and the sources, because
+      # MATLAB generates its classes from their proto files.
       - name: Restore the test runner
         id: runner
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/conformance/cmake-build/conformance_test_runner
+            build/conformance/cmake-build/lib
             build/conformance/protobuf-*
           key: conformance-runner-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/conformance/sources-sha256.txt', 'tests/conformance/run.sh') }}
       - name: Build the test runner
