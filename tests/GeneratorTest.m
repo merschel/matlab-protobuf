@@ -27,6 +27,19 @@ classdef GeneratorTest < matlab.unittest.TestCase
             "edition2026", struct("File", "edition2026", "Class", "demo.edition2026.Newer"))
         % Numbers of google.protobuf.Edition of the editions after 2023.
         NewerEdition = struct("edition2024", 1001, "edition2026", 1002)
+        % Classes that the fuzzing fills with random values.
+        FuzzClass = struct( ...
+            "alltypes", "demo.alltypes.AllTypes", ...
+            "legacy", "demo.legacy.Legacy", ...
+            "newer", "demo.legacy.NewerLegacy", ...
+            "modern", "demo.modern.Modern", ...
+            "wellknown", "demo.wellknown.WellKnown", ...
+            "maps", "demo.maps.Maps", ...
+            "texts", "demo.presence.Texts", ...
+            "blobs", "demo.presence.Blobs", ...
+            "escapes", "demo.escapes.Escapes", ...
+            "edition2024", "demo.edition2024.Newer", ...
+            "edition2026", "demo.edition2026.Newer")
     end
 
     properties
@@ -49,6 +62,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.TestsFolder = fileparts(mfilename("fullpath"));
             testCase.applyFixture(PathFixture(fullfile(fileparts(testCase.TestsFolder), "toolbox")));
+            % The functions of the fuzzing are in tests/+fuzz.
+            testCase.applyFixture(PathFixture(testCase.TestsFolder));
             % Of several unpacked versions, the one that the descriptor classes
             % were made with is used; a listing of all would be sorted by name,
             % which puts 4.25 behind 36.2.
@@ -390,6 +405,49 @@ classdef GeneratorTest < matlab.unittest.TestCase
             outer.f_nested = GeneratorTest.nestedMessages(101);
             testCase.verifyError(@() demo.alltypes.AllTypes.decode(demo.alltypes.AllTypes.encode(outer)), ...
                 "protobuf:wire:malformed");
+        end
+
+        function mutatedInputIsReadOrRejected(testCase, Reference) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            % Fuzzing: the reference message, changed at random places, as
+            % bytes and as JSON. Whatever arrives is read or rejected with an
+            % error of the runtime, and what was read is written consistently,
+            % see fuzz.checkInput. The seed is fixed, so that a failure can be
+            % repeated; PROTOGEN_FUZZ_ROUNDS sets the number of inputs.
+            testCase.assumeGenerated(Reference.Class);
+            original = testCase.referenceBytes(Reference.File);
+            % char, because the text is cut and joined at positions.
+            text = char(testCase.referenceJson(Reference.File));
+            stream = RandStream("mt19937ar", Seed=1);
+            nRounds = testCase.fuzzRounds(15);
+            for idxRound = 1:nRounds
+                bytes = fuzz.mutateBytes(original, stream);
+                testCase.assertEqual(fuzz.checkInput(Reference.Class, bytes), "", ...
+                    "Round " + idxRound + ", bytes " + mat2str(bytes));
+                mutated = fuzz.mutateText(text, stream);
+                % Every second text is read with unknown names ignored.
+                testCase.assertEqual(fuzz.checkInput(Reference.Class, mutated, mod(idxRound, 2) == 0), "", ...
+                    "Round " + idxRound + ", JSON " + mutated);
+            end
+        end
+
+        function randomMessagesSurviveRoundTrip(testCase, FuzzClass) %#ok<naming.variable.casing> must match the name of the TestParameter property
+            % Fuzzing: valid messages with values at the limits of their
+            % types must pass the binary encoding and JSON unchanged, see
+            % fuzz.randomMessage and fuzz.checkRoundTrip.
+            testCase.assumeGenerated(FuzzClass);
+            stream = RandStream("mt19937ar", Seed=1);
+            nRounds = testCase.fuzzRounds(25);
+            nValid = 0;
+            for idxRound = 1:nRounds
+                message = fuzz.randomMessage(FuzzClass, stream);
+                problem = fuzz.checkRoundTrip(FuzzClass, message);
+                % A message without one of its required fields is none.
+                if problem ~= "invalid"
+                    nValid = nValid + 1;
+                    testCase.assertEqual(problem, "", "Round " + idxRound + " of " + FuzzClass + ".");
+                end
+            end
+            testCase.verifyGreaterThan(nValid, 0, "No random message was valid.");
         end
 
         function enumClassConvertsNames(testCase)
@@ -1441,6 +1499,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             catch exception
                 message = string(exception.message);
             end
+        end
+
+        function nRounds = fuzzRounds(nDefault)
+            %FUZZROUNDS  Number of random inputs per test of the fuzzing.
+            %   The environment variable PROTOGEN_FUZZ_ROUNDS replaces NDEFAULT,
+            %   for a longer run than the one of every build.
+            arguments
+                nDefault (1,1) double {mustBeInteger, mustBePositive}
+            end
+
+            nRounds = str2double(getenv("PROTOGEN_FUZZ_ROUNDS"));
+            if isnan(nRounds) || nRounds < 1
+                nRounds = nDefault;
+            end
+            nRounds = round(nRounds);
         end
 
         function [names, contents, message] = pluginResponse(responseFile)

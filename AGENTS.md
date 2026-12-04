@@ -35,6 +35,7 @@ toolbox/bin/          protoc-gen-matlab (sh) and protoc-gen-matlab.cmd: what pro
 tests/
   GeneratorTest.m     generates code for tests/protos and compares with tests/reference
   RuntimeTest.m       runtime functions against the encoding guide
+  +fuzz/              random inputs and random messages for the fuzzing in GeneratorTest
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
@@ -140,6 +141,15 @@ Generated code calls a copy of the runtime in its own namespace, so the coverage
 reports most of the runtime as untested. The task therefore adds the lines that the profiler saw
 running in the copies; `CodeCoveragePlugin` or `addCodeCoverage` without that step show a
 coverage that is far too low. The descriptor classes are generated code and are not counted.
+
+**Fuzzing.** Two tests of `GeneratorTest` work with random input from a fixed seed.
+`mutatedInputIsReadOrRejected` changes the reference messages at random places, as bytes and as
+JSON: whatever arrives must be read or rejected with an error of the runtime, never with another
+MATLAB error. `randomMessagesSurviveRoundTrip` fills messages with values at the limits of their
+types, which must pass the binary encoding and JSON unchanged. Every build runs a few hundred
+inputs; for a long run, e.g. after a change of the wire format or of JSON, set the number of
+inputs per test: `setenv("PROTOGEN_FUZZ_ROUNDS", "400")`, which takes about three minutes. A
+failure names its round; the seed is fixed, so the same run finds it again.
 
 **Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
 of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in
