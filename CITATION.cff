@@ -1,0 +1,27 @@
+# How to cite this software. GitHub shows it as "Cite this repository".
+# It names no version: the version is only in toolbox/+protogen/version.m,
+# and whoever cites a particular version adds it.
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Protocol Buffers for MATLAB"
+abstract: >-
+  Code generator and runtime for Protocol Buffers in plain MATLAB code. Turns .proto
+  files into MATLAB classes that read and write the binary encoding and the JSON
+  mapping of Protocol Buffers: proto2, proto3 and editions. A message is a plain
+  struct. The generated code needs
+  base MATLAB only, no Java, Python, MEX files or toolboxes.
+authors:
+  - given-names: Steve
+    family-names: Merschel
+    alias: merschel
+repository-code: "https://github.com/merschel/matlab-protobuf"
+url: "https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab"
+license: BSD-3-Clause
+keywords:
+  - MATLAB
+  - Protocol Buffers
+  - protobuf
+  - serialization
+  - code generation
+  - JSON

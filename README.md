@@ -1,6 +1,7 @@
 # Protocol Buffers for MATLAB
 
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
+[![View Protocol Buffers for MATLAB on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab)
 
 Protocol Buffers for MATLAB: a code generator that turns `.proto` files into plain MATLAB code,
 and the runtime that this code needs.
@@ -20,7 +21,11 @@ see [Compatibility](#compatibility); [CHANGELOG.md](CHANGELOG.md) lists the vers
 
 ## Installation
 
-Download the file `protocol-buffers-for-matlab-<version>.mltbx` of the
+In MATLAB, open the Add-On Explorer, search for "Protocol Buffers for MATLAB" and install it. The
+toolbox comes from [File Exchange](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab),
+which takes every release of this repository.
+
+Or download the file `protocol-buffers-for-matlab-<version>.mltbx` of the
 [latest release](https://github.com/merschel/matlab-protobuf/releases/latest) and open it in
 MATLAB, or install it with `matlab.addons.install`. The toolbox then appears in the Add-On
 Manager as "Protocol Buffers for MATLAB", and `protogen.version()` returns its version.
