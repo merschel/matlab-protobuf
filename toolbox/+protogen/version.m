@@ -12,5 +12,5 @@ function number = version()
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
-    number = "1.0.0";
+    number = "1.0.1";
 end
