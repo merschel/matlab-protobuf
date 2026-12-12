@@ -16,6 +16,9 @@ authors:
     family-names: Merschel
     alias: merschel
     orcid: "https://orcid.org/0000-0002-1613-2409"
+# The DOI of all versions, which leads to the latest one. Zenodo gives every
+# release a DOI of its own as well.
+doi: 10.5281/zenodo.25135204
 repository-code: "https://github.com/merschel/matlab-protobuf"
 url: "https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab"
 license: BSD-3-Clause
