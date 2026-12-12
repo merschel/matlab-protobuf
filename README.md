@@ -314,6 +314,9 @@ job lets the conformance test runner of protobuf judge the generated code
 BSD 3-Clause, see [LICENSE](LICENSE). The generated code may be used under any terms; the copied
 runtime functions keep their license notice.
 
+The classes in `toolbox/+protogen/+descriptor` are generated from `descriptor.proto` of Protocol
+Buffers, Copyright 2008 Google LLC, see [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
 MATLAB is a registered trademark of The MathWorks, Inc. See
 [mathworks.com/trademarks](https://www.mathworks.com/trademarks) for a list of additional
 trademarks. Protocol Buffers were developed by Google. This project is not affiliated with or
