@@ -7,7 +7,7 @@ let package = Package(
     name: "Interop",
     platforms: [.macOS(.v13)],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.42.1"),
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.43.0"),
     ],
     targets: [
         .executableTarget(

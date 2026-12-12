@@ -19,7 +19,7 @@ import kotlin.io.path.writeText
 private val outerClasses = listOf(
     demo.alltypes.Alltypes::class.java, demo.legacy.LegacyOuterClass::class.java, demo.modern.ModernOuterClass::class.java,
     demo.wellknown.Wellknown::class.java, demo.maps.MapsOuterClass::class.java, demo.presence.Presence::class.java,
-    demo.edges.EdgesOuterClass::class.java,
+    demo.edges.EdgesOuterClass::class.java, demo.jsonnames.JsonnamesProto::class.java,
 )
 private val prototypes = HashMap<String, Message>()
 private val extensions: ExtensionRegistry = ExtensionRegistry.newInstance()
@@ -30,7 +30,10 @@ private data class Case(val name: String, val message: String, val format: Strin
 // The class of a message is the outer class of its file and the names of its enclosing messages.
 private fun register(outer: Class<*>, descriptor: Descriptor) {
     val nested = descriptor.fullName.substring(descriptor.file.`package`.length + 1)
-    val cls = Class.forName(outer.name + "$" + nested.replace('.', '$'))
+    // Since edition 2024, the messages of a file are classes of its package, not of its outer class.
+    val isInPackage = outer == demo.jsonnames.JsonnamesProto::class.java
+    val prefix = if (isInPackage) outer.packageName + "." else outer.name + "$"
+    val cls = Class.forName(prefix + nested.replace('.', '$'))
     prototypes[descriptor.fullName] = cls.getMethod("getDefaultInstance").invoke(null) as Message
     descriptor.nestedTypes.filter { !it.options.mapEntry }.forEach { register(outer, it) }
 }

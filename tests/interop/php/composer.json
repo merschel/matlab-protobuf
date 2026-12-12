@@ -2,7 +2,7 @@
     "name": "matlab-protobuf/interop-php",
     "description": "Interop program of google/protobuf for PHP for the tests of matlab-protobuf.",
     "require": {
-        "google/protobuf": "5.36.2"
+        "google/protobuf": "5.37.0"
     },
     "autoload": {
         "psr-4": {

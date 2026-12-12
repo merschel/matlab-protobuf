@@ -1,0 +1,5 @@
+# Every value of the enum, and a number that it does not name.
+state: STATE_ACTIVE
+states: [STATE_UNKNOWN, STATE_ACTIVE, STATE_EMPTY, STATE_ESCAPED, STATE_NUMERIC, STATE_FINISHED, 77]
+by_name { key: "a" value: STATE_DONE }
+by_name { key: "b" value: STATE_EMPTY }

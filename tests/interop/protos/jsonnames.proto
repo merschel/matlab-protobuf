@@ -1,0 +1,29 @@
+// Edition 2026 enum whose values have names of their own in JSON: a plain
+// one, the empty text, one that must be escaped, one that looks like a number,
+// and one that two aliases share. Only the generators that know the edition
+// translate this file, see run.sh. The options come with a plain import like in
+// the tests of protobuf: with "import option", the libraries of Python and C#
+// do not see them and use the declared names.
+edition = "2026";
+
+package demo.jsonnames;
+
+import "google/protobuf/json_enumvalue_options.proto";
+
+export enum State {
+  option allow_alias = true;
+
+  STATE_UNKNOWN = 0;
+  STATE_ACTIVE = 1 [(pb.enumvalue.json).string = "active"];
+  STATE_EMPTY = 2 [(pb.enumvalue.json).string = ""];
+  STATE_ESCAPED = 3 [(pb.enumvalue.json).string = "say \"hi\"\n\303\244"];
+  STATE_NUMERIC = 4 [(pb.enumvalue.json).string = "4"];
+  STATE_DONE = 5 [(pb.enumvalue.json).string = "done"];
+  STATE_FINISHED = 5 [(pb.enumvalue.json).string = "done"];
+}
+
+export message Report {
+  State state = 1;
+  repeated State states = 2;
+  map<string, State> by_name = 3;
+}

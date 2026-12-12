@@ -10,7 +10,7 @@ import SwiftProtobuf
 let messageTypes: [any SwiftProtobuf.Message.Type] = [
     Demo_Alltypes_AllTypes.self, Demo_Legacy_Legacy.self, Demo_Legacy_NewerLegacy.self, Demo_Modern_Modern.self,
     Demo_Wellknown_WellKnown.self, Demo_Maps_Maps.self, Demo_Presence_Blobs.self, Demo_Presence_Texts.self,
-    Demo_Edges_Edges.self, Demo_Edges_Older.self, Demo_Edges_Newer.self,
+    Demo_Edges_Edges.self, Demo_Edges_Older.self, Demo_Edges_Newer.self, Demo_Jsonnames_Report.self,
 ]
 let typesByName = Dictionary(uniqueKeysWithValues: messageTypes.map { ($0.protoMessageName, $0) })
 let extensions: SwiftProtobuf.SimpleExtensionMap = Demo_Legacy_Legacy_Extensions

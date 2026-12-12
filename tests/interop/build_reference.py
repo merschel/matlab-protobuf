@@ -26,7 +26,7 @@ PROJECT = INTEROP.parent.parent
 CASES = INTEROP / "cases"
 PROTO_PATHS = [PROJECT / "tests" / "protos", INTEROP / "protos"]
 PROTO_FILES = ["alltypes.proto", "legacy.proto", "modern.proto", "wellknown.proto", "maps.proto",
-               "presence.proto", "edges.proto"]
+               "presence.proto", "edges.proto", "jsonnames.proto"]
 
 
 def varint(number: int) -> bytes:
@@ -100,7 +100,7 @@ def encode_text(protoc: str, type_name: str, text: str) -> bytes:
 
 
 def main() -> None:
-    protoc = sys.argv[1] if len(sys.argv) > 1 else str(PROJECT / "build" / "protoc-36.2" / "bin" / "protoc")
+    protoc = sys.argv[1] if len(sys.argv) > 1 else str(PROJECT / "build" / "protoc-37.0" / "bin" / "protoc")
     output = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else PROJECT / "build" / "interop" / "reference"
     output.mkdir(parents=True, exist_ok=True)
     rows = []

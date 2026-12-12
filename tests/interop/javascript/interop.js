@@ -49,10 +49,15 @@ function write(target, action) {
 function encode(reference, output) {
   mkdirSync(output, { recursive: true });
   for (const testCase of readCases(reference)) {
-    const type = root.lookupType(testCase.message);
     const target = join(output, testCase.name);
+    // null for a type of a file that protobufjs does not read, see above.
+    const type = root.lookup(testCase.message);
     if (testCase.format === "json") {
       if (testCase.valid === "yes") writeFileSync(`${target}.error`, "protobufjs has no JSON mapping of protocol buffers");
+      continue;
+    }
+    if (!type) {
+      writeFileSync(`${target}.error`, `protobufjs knows no type ${testCase.message}`);
       continue;
     }
     const data = readFileSync(join(reference, `${testCase.name}.binpb`));

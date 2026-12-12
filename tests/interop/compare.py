@@ -34,7 +34,7 @@ INTEROP = pathlib.Path(__file__).resolve().parent
 PROJECT = INTEROP.parent.parent
 PROTO_PATHS = [PROJECT / "tests" / "protos", INTEROP / "protos"]
 PROTO_FILES = ["alltypes.proto", "legacy.proto", "modern.proto", "wellknown.proto", "maps.proto",
-               "presence.proto", "edges.proto"]
+               "presence.proto", "edges.proto", "jsonnames.proto"]
 BLOCK = re.compile(r"^(\S+) \{$")
 
 
@@ -136,7 +136,7 @@ def read_cases(reference):
 def main():
     language = sys.argv[1]
     build = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else PROJECT / "build" / "interop"
-    protoc = sys.argv[3] if len(sys.argv) > 3 else str(PROJECT / "build" / "protoc-36.2" / "bin" / "protoc")
+    protoc = sys.argv[3] if len(sys.argv) > 3 else str(PROJECT / "build" / "protoc-37.0" / "bin" / "protoc")
     decoder = Decoder(protoc)
     reference = build / "reference"
     matlab = build / "out" / "matlab"

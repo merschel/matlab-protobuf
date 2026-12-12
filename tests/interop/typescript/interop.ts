@@ -15,13 +15,14 @@ import { file_wellknown } from "./gen/wellknown_pb.js";
 import { file_maps } from "./gen/maps_pb.js";
 import { file_presence } from "./gen/presence_pb.js";
 import { file_edges } from "./gen/edges_pb.js";
+import { file_jsonnames } from "./gen/jsonnames_pb.js";
 import {
   file_google_protobuf_any, file_google_protobuf_duration, file_google_protobuf_empty, file_google_protobuf_field_mask,
   file_google_protobuf_struct, file_google_protobuf_timestamp, file_google_protobuf_wrappers,
 } from "@bufbuild/protobuf/wkt";
 
 // The well-known types are needed for google.protobuf.Any in JSON.
-const registry = createRegistry(file_alltypes, file_legacy, file_modern, file_wellknown, file_maps, file_presence, file_edges,
+const registry = createRegistry(file_alltypes, file_legacy, file_modern, file_wellknown, file_maps, file_presence, file_edges, file_jsonnames,
   file_google_protobuf_any, file_google_protobuf_duration, file_google_protobuf_empty, file_google_protobuf_field_mask,
   file_google_protobuf_struct, file_google_protobuf_timestamp, file_google_protobuf_wrappers);
 

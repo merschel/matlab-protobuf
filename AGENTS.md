@@ -202,7 +202,7 @@ failure names its round; the seed is fixed, so the same run finds it again.
 
 **Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
 of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in
-both directions, binary and JSON, with 108 cases that include many edge cases and invalid
+both directions, binary and JSON, with 111 cases that include many edge cases and invalid
 inputs. The tests are optional: neither `buildtool` nor the CI runs them, because they need all
 twelve toolchains. Run them with `tests/interop/run.sh all` after a change of the wire format,
 of JSON or of `describeFields`, and compare the result tables of `tests/interop/summarize.py`
