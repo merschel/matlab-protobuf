@@ -4,7 +4,8 @@ function names = jsonNamesOf(enumValues)
     %   names = jsonNamesOf(enumValues) returns a string column with the JSON
     %   name of every element of ENUMVALUES, a column of
     %   EnumValueDescriptorProto structs, and <missing> for a value that keeps
-    %   its declared name. An empty text is a valid JSON name.
+    %   its declared name. An empty text is a valid JSON name; an option that
+    %   sets no text, (pb.enumvalue.json) = {}, counts as none.
     %
     %   Since edition 2026, a schema sets such a name with the option
     %   (pb.enumvalue.json).string of google/protobuf/json_enumvalue_options.proto.
@@ -36,7 +37,6 @@ function names = jsonNamesOf(enumValues)
         bytes = gatherBytes(bytes, idxStarts(isOption), idxEnds(isOption));
         [numbers, wireTypes, idxStarts, idxEnds] = splitFields(bytes);
         idxName = find(numbers == 1 & wireTypes == 2, 1, "last");
-        names(idxValue) = "";
         if ~isempty(idxName)
             names(idxValue) = readText(bytes(idxStarts(idxName):idxEnds(idxName)), true);
         end

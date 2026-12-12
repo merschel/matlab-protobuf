@@ -459,13 +459,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
             message.states = int32((0:6)');
             message.by_name = dictionary("a", int32(5));
             message.single = 7;
-            message.singles = int32([7; 7]);
+            message.singles = int32([7; 8]);
 
             text = toJson(message);
 
             % A number without name stays a number, the name "4" is a text.
             testCase.verifyEqual(text, "{""state"":""active"",""states"":[""STATE_UNKNOWN"",""active"","""",""say \""hi\""\n" ...
-                + char(228) + """,""4"",""done"",6],""byName"":{""a"":""done""},""single"":""only"",""singles"":[""only"",""only""]}");
+                + char(228) + """,""4"",""done"",6],""byName"":{""a"":""done""},""single"":""only"",""singles"":[""only"",""SINGLE_PLAIN""]}");
             testCase.verifyEqual(demo.enumnames.Report.fromJson(text).states, message.states);
             testCase.verifyEqual(toJson(demo.enumnames.Report.fromJson(text)), text);
             % The class of the enum itself keeps the declared names.

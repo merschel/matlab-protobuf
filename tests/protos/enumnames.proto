@@ -23,6 +23,8 @@ export enum Single {
   option features.enum_type = CLOSED;
 
   SINGLE_ONLY = 7 [(pb.enumvalue.json).string = "only"];
+  // The option without a text counts as none.
+  SINGLE_PLAIN = 8 [(pb.enumvalue.json) = {}];
 }
 
 export message Report {
