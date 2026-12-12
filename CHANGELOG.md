@@ -4,6 +4,22 @@ All versions of Protocol Buffers for MATLAB. The version numbers follow
 [semantic versioning](https://semver.org/); the README says under "Compatibility" what a major
 version keeps stable.
 
+## 1.0.2
+
+Fixes the reading of JSON. Generate your code again to get the fix, because the runtime functions
+are copied into it.
+
+- **Digits of other scripts in JSON are rejected.** Arabic-Indic or full-width digits were
+  accepted in times, durations and numbers of enum values, and an integer written with them as
+  text ended in an error of MATLAB. JSON allows the digits 0 to 9 only; anything else now throws
+  `protobuf:json:invalidValue` or `protobuf:json:malformed`. `fromName` of the enum classes
+  rejects them with `protobuf:enum:unknownName`.
+- **Tested with protobuf 37.0:** 5798 of 5822 conformance tests pass. The others need extensions,
+  the edition `UNSTABLE` or the JSON names that edition 2026 can give to enum values, which the
+  README now lists under "Known issues".
+- **Notice for the descriptor classes:** `THIRD_PARTY_NOTICES.txt` names Google's copyright for
+  the classes that are generated from `descriptor.proto`.
+
 ## 1.0.1
 
 Generator, runtime and generated code are the same as in 1.0.0; there is no need to generate
