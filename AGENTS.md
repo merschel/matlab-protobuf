@@ -277,7 +277,9 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 - Key and value of a map entry are always written, even at their default value; other
   implementations do the same and byte comparisons depend on it.
 - `join` of an empty string array is not `""`; build padding with `repmat` of chars.
-- Regular expressions live in MATLAB strings unescaped: write `"\d"`, not `"\\d"`.
+- Regular expressions live in MATLAB strings unescaped: write `"\s"`, not `"\\s"`.
+- `\d` matches the digits of every script, e.g. Arabic or full-width ones, and `double` reads
+  them. Input is checked with `[0-9]`.
 - Names of files and folders reach a command line of `system` only through `shellQuote`. In
   double quotes, a shell of Unix still replaces `$NAME` and `$(command)`.
 

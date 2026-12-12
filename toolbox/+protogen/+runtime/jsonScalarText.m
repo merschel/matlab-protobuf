@@ -57,7 +57,7 @@ function texts = jsonScalarText(elements, type, className, typeName)
             end
             names = feval(className + ".toName", int32(elements(:)));
             % toName returns the number as text for values without name.
-            isNamed = ~matches(names, regexpPattern("-?\d+"));
+            isNamed = ~matches(names, regexpPattern("-?[0-9]+"));
             texts = names;
             texts(isNamed) = """" + names(isNamed) + """";
         case {"int32", "sint32", "sfixed32"}

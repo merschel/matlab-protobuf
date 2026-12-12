@@ -853,6 +853,43 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function jsonRejectsDigitsOfOtherScripts(testCase)
+            % Arabic-Indic and full-width digits are no digits of JSON, wherever
+            % a number may stand: as number, as text, in a list, in an exponent,
+            % as key of a map, in times and in the number of an enum value.
+            fromJson = dictionary("alltypes", @demo.alltypes.AllTypes.fromJson, ...
+                "wellknown", @demo.wellknown.WellKnown.fromJson);
+            cases = [
+                "alltypes", "malformed", "{""fInt32"": 1#}"
+                "alltypes", "malformed", "{""rInt32"": [1, 1#]}"
+                "alltypes", "invalidValue", "{""fInt32"": ""#""}"
+                "alltypes", "invalidValue", "{""fInt64"": ""-#""}"
+                "alltypes", "invalidValue", "{""fUint64"": ""#""}"
+                "alltypes", "invalidValue", "{""fInt64"": ""1e#""}"
+                "alltypes", "invalidValue", "{""fDouble"": ""1.#""}"
+                "alltypes", "invalidValue", "{""fColor"": ""#""}"
+                "alltypes", "invalidValue", "{""rInt64"": [""1"", ""#""]}"
+                "wellknown", "invalidValue", "{""names"": {""#"": ""a""}}"
+                "wellknown", "invalidValue", "{""duration"": ""#s""}"
+                "wellknown", "invalidValue", "{""duration"": ""1.#s""}"
+                "wellknown", "invalidValue", "{""time"": ""20#-01-01T00:00:00Z""}"
+                "wellknown", "invalidValue", "{""time"": ""2020-01-01T00:00:00.#Z""}"
+                "wellknown", "invalidValue", "{""time"": ""2020-01-01T00:00:00+#:00""}"
+                ];
+
+            for idxCase = 1:height(cases)
+                read = fromJson(cases(idxCase, 1));
+                % The same text with the digits 0 to 9 is valid.
+                read(replace(cases(idxCase, 3), "#", "12"));
+                for digits = [string(char([0x0661 0x0662])), string(char([0xFF11 0xFF12]))]
+                    text = replace(cases(idxCase, 3), "#", digits);
+                    testCase.verifyError(@() read(text), "protobuf:json:" + cases(idxCase, 2), ...
+                        text + " was not rejected.");
+                end
+            end
+            testCase.verifyError(@() demo.alltypes.Color.fromName(string(char(0x0661))), "protobuf:enum:unknownName");
+        end
+
         function jsonValueMustHaveTheKindOfItsField(testCase)
             fromJson = @demo.alltypes.AllTypes.fromJson;
             % A number where an object, an array or a text belongs, and the
