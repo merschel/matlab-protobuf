@@ -15,6 +15,7 @@ authors:
   - given-names: Steve
     family-names: Merschel
     alias: merschel
+    orcid: "https://orcid.org/0000-0002-1613-2409"
 repository-code: "https://github.com/merschel/matlab-protobuf"
 url: "https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab"
 license: BSD-3-Clause
