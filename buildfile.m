@@ -32,10 +32,10 @@ end
 function packageToolbox(context)
     %PACKAGETOOLBOX  Write the toolbox file of the current version.
     %   Writes build/release/protocol-buffers-for-matlab-<version>.mltbx, the
-    %   file that installs the toolbox in MATLAB. It holds the folder toolbox
-    %   and the license. The version is the one that protogen.version
-    %   returns; the build reads it from the text of that function, because
-    %   the toolbox is not on its path.
+    %   file that installs the toolbox in MATLAB. It holds the folder toolbox,
+    %   the license and the third-party notices. The version is the one that
+    %   protogen.version returns; the build reads it from the text of that
+    %   function, because the toolbox is not on its path.
     %
     %   The identifier names the toolbox for the Add-On Manager of MATLAB: a
     %   newer file with the same identifier replaces the installed one. It
@@ -53,7 +53,7 @@ function packageToolbox(context)
         error("buildfile:package:noVersion", "toolbox/+protogen/version.m names no version of three numbers.");
     end
 
-    % The file is built from a copy, so that the license lies in the toolbox.
+    % The file is built from a copy, so that license and notices lie in the toolbox.
     releaseFolder = fullfile(rootFolder, "build", "release");
     stagingFolder = fullfile(releaseFolder, "staging");
     if isfolder(stagingFolder)
@@ -61,6 +61,7 @@ function packageToolbox(context)
     end
     copyfile(fullfile(rootFolder, "toolbox"), stagingFolder);
     copyfile(fullfile(rootFolder, "LICENSE"), stagingFolder);
+    copyfile(fullfile(rootFolder, "THIRD_PARTY_NOTICES.txt"), stagingFolder);
 
     options = matlab.addons.toolbox.ToolboxOptions(stagingFolder, identifier);
     options.ToolboxName = "Protocol Buffers for MATLAB";
