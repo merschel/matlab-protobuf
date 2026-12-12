@@ -4,6 +4,17 @@ All versions of Protocol Buffers for MATLAB. The version numbers follow
 [semantic versioning](https://semver.org/); the README says under "Compatibility" what a major
 version keeps stable.
 
+## 1.0.1
+
+Generator, runtime and generated code are the same as in 1.0.0; there is no need to generate
+code again.
+
+- **Description of the toolbox:** it now says that a message is a plain struct.
+- **Citation:** `CITATION.cff` says how to cite the toolbox; GitHub offers it as "Cite this
+  repository".
+- **Installation:** the README names the Add-On Explorer, which installs the toolbox from File
+  Exchange.
+
 ## 1.0.0
 
 The first version.
