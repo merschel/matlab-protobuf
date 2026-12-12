@@ -3,11 +3,11 @@ function outputFolder = generateClasses(sourceFolder, outputFolder, protoc)
     %
     %   outputFolder = conformancetest.generateClasses() generates the classes
     %   for conformance.proto and for the test messages of proto2, proto3 and
-    %   edition 2023 from the sources of protobuf that tests/conformance/run.sh
-    %   unpacked. It writes them into build/conformance/matlab-classes, with
-    %   the runtime in the namespace protobuf_test_messages.runtime, and
-    %   returns that folder, which the caller adds to the path. An older
-    %   output is removed first.
+    %   the editions 2023 and 2026 from the sources of protobuf that
+    %   tests/conformance/run.sh unpacked. It writes them into
+    %   build/conformance/matlab-classes, with the runtime in the namespace
+    %   protobuf_test_messages.runtime, and returns that folder, which the
+    %   caller adds to the path. An older output is removed first.
     %
     %   conformancetest.generateClasses(sourceFolder, outputFolder, protoc)
     %   names the folder of the sources, the folder for the classes and the
@@ -43,7 +43,7 @@ function outputFolder = generateClasses(sourceFolder, outputFolder, protoc)
     protoFiles = [
         fullfile(sourceFolder, "conformance", "conformance.proto")
         fullfile(sourceFolder, "src", "google", "protobuf", "test_messages_" + ["proto2"; "proto3"] + ".proto")
-        fullfile(sourceFolder, "conformance", "test_protos", "test_messages_edition2023.proto")
+        fullfile(sourceFolder, "conformance", "test_protos", "test_messages_edition" + ["2023"; "2026"] + ".proto")
         fullfile(sourceFolder, "editions", "golden", "test_messages_" + ["proto2"; "proto3"] + "_editions.proto")
         ]';
     if isfolder(outputFolder)

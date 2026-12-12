@@ -27,7 +27,7 @@ REQUESTS="$BUILD/requests.bin"
 RESPONSES="$BUILD/responses.bin"
 # Recommended tests count like required ones. The test messages of the
 # edition UNSTABLE are left out: the generator does not support it.
-RUNNER_OPTIONS=(--maximum_edition 2023 --enforce_recommended)
+RUNNER_OPTIONS=(--maximum_edition 2026 --enforce_recommended)
 
 # Download an archive and unpack it, if its checksum is the committed one.
 fetch() {
@@ -59,8 +59,9 @@ fetch() {
 # neither clones them nor takes other versions that happen to be installed.
 # The protoc of the tests has the version of the sources and generates the C++
 # code of the test messages, so that protoc itself need not be built.
-# jsoncpp becomes a shared library, which the runner loads when it starts; it
-# is written to cmake-build/lib, so that the CI can keep it with the runner.
+# Up to protobuf 36, jsoncpp became a shared library, which the runner loads
+# when it starts; since 37, it is linked into the runner. A shared library is
+# written to cmake-build/lib, so that the CI can keep it with the runner.
 build_runner() {
     local abseil jsoncpp
     fetch "https://github.com/protocolbuffers/protobuf/releases/download/v$VERSION/protobuf-$VERSION.tar.gz" \

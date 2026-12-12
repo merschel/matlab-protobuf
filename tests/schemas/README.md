@@ -8,7 +8,7 @@ They are not part of `buildtool`, because the files must be downloaded; `run.sh`
 
 | Collection | Source | What it holds |
 |---|---|---|
-| protobuf | the files that ship with protobuf 36.2, `src/google/protobuf/*.proto` | proto2, proto3 and editions with groups, extensions, custom options and names of every kind; the unit tests of protobuf itself |
+| protobuf | the files that ship with protobuf 37.0, `src/google/protobuf/*.proto` | proto2, proto3 and editions with groups, extensions, custom options and names of every kind; the unit tests of protobuf itself |
 | opentelemetry | `opentelemetry-proto` 1.11.1 | proto3 with services: traces, metrics, logs, profiles |
 | googleapis | `googleapis` as of 2026-12-03, 15 folders | the common types of the Google APIs (`google/api`, `google/type`, `google/rpc`) and the APIs of Pub/Sub, Storage, Firestore, Spanner, Bigtable, KMS, Monitoring, Datastore, Vision, IAM and Logging |
 
@@ -27,28 +27,28 @@ They are not part of `buildtool`, because the files must be downloaded; `run.sh`
 
 ## Result
 
-With `protoc` 36.2, on 2026-12-04:
+With `protoc` 37.0, on 2026-12-12:
 
 | Collection | Proto files | translated | Classes | work | Code Analyzer issues |
 |---|---:|---:|---:|---:|---:|
-| protobuf | 77 | 75 | 1034 | 1034 | 0 |
+| protobuf | 78 | 75 | 1038 | 1038 | 0 |
 | opentelemetry | 11 | 11 | 72 | 72 | 0 |
 | googleapis | 130 | 130 | 1465 | 1465 | 0 |
 
-All 2571 generated classes work, and no names collide. Two files of protobuf are rejected, each
+All 2575 generated classes work, and no names collide. Three files of protobuf are rejected, each
 with an error of the generator that names the cause:
 
 | Cause | Files | Kind |
 |---|---:|---|
 | A field name has 63 characters or more | 1 | a test of protobuf with a name of 110 characters |
-| The file has no package and the option `Namespace` is not given | 1 | as documented |
+| The file has no package and the option `Namespace` is not given | 2 | as documented |
 
 **Nested types.** Until 2026-12-04, the class of a nested type joined the names of all enclosing
 messages, and 18 files were rejected because such a name exceeded the 63 characters of MATLAB:
 `google/api/metric.proto` with
 `MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel` and the files that
 import it, three more types of googleapis and one of protobuf. A nested type is now a class in
-the namespace of its message, so every level has its own 63 characters. Among the 2571 types,
+the namespace of its message, so every level has its own 63 characters. Among the 2575 types,
 none is named like a static method of its enclosing class, which the generator would reject.
 
 ## Running the tests
