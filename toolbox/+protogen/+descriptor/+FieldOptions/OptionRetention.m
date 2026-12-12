@@ -53,8 +53,9 @@ classdef OptionRetention
             numbers = zeros(size(names), "int32");
             numbers(isKnown) = knownNumbers(idxKnown(isKnown));
             % Text of a number: digits with an optional minus sign, within
-            % the range of int32. double alone would also read 1e3, inf or i.
-            isNumber = ~isKnown & matches(names, regexpPattern("-?\d+"));
+            % the range of int32. double alone would also read 1e3, inf or i,
+            % and \d would also match the digits of other scripts.
+            isNumber = ~isKnown & matches(names, regexpPattern("-?[0-9]+"));
             parsed = double(names(isNumber));
             isNumber(isNumber) = parsed >= -2147483648 & parsed <= 2147483647;
             if ~all(isKnown | isNumber, "all")

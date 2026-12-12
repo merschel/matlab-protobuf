@@ -136,9 +136,9 @@ function value = fieldValue(field, node, current, isIgnoringUnknown)
             end
             return
         elseif isstruct(node) && isfield(node, "texts") && isIntegerType ...
-                && ~isempty(regexp(node.texts, '^\s*"-?\d+"(\s*,\s*"-?\d+")*\s*$', "once"))
+                && ~isempty(regexp(node.texts, '^\s*"-?[0-9]+"(\s*,\s*"-?[0-9]+")*\s*$', "once"))
             % Integers may be written as strings; 64-bit integers always are.
-            % Only strings of plain digits take the fast way, because without
+            % Only strings of the digits 0 to 9 take the fast way, because without
             % their quotes "2x" or " 7" could pass as numbers. Any other text
             % is checked element by element below.
             value = jsonNumbers(erase(node.texts, '"'), field.type);

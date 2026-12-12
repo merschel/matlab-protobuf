@@ -139,7 +139,7 @@ are generated code and a test compares them:
 ```matlab
 protogen.generate("google/protobuf/descriptor.proto", OutputFolder="toolbox", ...
     Namespace="protogen.descriptor", RuntimeNamespace="protogen.runtime", ...
-    Protoc=fullfile(pwd, "build", "protoc-36.2", "bin", "protoc"));
+    Protoc=fullfile(pwd, "build", "protoc-37.0", "bin", "protoc"));
 ```
 
 Use the `protoc` version named in `tests/reference/descriptor-protoc.txt`, or update that file.
@@ -216,7 +216,7 @@ or a search per element came in. `buildtool benchmark` runs the class as perform
 reports the times in milliseconds; compare them before and after a change on the same machine.
 
 **Conformance tests.** `tests/conformance/run.sh all` builds the conformance test runner from
-the sources of protobuf and lets it judge MATLAB: 5649 tests of the binary encoding and of JSON.
+the sources of protobuf and lets it judge MATLAB: 5822 tests of the binary encoding and of JSON.
 `buildtool` does not run them, because the runner is C++, takes minutes to build and needs
 `fork`; the CI runs them in a job of its own on Linux and keeps the built runner in a cache.
 MATLAB cannot read its standard input, so the requests of the runner are recorded, answered by
@@ -230,7 +230,7 @@ those of OpenTelemetry and a part of googleapis, about 220 files, and lets the g
 translate them; the Code Analyzer then checks the generated code, and every class is tried once.
 Neither `buildtool` nor the CI runs this. Run it after a change of `collectTypes`,
 `validateNames`, `describeFields` or an emitter; `tests/schemas/README.md` has the last result.
-The two files that are rejected have a field name of 110 characters and no package.
+Of the three files that are rejected, one has a field name of 110 characters and two have no package.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.
@@ -279,7 +279,9 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 - Key and value of a map entry are always written, even at their default value; other
   implementations do the same and byte comparisons depend on it.
 - `join` of an empty string array is not `""`; build padding with `repmat` of chars.
-- Regular expressions live in MATLAB strings unescaped: write `"\d"`, not `"\\d"`.
+- Regular expressions live in MATLAB strings unescaped: write `"\s"`, not `"\\s"`.
+- `\d` matches the digits of every script, e.g. Arabic or full-width ones, and `double` reads
+  them. Input is checked with `[0-9]`.
 - Names of files and folders reach a command line of `system` only through `shellQuote`. In
   double quotes, a shell of Unix still replaces `$NAME` and `$(command)`.
 

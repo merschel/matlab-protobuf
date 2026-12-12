@@ -37,8 +37,10 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
     isArray = iscell(node) || (isstruct(node) && ~isObject);
     switch kind
         case "Timestamp"
+            % [0-9], because \d also matches the digits of other scripts.
             tokens = textTokens(node, kind, ...
-                "^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$");
+                "^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]{1,9})?" ...
+                + "(Z|[+-][0-9]{2}:[0-9]{2})$");
             parts = double(tokens(1:6));
             % datetime would carry a month 13 or an hour 25 over into the next
             % year or day instead of rejecting it.
@@ -68,7 +70,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             message.seconds = int64(seconds);
             message.nanos = int32(nanosOf(tokens(7)));
         case "Duration"
-            tokens = textTokens(node, kind, "^(-?)(\d+)(\.\d{1,9})?s$");
+            tokens = textTokens(node, kind, "^(-?)([0-9]+)(\.[0-9]{1,9})?s$");
             seconds = jsonScalarValue(tokens(2), "int64", "");
             % About 10000 years, as in jsonWellKnownText.
             if seconds > 315576000000

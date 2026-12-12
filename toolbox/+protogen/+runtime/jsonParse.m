@@ -36,9 +36,10 @@ function tree = jsonParse(text)
     chars = char(text);
     % The second alternative takes a string that is never closed as one token
     % up to the end of the text. Without it, the search would start again at
-    % every escaped quote of such a string and take quadratic time.
+    % every escaped quote of such a string and take quadratic time. Digits are
+    % written as [0-9], because \d also matches the digits of other scripts.
     pattern = ['"(?:[^"\\]|\\.)*"|"(?:[^"\\]|\\.)*\\?$|', ...
-        '-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[\[\]{}:,]'];
+        '-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null|[\[\]{}:,]'];
     [idxStarts, idxEnds] = regexp(chars, pattern, "start", "end");
     nTokens = numel(idxStarts);
 

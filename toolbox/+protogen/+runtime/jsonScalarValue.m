@@ -86,7 +86,7 @@ function value = floatOf(node, type)
         value = str2double(node);
         % str2double also accepts text that JSON does not, e.g. "Inf" or "1,5",
         % and returns infinity for a number beyond the range of double.
-        if isnan(value) || isinf(value) || isempty(regexp(node, "^-?\d+(\.\d+)?([eE][+-]?\d+)?$", "once"))
+        if isnan(value) || isinf(value) || isempty(regexp(node, "^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$", "once"))
             invalid(node, type);
         end
     else
@@ -115,7 +115,8 @@ function value = integerOf(node, className, type)
         invalid(node, type);
     end
     digits = string(node);
-    if isempty(regexp(digits, "^-?\d+$", "once"))
+    % [0-9], because \d also matches the digits of other scripts.
+    if isempty(regexp(digits, "^-?[0-9]+$", "once"))
         % Other notations such as 1e3 or 5.0 are valid if they are integral.
         % They are rewritten as plain digits, so that they keep all of them.
         digits = plainDigits(digits);
@@ -126,10 +127,10 @@ function value = integerOf(node, className, type)
     % Plain integers are read with 64 bits, so that no digit is lost.
     if className == "uint64" || (className == "uint32" && ~startsWith(digits, "-"))
         wide = sscanf(digits, "%lu");
-        isExact = compose("%u", wide) == regexprep(digits, "^0+(?=\d)", "");
+        isExact = compose("%u", wide) == regexprep(digits, "^0+(?=[0-9])", "");
     else
         wide = sscanf(digits, "%ld");
-        isExact = compose("%d", wide) == regexprep(digits, "^(-?)0+(?=\d)", "$1") ...
+        isExact = compose("%d", wide) == regexprep(digits, "^(-?)0+(?=[0-9])", "$1") ...
             || (wide == 0 && digits == "-0");
     end
     if ~isscalar(wide) || ~isExact
@@ -154,7 +155,7 @@ function digits = plainDigits(text)
     digits = "";
     % Fraction and exponent match the empty text if they are missing, because
     % regexp leaves out the token of a group that takes no part in the match.
-    tokens = regexp(text, "^(-?)(\d+)(\.\d+|)([eE][+-]?\d+|)$", "tokens", "once");
+    tokens = regexp(text, "^(-?)([0-9]+)(\.[0-9]+|)([eE][+-]?[0-9]+|)$", "tokens", "once");
     if isempty(tokens)
         return
     end

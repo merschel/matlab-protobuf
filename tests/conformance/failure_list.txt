@@ -7,5 +7,25 @@
 # Extensions are kept as unknown fields. JSON therefore knows no extension by
 # its name, and the text of an extension is not checked for valid UTF-8.
 Recommended.Editions.ProtobufInput.RejectInvalidUtf8.String.Extension
-Recommended.Editions_Proto2.JsonInput.FieldNameExtension.Validator
-Recommended.Proto2.JsonInput.FieldNameExtension.Validator
+Recommended.Editions_Proto2.JsonInput.FieldNameExtension.JsonOutput
+Recommended.Proto2.JsonInput.FieldNameExtension.JsonOutput
+
+# Custom options are not evaluated, so JSON does not know the names that
+# edition 2026 can give to enum values with (pb.enumvalue.json).string.
+Required.Edition2026.JsonInput.EnumValueAliasCustomJsonName.JsonOutput
+Required.Edition2026.JsonInput.EnumValueAliasCustomJsonName.ProtobufOutput
+Required.Edition2026.JsonInput.EnumValueAliasCustomJsonNameOutput.JsonOutput
+Required.Edition2026.JsonInput.EnumValueCustomJsonName.JsonOutput
+Required.Edition2026.JsonInput.EnumValueCustomJsonName.ProtobufOutput
+Required.Edition2026.JsonInput.EnumValueCustomJsonNameOutput.JsonOutput
+Required.Edition2026.JsonInput.EnumValueEmptyCustomJsonName.JsonOutput
+Required.Edition2026.JsonInput.EnumValueEmptyCustomJsonName.ProtobufOutput
+Required.Edition2026.JsonInput.EnumValueEmptyCustomJsonNameOutput.JsonOutput
+Required.Edition2026.JsonInput.EnumValueEscapedCustomJsonName.JsonOutput
+Required.Edition2026.JsonInput.EnumValueEscapedCustomJsonName.ProtobufOutput
+Required.Edition2026.JsonInput.EnumValueEscapedCustomJsonNameOutput.JsonOutput
+Required.Edition2026.JsonInput.EnumValueNumericCustomJsonNameOutput.JsonOutput
+Required.Edition2026.JsonInput.MapEnumValueCustomJsonName.JsonOutput
+Required.Edition2026.JsonInput.MapEnumValueCustomJsonName.ProtobufOutput
+Required.Edition2026.JsonInput.RepeatedEnumValueCustomJsonName.JsonOutput
+Required.Edition2026.JsonInput.RepeatedEnumValueCustomJsonName.ProtobufOutput

@@ -9,22 +9,26 @@ on Linux, which shows the result in the summary of its run.
 
 ## Result
 
-With `protoc` and the sources of protobuf 36.2, on 2026-12-03:
+With `protoc` and the sources of protobuf 37.0, on 2026-12-12:
 
 | Tests | Number |
 |---|---:|
-| Binary encoding and JSON | 5649 |
-| passed | 5642 |
-| failed, all listed in `failure_list.txt` | 3 |
+| Binary encoding and JSON | 5822 |
+| passed | 5798 |
+| failed, all listed in `failure_list.txt` | 20 |
 | skipped (test messages of the edition `UNSTABLE`) | 4 |
 | Text format, skipped: matlab-protobuf has none | 909 |
 
-No test ended in an error of MATLAB itself. The 3 failures have one cause, which the main README
-lists under "Not supported": extensions are kept as unknown fields, so JSON knows no extension
-by its name, and the text of an extension is not checked for valid UTF-8. All three are
-recommended tests, no required ones.
+No test ended in an error of MATLAB itself. The 20 failures have two causes, which the main
+README lists under "Known issues":
 
-The first run had 47 failures. The other 44 are fixed:
+- Extensions are kept as unknown fields, so JSON knows no extension by its name, and the text of
+  an extension is not checked for valid UTF-8. These are 3 recommended tests.
+- The names that edition 2026 can give to enum values in JSON are not evaluated, because they are
+  a custom option. These are 17 required tests, which came with protobuf 37.
+
+The first run, with protobuf 36.2, had 47 failures, 3 of them for the extensions. The other 44
+and the 8 that the new tests of protobuf 37 found are fixed:
 
 | Cause | Tests |
 |---|---:|
@@ -32,6 +36,7 @@ The first run had 47 failures. The other 44 are fixed:
 | JSON: a number beyond the range of `double` was read as infinity | 8 |
 | JSON: half a surrogate pair in a `\u` escape became U+FFFD | 12 |
 | Binary: a tag that was padded to more than five bytes was accepted | 4 |
+| JSON: an integer in digits of another script ended in an error of MATLAB | 8 |
 
 ## How it works
 
@@ -51,10 +56,11 @@ runner ◀─responses── testee.py replay ◀── responses.bin
 1. **Record.** The runner runs with `testee.py record`, which stores every request and answers
    "skipped".
 2. **MATLAB.** `conformancetest.generateClasses` writes the classes for `conformance.proto` and
-   for the test messages of proto2, proto3 and edition 2023. `conformancetest.respond` then reads every
-   request with the generated `ConformanceRequest`, decodes the message it holds, encodes it
-   in the format that is asked for and writes a `ConformanceResponse`. An input that the
-   runtime rejects becomes a `parse_error`, any other error a `runtime_error`.
+   for the test messages of proto2, proto3 and the editions 2023 and 2026.
+   `conformancetest.respond` then reads every request with the generated `ConformanceRequest`,
+   decodes the message it holds, encodes it in the format that is asked for and writes a
+   `ConformanceResponse`. An input that the runtime rejects becomes a `parse_error`, any other
+   error a `runtime_error`.
 3. **Replay.** The runner runs again, with `testee.py replay`. It sends the same requests, and
    every one gets the response that MATLAB gave to the same bytes. Now the runner judges them.
 
@@ -80,13 +86,13 @@ addpath(conformancetest.generateClasses());
 conformancetest.respond("build/conformance/requests.bin", "build/conformance/responses.bin")
 ```
 
-The CI keeps the built runner, the shared library of jsoncpp that it loads (`cmake-build/lib`)
+The CI keeps the built runner, a shared library of jsoncpp if it loads one (`cmake-build/lib`)
 and the sources in a cache, whose key changes with `sources-sha256.txt` and `run.sh`.
 
 The runner prints one line per suite, e.g.
 
 ```
-CONFORMANCE SUITE PASSED: 5642 successes, 4 skipped, 3 expected failures, 0 unexpected failures.
+CONFORMANCE SUITE PASSED: 5798 successes, 4 skipped, 20 expected failures, 0 unexpected failures.
 ```
 
 and fails if a test fails that `failure_list.txt` does not name. It also fails if a test of the

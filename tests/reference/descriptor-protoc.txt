@@ -1,1 +1,1 @@
-libprotoc 36.2
+libprotoc 37.0

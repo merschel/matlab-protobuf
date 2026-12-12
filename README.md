@@ -221,8 +221,12 @@ Not supported:
   the MATLAB struct. Its bytes are kept among the unknown fields and written back unchanged,
   but there is no access by name, JSON does not know the name `"[package.extension]"`
   (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
-  an extension of the type `string` is not checked for valid UTF-8. The three conformance tests
-  of protobuf that fail do so for this reason (`tests/conformance/failure_list.txt`).
+  an extension of the type `string` is not checked for valid UTF-8. Three conformance
+  tests of protobuf fail for this reason (`tests/conformance/failure_list.txt`).
+- **JSON names of enum values.** Edition 2026 can give an enum value another name in JSON, with
+  the option `(pb.enumvalue.json).string`. The option is not evaluated: `toJson` writes the name
+  of the proto file, and `fromJson` rejects the other one. 17 conformance tests fail for this
+  reason.
 - **Names of more than 63 characters.** MATLAB allows 63 characters for a name. A message, enum
   or package part whose own name is longer, or a field name of 63 characters or more, cannot be
   generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
