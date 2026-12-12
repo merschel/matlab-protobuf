@@ -14,7 +14,8 @@ function texts = jsonScalarText(elements, type, className, typeName)
     %     bytes            base64 string; ELEMENTS is a uint8 array (one value)
     %                      or a cell array of them
     %     enum             name of the value, looked up in the enum class
-    %                      CLASSNAME; a number without name stays a number.
+    %                      CLASSNAME, or the name that the schema sets for
+    %                      JSON; a number without name stays a number.
     %                      TYPENAME is the full proto name of the enum; it
     %                      may be left out and only matters for
     %                      google.protobuf.NullValue, which is written as null
@@ -29,6 +30,8 @@ function texts = jsonScalarText(elements, type, className, typeName)
         className (1,1) string
         typeName (1,1) string = ""
     end
+
+    import protogen.runtime.enumJsonNames
 
     switch type
         case "string"
@@ -60,6 +63,11 @@ function texts = jsonScalarText(elements, type, className, typeName)
             isNamed = ~matches(names, regexpPattern("-?[0-9]+"));
             texts = names;
             texts(isNamed) = """" + names(isNamed) + """";
+            % A name for JSON can be any text, also one that looks like a number.
+            jsonNames = enumJsonNames(className);
+            for name = reshape(keys(jsonNames), 1, [])
+                texts(names == name) = jsonencode(jsonNames(name));
+            end
         case {"int32", "sint32", "sfixed32"}
             % The class of the field rounds and saturates, as the binary encoding does.
             texts = compose("%d", int32(elements(:)));

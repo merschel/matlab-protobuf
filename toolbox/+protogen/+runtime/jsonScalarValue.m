@@ -10,7 +10,8 @@ function value = jsonScalarValue(node, type, className)
     %     bool      true or false
     %     string    string
     %     bytes     base64 string, standard or URL-safe, with or without padding
-    %     enum      name of a value of the enum class CLASSNAME, or number
+    %     enum      name of a value of the enum class CLASSNAME, the name that
+    %               the schema sets for JSON, or number
     %
     %   A value that is not valid for TYPE throws protobuf:json:invalidValue.
     %
@@ -23,6 +24,8 @@ function value = jsonScalarValue(node, type, className)
         type (1,1) string
         className (1,1) string
     end
+
+    import protogen.runtime.enumJsonNames
 
     switch type
         case "string"
@@ -42,8 +45,17 @@ function value = jsonScalarValue(node, type, className)
             value = decodeBase64(node);
         case "enum"
             if isstring(node)
+                name = node;
+                jsonNames = enumJsonNames(className);
+                % protoc makes sure that a name for JSON is neither the
+                % declared name nor the number of another value.
+                enumNames = keys(jsonNames);
+                idxName = find(values(jsonNames) == node, 1);
+                if ~isempty(idxName)
+                    name = enumNames(idxName);
+                end
                 try
-                    value = feval(className + ".fromName", node);
+                    value = feval(className + ".fromName", name);
                 catch
                     invalid(node, type);
                 end

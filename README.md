@@ -142,7 +142,7 @@ and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB 
 | `bool` | `logical` |
 | `string` | string scalar |
 | `bytes` | `uint8` row |
-| enum | `int32` number; the enum class converts with `toName`, `fromName` and `values` |
+| enum | `int32` number; the enum class converts with `toName`, `fromName` and `values`; `jsonNames` lists the names that differ in JSON |
 | message | struct, `[]` if not set |
 | field with presence, member of a `oneof` | value, `[]` if not set; a `bytes` field that is set to the empty value is an empty `uint8` array |
 | `repeated` number, bool, enum | column of the class above |
@@ -178,7 +178,9 @@ schema does not know, so that they are written back unchanged.
   groups and the delimited message encoding.
 - **Enums:** open and closed. A number that a closed enum does not name is kept as unknown
   field, as the specification demands. `fromJson` rejects such a number, because JSON has no
-  unknown fields; with `IgnoreUnknownFields` it is left out.
+  unknown fields; with `IgnoreUnknownFields` it is left out. If the schema gives a value another
+  name in JSON (`(pb.enumvalue.json).string`, edition 2026), `toJson` writes that name, and
+  `fromJson` reads both.
 - **Unknown fields** are preserved. This includes proto2 extensions, which have no fields of
   their own.
 - **Merging:** an embedded message that arrives in several parts is merged, so two encoded
@@ -212,8 +214,7 @@ Not supported:
 - bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
   the message is read, because a MATLAB string cannot keep them; proto3 and editions files
   reject such a message, as their specification demands
-- options of your own (custom options) are not evaluated; this includes the JSON name of enum
-  values that edition 2026 allows to set with `(pb.enumvalue.json).string`
+- options of your own (custom options) are not evaluated
 
 ## Known issues
 
@@ -223,10 +224,6 @@ Not supported:
   (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
   an extension of the type `string` is not checked for valid UTF-8. Three conformance
   tests of protobuf fail for this reason (`tests/conformance/failure_list.txt`).
-- **JSON names of enum values.** Edition 2026 can give an enum value another name in JSON, with
-  the option `(pb.enumvalue.json).string`. The option is not evaluated: `toJson` writes the name
-  of the proto file, and `fromJson` rejects the other one. 17 conformance tests fail for this
-  reason.
 - **Names of more than 63 characters.** MATLAB allows 63 characters for a name. A message, enum
   or package part whose own name is longer, or a field name of 63 characters or more, cannot be
   generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
@@ -249,7 +246,7 @@ that uses the toolbox keeps working. This holds for:
   under "How proto types appear in MATLAB"; `dictionary` for maps.
 - **The static methods of the generated classes** and their arguments: `new`, `decode`,
   `encode`, `toJson`, `fromJson`, `get`, `withDefaults` and `schema` of a message, `values`,
-  `toName` and `fromName` of an enum, `rpcs` of a service. The struct that `schema` returns
+  `toName`, `fromName` and `jsonNames` of an enum, `rpcs` of a service. The struct that `schema` returns
   keeps its fields.
 - **`protogen.generate`** with its options, and `protogen.version`.
 - **The identifiers of the errors,** e.g. `protobuf:json:invalidValue`: a cause keeps its

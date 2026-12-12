@@ -65,5 +65,15 @@ classdef RepeatedFieldEncoding
             end
             numbers(isNumber) = int32(double(names(isNumber)));
         end
+
+        function names = jsonNames()
+            %JSONNAMES  Dictionary from names of the enum to their names in JSON.
+            %
+            %   Holds only the values that the schema gives another name in
+            %   JSON, with the option (pb.enumvalue.json).string. toJson
+            %   writes that name, fromJson reads both.
+
+            names = dictionary(strings(1, 0), strings(1, 0));
+        end
     end
 end
