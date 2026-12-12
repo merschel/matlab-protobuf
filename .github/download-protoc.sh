@@ -44,5 +44,11 @@ if [ "$actual" != "$expected" ]; then
     exit 1
 fi
 mkdir -p "build/protoc-$version"
-unzip -q "$archive" -d "build/protoc-$version"
+if [ "$RUNNER_OS" = Windows ]; then
+    # The tar of Windows reads zip files. Git Bash may come without unzip, and
+    # its own tar, which is first on the path, does not read them.
+    "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$archive" -C "build/protoc-$version"
+else
+    unzip -q "$archive" -d "build/protoc-$version"
+fi
 "build/protoc-$version/bin/protoc" --version
