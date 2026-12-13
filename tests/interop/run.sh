@@ -19,9 +19,12 @@ set -euo pipefail
 INTEROP=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 PROJECT=$(CDPATH='' cd -- "$INTEROP/../.." && pwd)
 BUILD="$PROJECT/build/interop"
-PROTOC="${PROTOC:-$PROJECT/build/protoc-36.2/bin/protoc}"
+PROTOC="${PROTOC:-$PROJECT/build/protoc-37.0/bin/protoc}"
 PROTO_PATHS=("$PROJECT/tests/protos" "$INTEROP/protos")
 PROTO_FILES=(alltypes.proto legacy.proto modern.proto wellknown.proto maps.proto presence.proto edges.proto)
+# Files of edition 2026, which Go, Rust, Julia, protobufjs and the protoc of
+# Homebrew do not know; the cases then report that the language has no type.
+NEWEST_FILES=(jsonnames.proto)
 CACHE="$BUILD/cache"
 LANGUAGES=(python typescript javascript java kotlin cpp swift julia go rust csharp php)
 
@@ -54,9 +57,9 @@ run_both() {
 setup_python() {
     enter python
     [ -d venv ] || python3 -m venv venv
-    PIP_CACHE_DIR="$CACHE/pip" venv/bin/pip install --quiet --disable-pip-version-check protobuf==7.36.2
+    PIP_CACHE_DIR="$CACHE/pip" venv/bin/pip install --quiet --disable-pip-version-check protobuf==7.37.0
     rm -rf gen && mkdir gen
-    "$PROTOC" $(proto_args) --python_out=gen "${PROTO_FILES[@]}"
+    "$PROTOC" $(proto_args) --python_out=gen "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     PYTHONPATH="$PWD/gen" run_both python venv/bin/python interop.py
 }
 
@@ -65,7 +68,7 @@ setup_typescript() {
     npm_config_cache="$CACHE/npm" npm ci --silent --no-audit --no-fund
     rm -rf gen dist && mkdir gen
     "$PROTOC" $(proto_args) --plugin=protoc-gen-es=node_modules/.bin/protoc-gen-es --es_out=gen \
-        --es_opt=target=ts,import_extension=js "${PROTO_FILES[@]}"
+        --es_opt=target=ts,import_extension=js "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     node_modules/.bin/tsc -p .
     run_both typescript node dist/interop.js
 }
@@ -82,7 +85,7 @@ export GRADLE_USER_HOME="$CACHE/gradle"
 # Generated Java classes, compiled together with the program by Gradle.
 gradle_build() {
     rm -rf gen && mkdir gen
-    "$PROTOC" $(proto_args) --java_out=gen "$@" "${PROTO_FILES[@]}"
+    "$PROTOC" $(proto_args) --java_out=gen "$@" "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     gradle --quiet --no-daemon --console=plain installDist
 }
 
@@ -127,7 +130,7 @@ setup_swift() {
     "$swift" build "${paths[@]}" --force-resolved-versions -c release --product protoc-gen-swift
     rm -rf Sources/Interop/Generated && mkdir -p Sources/Interop/Generated
     "$PROTOC" $(proto_args) --plugin=protoc-gen-swift="$BUILD/swift/.build/release/protoc-gen-swift" \
-        --swift_out=Sources/Interop/Generated "${PROTO_FILES[@]}"
+        --swift_out=Sources/Interop/Generated "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     "$swift" build "${paths[@]}" -c release --product Interop
     run_both swift "$BUILD/swift/.build/release/Interop"
 }
@@ -174,7 +177,7 @@ setup_csharp() {
     export DOTNET_CLI_HOME="$CACHE/dotnet" NUGET_PACKAGES="$CACHE/nuget" DOTNET_CLI_TELEMETRY_OPTOUT=1 \
         DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
     rm -rf gen && mkdir gen
-    "$PROTOC" $(proto_args) --csharp_out=gen "${PROTO_FILES[@]}"
+    "$PROTOC" $(proto_args) --csharp_out=gen "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     dotnet build --nologo --verbosity quiet -c Release -o bin
     run_both csharp dotnet bin/interop.dll
 }
@@ -187,7 +190,8 @@ setup_php() {
     composer install --quiet --no-interaction
     rm -rf gen && mkdir gen
     local file
-    for file in "${PROTO_FILES[@]}"; do
+    # The PHP library comes without the classes of json_enumvalue_options.proto.
+    for file in "${PROTO_FILES[@]}" google/protobuf/json_enumvalue_options.proto "${NEWEST_FILES[@]}"; do
         "$PROTOC" $(proto_args) --php_out=gen "$file" || echo "php: protoc writes no PHP code for $file"
     done
     composer dump-autoload --quiet
@@ -195,7 +199,7 @@ setup_php() {
 }
 
 run_matlab() {
-    local statement="addpath('$PROJECT/toolbox', '$INTEROP/matlab'); protogen.generate([\"$PROJECT/tests/protos/\" + [\"alltypes\" \"legacy\" \"modern\" \"wellknown\" \"maps\" \"presence\"] + \".proto\", \"$INTEROP/protos/edges.proto\"], OutputFolder='$BUILD/matlab-classes', RuntimeNamespace='demo.runtime', ProtoPath=[\"$PROJECT/tests/protos\" \"$INTEROP/protos\"], Protoc='$PROTOC'); addpath('$BUILD/matlab-classes'); interop.writeFiles('$BUILD/reference', '$BUILD/out/matlab')"
+    local statement="addpath('$PROJECT/toolbox', '$INTEROP/matlab'); protogen.generate([\"$PROJECT/tests/protos/\" + [\"alltypes\" \"legacy\" \"modern\" \"wellknown\" \"maps\" \"presence\"] + \".proto\", \"$INTEROP/protos/\" + [\"edges\" \"jsonnames\"] + \".proto\"], OutputFolder='$BUILD/matlab-classes', RuntimeNamespace='demo.runtime', ProtoPath=[\"$PROJECT/tests/protos\" \"$INTEROP/protos\"], Protoc='$PROTOC'); addpath('$BUILD/matlab-classes'); interop.writeFiles('$BUILD/reference', '$BUILD/out/matlab')"
     rm -rf "$BUILD/out/matlab" "$BUILD/matlab-classes"
     matlab -batch "$statement"
 }

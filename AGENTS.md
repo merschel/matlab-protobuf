@@ -130,6 +130,9 @@ string scalars, numbers are char rows with the original text, arrays are cells. 
 numbers or only plain strings stay one text (`numbers`, `texts`) so that millions of values are
 converted in one call; `jsonElements` expands them. `jsondecode` is not used, because it renames
 keys and rounds 64-bit integers. The JSON methods are driven by `schema()`, not by generated code.
+An enum class has the method `jsonNames` with the names that the schema sets for JSON
+(`(pb.enumvalue.json).string`, edition 2026). Only the JSON functions use them, through
+`enumJsonNames`; `toName` and `fromName` know the declared names only.
 
 ## Workflows
 
@@ -199,7 +202,7 @@ failure names its round; the seed is fixed, so the same run finds it again.
 
 **Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
 of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in
-both directions, binary and JSON, with 108 cases that include many edge cases and invalid
+both directions, binary and JSON, with 111 cases that include many edge cases and invalid
 inputs. The tests are optional: neither `buildtool` nor the CI runs them, because they need all
 twelve toolchains. Run them with `tests/interop/run.sh all` after a change of the wire format,
 of JSON or of `describeFields`, and compare the result tables of `tests/interop/summarize.py`
@@ -290,8 +293,8 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
 
 ## Not supported (do not assume it works)
 
-gRPC or any transport, access to proto2 extensions by name, custom options (including the JSON
-name of enum values of edition 2026), keeping invalid UTF-8 of proto2
+gRPC or any transport, access to proto2 extensions by name, custom options (except the JSON
+name of enum values of edition 2026, see `jsonNamesOf`), keeping invalid UTF-8 of proto2
 `string` fields (it becomes U+FFFD; proto3 and editions reject it, see `readText`).
 
 README.md lists what a user may run into under "Known issues": extensions, and the plugin

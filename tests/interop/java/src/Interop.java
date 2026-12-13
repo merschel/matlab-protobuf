@@ -20,7 +20,7 @@ public final class Interop {
     private static final List<Class<?>> OUTER_CLASSES = List.of(
         demo.alltypes.Alltypes.class, demo.legacy.LegacyOuterClass.class, demo.modern.ModernOuterClass.class,
         demo.wellknown.Wellknown.class, demo.maps.MapsOuterClass.class, demo.presence.Presence.class,
-        demo.edges.EdgesOuterClass.class);
+        demo.edges.EdgesOuterClass.class, demo.jsonnames.JsonnamesProto.class);
     private static final Map<String, Message> PROTOTYPES = new HashMap<>();
     private static final ExtensionRegistry EXTENSIONS = ExtensionRegistry.newInstance();
     private static JsonFormat.TypeRegistry types;
@@ -59,9 +59,12 @@ public final class Interop {
     }
 
     // The class of a message is the outer class of its file and the names of its enclosing messages.
+    // Since edition 2024, the messages of a file are classes of its package instead.
     private static void register(Class<?> outer, Descriptor descriptor) throws Exception {
         String nested = descriptor.getFullName().substring(descriptor.getFile().getPackage().length() + 1);
-        Class<?> cls = Class.forName(outer.getName() + "$" + nested.replace('.', '$'));
+        boolean isInPackage = outer == demo.jsonnames.JsonnamesProto.class;
+        String prefix = isInPackage ? outer.getPackageName() + "." : outer.getName() + "$";
+        Class<?> cls = Class.forName(prefix + nested.replace('.', '$'));
         PROTOTYPES.put(descriptor.getFullName(), (Message) cls.getMethod("getDefaultInstance").invoke(null));
         for (Descriptor inner : descriptor.getNestedTypes()) {
             if (!inner.getOptions().getMapEntry()) {

@@ -65,7 +65,7 @@ function validateNames(types, runtimeNamespace)
     % and emitService. A new method must be added here.
     methodNames = dictionary(["message", "enum", "service"], ...
         {["new", "decode", "encode", "toJson", "fromJson", "withDefaults", "get", "schema"], ...
-        ["values", "toName", "fromName"], "rpcs"});
+        ["values", "toName", "fromName", "jsonNames"], "rpcs"});
     for idxType = 1:numel(types)
         type = types(idxType);
         idxOuter = find(classes == type.namespace, 1);

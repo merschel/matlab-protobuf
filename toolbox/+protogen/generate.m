@@ -21,8 +21,9 @@ function writtenFiles = generate(protoFiles, opts)
     %                        default values of the schema
     %     schema()           description of the message and its fields
     %   The class of an enum converts between numbers and names with toName,
-    %   fromName and values. The class of a service lists its methods with
-    %   rpcs; it does not implement a transport.
+    %   fromName and values; jsonNames lists the names that differ in JSON.
+    %   The class of a service lists its methods with rpcs; it does not
+    %   implement a transport.
     %
     %   protogen.generate(___, Name=Value) sets options:
     %     OutputFolder   folder that receives the namespace folders (default ".")

@@ -2,9 +2,9 @@ function lines = emitEnum(type)
     %EMITENUM  MATLAB source code of the class for a proto enum.
     %
     %   lines = emitEnum(type) returns the lines of a class with the static
-    %   methods values, toName and fromName. Enum fields of messages hold the
-    %   int32 number, because proto3 enums are open: a message may carry a
-    %   number that this version of the enum does not name.
+    %   methods values, toName, fromName and jsonNames. Enum fields of messages
+    %   hold the int32 number, because proto3 enums are open: a message may
+    %   carry a number that this version of the enum does not name.
     %
     %   TYPE is an element of the list of collectTypes.
 
@@ -15,6 +15,7 @@ function lines = emitEnum(type)
     end
 
     import protogen.internal.commentText
+    import protogen.internal.jsonNamesOf
     import protogen.internal.textLiteral
     import protogen.internal.valueOr
 
@@ -29,6 +30,18 @@ function lines = emitEnum(type)
         numberList = "[" + numberList + "]";
     end
     numberList = "int32(" + numberList + ")";
+    jsonNames = jsonNamesOf(enumValues);
+    isRenamed = ~ismissing(jsonNames);
+    renamedList = "strings(1, 0)";
+    jsonNameList = "strings(1, 0)";
+    if any(isRenamed)
+        renamedList = join(textLiteral(names(isRenamed)), ", ");
+        jsonNameList = join(textLiteral(jsonNames(isRenamed)), ", ");
+        if nnz(isRenamed) > 1
+            renamedList = "[" + renamedList + "]";
+            jsonNameList = "[" + jsonNameList + "]";
+        end
+    end
     protoName = type.protoName;
 
     lines = [
@@ -96,6 +109,16 @@ function lines = emitEnum(type)
         "                    " + textLiteral("%s is not a value of the enum " + protoName + ".") + ", unknownNames(1));"
         "            end"
         "            numbers(isNumber) = int32(double(names(isNumber)));"
+        "        end"
+        ""
+        "        function names = jsonNames()"
+        "            %JSONNAMES  Dictionary from names of the enum to their names in JSON."
+        "            %"
+        "            %   Holds only the values that the schema gives another name in"
+        "            %   JSON, with the option (pb.enumvalue.json).string. toJson"
+        "            %   writes that name, fromJson reads both."
+        ""
+        "            names = dictionary(" + renamedList + ", " + jsonNameList + ");"
         "        end"
         "    end"
         "end"

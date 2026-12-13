@@ -13,7 +13,8 @@ import sys
 
 from google.protobuf import descriptor_pool, json_format, message_factory
 
-MODULES = ["alltypes_pb2", "legacy_pb2", "modern_pb2", "wellknown_pb2", "maps_pb2", "presence_pb2", "edges_pb2"]
+MODULES = ["alltypes_pb2", "legacy_pb2", "modern_pb2", "wellknown_pb2", "maps_pb2", "presence_pb2", "edges_pb2",
+           "jsonnames_pb2"]
 
 
 def message_class(name):

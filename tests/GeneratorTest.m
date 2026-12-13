@@ -102,7 +102,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 names(end + 1) = "edition2024";
             end
             if majorVersion(1) >= 36
-                names(end + 1) = "edition2026";
+                names = [names, "edition2026", "enumnames"];
             end
             % The code gets a folder of its own, so that the Code Analyzer
             % configuration of the project can be put next to it, see
@@ -448,6 +448,58 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 end
             end
             testCase.verifyGreaterThan(nValid, 0, "No random message was valid.");
+        end
+
+        function enumValuesUseTheirJsonNames(testCase)
+            testCase.assumeGenerated("demo.enumnames.Report");
+            toJson = @demo.enumnames.Report.toJson;
+            escaped = "say ""hi""" + newline + char(228);
+            message = demo.enumnames.Report.new();
+            message.state = 1;
+            message.states = int32((0:6)');
+            message.by_name = dictionary("a", int32(5));
+            message.single = 7;
+            message.singles = int32([7; 8]);
+
+            text = toJson(message);
+
+            % A number without name stays a number, the name "4" is a text.
+            testCase.verifyEqual(text, "{""state"":""active"",""states"":[""STATE_UNKNOWN"",""active"","""",""say \""hi\""\n" ...
+                + char(228) + """,""4"",""done"",6],""byName"":{""a"":""done""},""single"":""only"",""singles"":[""only"",""SINGLE_PLAIN""]}");
+            testCase.verifyEqual(demo.enumnames.Report.fromJson(text).states, message.states);
+            testCase.verifyEqual(toJson(demo.enumnames.Report.fromJson(text)), text);
+            % The class of the enum itself keeps the declared names.
+            testCase.verifyEqual(demo.enumnames.State.toName(int32(1)), "STATE_ACTIVE");
+            testCase.verifyError(@() demo.enumnames.State.fromName("active"), "protobuf:enum:unknownName");
+            jsonNames = demo.enumnames.State.jsonNames();
+            testCase.verifyEqual(jsonNames(["STATE_ACTIVE", "STATE_EMPTY", "STATE_ESCAPED", "STATE_FINISHED"]), ...
+                ["active", "", escaped, "done"]);
+            testCase.verifyFalse(isKey(jsonNames, "STATE_UNKNOWN"));
+            testCase.verifyEqual(numEntries(demo.alltypes.Color.jsonNames()), 0);
+        end
+
+        function enumValuesAreReadByBothNames(testCase)
+            testCase.assumeGenerated("demo.enumnames.Report");
+            fromJson = @demo.enumnames.Report.fromJson;
+
+            message = fromJson("{""states"": [""active"", ""STATE_ACTIVE"", 1, """", ""4"", 4, ""done"", ""STATE_FINISHED""]," ...
+                + """byName"": {""a"": ""active"", ""b"": ""STATE_DONE""}, ""singles"": [""only"", ""SINGLE_ONLY"", 7]}");
+
+            testCase.verifyEqual(message.states, int32([1; 1; 1; 2; 4; 4; 5; 5]));
+            testCase.verifyEqual(message.by_name(["a", "b"]), int32([1 5]));
+            testCase.verifyEqual(message.singles, int32([7; 7; 7]));
+            % Names are told apart by case, and an unknown one is still unknown.
+            testCase.verifyError(@() fromJson("{""state"": ""Active""}"), "protobuf:json:invalidValue");
+            testCase.verifyError(@() fromJson("{""single"": """"}"), "protobuf:json:invalidValue");
+            ignored = fromJson("{""state"": ""nope"", ""states"": [""nope"", ""active""]}", IgnoreUnknownFields=true);
+            testCase.verifyEmpty(ignored.state);
+            testCase.verifyEqual(ignored.states, int32(1));
+        end
+
+        function runtimeAcceptsEnumClassWithoutJsonNames(testCase)
+            % A class of version 1.0 lacks the method jsonNames. It may share
+            % the namespace of the runtime functions with newer classes.
+            testCase.verifyEqual(numEntries(demo.runtime.enumJsonNames("demo.alltypes.AllTypes")), 0);
         end
 
         function enumClassConvertsNames(testCase)

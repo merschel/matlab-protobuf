@@ -12,7 +12,7 @@ var files = new[] {
     Demo.Alltypes.AlltypesReflection.Descriptor, Demo.Legacy.LegacyReflection.Descriptor,
     Demo.Modern.ModernReflection.Descriptor, Demo.Wellknown.WellknownReflection.Descriptor,
     Demo.Maps.MapsReflection.Descriptor, Demo.Presence.PresenceReflection.Descriptor,
-    Demo.Edges.EdgesReflection.Descriptor,
+    Demo.Edges.EdgesReflection.Descriptor, Demo.Jsonnames.JsonnamesReflection.Descriptor,
 };
 // The registry holds the types of the files and of their imports, for Any in JSON.
 var registry = TypeRegistry.FromFiles(files);

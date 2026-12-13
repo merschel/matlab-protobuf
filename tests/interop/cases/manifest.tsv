@@ -30,6 +30,7 @@ legacy_explicit	demo.legacy.Legacy	text	legacy_explicit.textproto	-	-
 legacy_groups	demo.legacy.Legacy	text	legacy_groups.textproto	-	-
 presence_blobs	demo.presence.Blobs	text	presence_blobs.textproto	-	-
 presence_texts	demo.presence.Texts	text	presence_texts.textproto	-	-
+jsonnames_values	demo.jsonnames.Report	text	jsonnames_values.textproto	-	-
 modern_edges	demo.modern.Modern	text	modern_edges.textproto	-	-
 maps_edition	demo.maps.Maps	text	maps_edition.textproto	-	-
 edges_tags	demo.edges.Edges	text	edges_tags.textproto	-	-
@@ -58,6 +59,7 @@ json_int64_forms	demo.alltypes.AllTypes	json	json_int64_forms.json	-	-
 json_number_notations	demo.alltypes.AllTypes	json	json_number_notations.json	-	-
 json_float_special	demo.alltypes.AllTypes	json	json_float_special.json	-	-
 json_enum_forms	demo.alltypes.AllTypes	json	json_enum_forms.json	-	-
+json_enum_names	demo.jsonnames.Report	json	json_enum_names.json	-	-
 json_null_values	demo.alltypes.AllTypes	json	json_null_values.json	-	-
 json_proto_names	demo.alltypes.AllTypes	json	json_proto_names.json	-	-
 json_base64_forms	demo.alltypes.AllTypes	json	json_base64_forms.json	-	-
@@ -98,6 +100,7 @@ inv_groups_100	demo.alltypes.AllTypes	gen-verdict	gen:groups_100	-	-
 inv_groups_101	demo.alltypes.AllTypes	gen-verdict	gen:groups_101	-	-
 jinv_bad_base64	demo.alltypes.AllTypes	json-verdict	jinv_bad_base64.json	-	-
 jinv_bad_enum_name	demo.alltypes.AllTypes	json-verdict	jinv_bad_enum_name.json	-	-
+jinv_bad_enum_json_name	demo.jsonnames.Report	json-verdict	jinv_bad_enum_json_name.json	-	-
 jinv_control_char	demo.alltypes.AllTypes	json-verdict	jinv_control_char.json	-	-
 jinv_duplicate_key	demo.alltypes.AllTypes	json-verdict	jinv_duplicate_key.json	-	-
 jinv_duplicate_names	demo.alltypes.AllTypes	json-verdict	jinv_duplicate_names.json	-	-
