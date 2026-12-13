@@ -3,6 +3,11 @@
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
 [![View Protocol Buffers for MATLAB on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25135204.svg)](https://doi.org/10.5281/zenodo.25135204)
+[![Latest release](https://img.shields.io/github/v/release/merschel/matlab-protobuf?sort=semver)](https://github.com/merschel/matlab-protobuf/releases/latest)
+[![MATLAB R2022b or newer](https://img.shields.io/badge/MATLAB-R2022b%2B-orange)](#requirements)
+[![Platforms: Linux, Windows, macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#requirements)
+[![Syntax: proto2, proto3, editions](https://img.shields.io/badge/protobuf-proto2%20%7C%20proto3%20%7C%20editions-blue)](#supported)
+[![License: BSD 3-Clause](https://img.shields.io/github/license/merschel/matlab-protobuf)](LICENSE)
 
 Protocol Buffers for MATLAB: a code generator that turns `.proto` files into plain MATLAB code,
 and the runtime that this code needs.
@@ -80,6 +85,8 @@ help text of every generated class lists the fields with their types (`help com.
 | `new()` | message with all fields at their default value |
 | `decode(bytes)` / `encode(message)` | binary encoding |
 | `fromJson(text)` / `toJson(message)` | [JSON mapping](https://protobuf.dev/programming-guides/json/) of protocol buffers |
+| `get(message, name)` | value of a field, or its default value if the field is not set |
+| `withDefaults(message)` | message with the default value in every scalar field that is not set, except members of a `oneof` |
 | `schema()` | description of the message and its fields |
 
 Options of `protogen.generate`:
