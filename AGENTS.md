@@ -55,6 +55,7 @@ resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer ch
 .github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
 .github/use-license-token.sh               passes a batch licensing token on to the later steps
 .github/dependabot.yml                     proposes newer commits of the actions
+.github/codecov.yml                        Codecov only informs, it fails no check
 CHANGELOG.md          what every version brought; the release takes its notes from it
 CITATION.cff          how to cite the toolbox; GitHub shows it as "Cite this repository"
 THIRD_PARTY_NOTICES.txt   copyright and license of Google for the descriptor classes
@@ -190,6 +191,8 @@ Generated code calls a copy of the runtime in its own namespace, so the coverage
 reports most of the runtime as untested. The task therefore adds the lines that the profiler saw
 running in the copies; `CodeCoveragePlugin` or `addCodeCoverage` without that step show a
 coverage that is far too low. The descriptor classes are generated code and are not counted.
+The task also writes `build/coverage/codecov.json`, the same result by line, which the Linux job
+passes on to Codecov for the badge in README.md.
 
 **Fuzzing.** Two tests of `GeneratorTest` work with random input from a fixed seed.
 `mutatedInputIsReadOrRejected` changes the reference messages at random places, as bytes and as

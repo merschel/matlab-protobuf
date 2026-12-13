@@ -1,0 +1,13 @@
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+#
+# Codecov keeps the coverage that the CI measures and draws the badge in the
+# README. It only informs: no comments on pull requests and no failing checks.
+comment: false
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true

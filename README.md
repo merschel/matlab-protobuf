@@ -1,6 +1,7 @@
 # Protocol Buffers for MATLAB
 
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/merschel/matlab-protobuf/branch/main/graph/badge.svg)](https://codecov.io/gh/merschel/matlab-protobuf)
 [![View Protocol Buffers for MATLAB on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25135204.svg)](https://doi.org/10.5281/zenodo.25135204)
 [![Latest release](https://img.shields.io/github/v/release/merschel/matlab-protobuf?sort=semver)](https://github.com/merschel/matlab-protobuf/releases/latest)
