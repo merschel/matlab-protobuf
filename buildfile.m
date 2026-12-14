@@ -5,7 +5,9 @@ function plan = buildfile
     %   buildtool test       runs all tests
     %   buildtool            runs both
     %   buildtool coverage   runs all tests and writes build/coverage/summary.md,
-    %                        the share of the statements that the tests run
+    %                        the share of the statements that the tests run,
+    %                        and build/coverage/codecov.json, the same by line
+    %                        for Codecov
     %   buildtool benchmark  measures the performance tests and writes
     %                        build/benchmark/summary.md, their running times
     %   buildtool package    writes the toolbox file into build/release
@@ -130,6 +132,8 @@ function reportCoverage(context)
     %   Writes build/coverage/summary.md, a Markdown text with the coverage of
     %   the generator and of the runtime and with the statements that no test
     %   runs. The descriptor classes are generated code and are not counted.
+    %   Writes the same result by line into build/coverage/codecov.json, which
+    %   the CI passes on to Codecov.
     %   The task fails if a test fails. It runs all tests but the performance
     %   tests.
     %
@@ -173,6 +177,7 @@ function reportCoverage(context)
     nStatements = zeros(nFiles, 1);
     nCovered = zeros(nFiles, 1);
     missedLines = cell(nFiles, 1);
+    lineReports = strings(nFiles, 1);
     for idxFile = 1:nFiles
         file = string(measured(idxFile).Filename);
         names(idxFile) = replace(extractAfter(file, strlength(fullfile(toolboxFolder, "+protogen")) + 1), filesep, "/");
@@ -191,6 +196,7 @@ function reportCoverage(context)
         nStatements(idxFile) = numel(statements);
         nCovered(idxFile) = nnz(isCovered);
         missedLines{idxFile} = unique(startLines(~isCovered));
+        lineReports(idxFile) = join("""" + startLines + """:" + double(isCovered), ",");
     end
     isCounted = ~startsWith(names, "+descriptor/");
     lines = coverageText(names(isCounted), nStatements(isCounted), nCovered(isCounted), missedLines(isCounted));
@@ -200,6 +206,13 @@ function reportCoverage(context)
         mkdir(outputFolder);
     end
     writelines(lines, fullfile(outputFolder, "summary.md"), Encoding="UTF-8");
+    % The custom format of Codecov: for every file the numbers of the lines, 1
+    % for a line that ran and 0 for one that did not. The style of the project
+    % allows one statement per line, so lines and statements are the same.
+    isReported = isCounted & nStatements > 0;
+    fileReports = """toolbox/+protogen/" + names(isReported) + """:{" + lineReports(isReported) + "}";
+    writelines("{""coverage"":{" + join(fileReports, "," + newline) + "}}", ...
+        fullfile(outputFolder, "codecov.json"), Encoding="UTF-8");
     disp(join(lines, newline));
 end
 

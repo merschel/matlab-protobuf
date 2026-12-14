@@ -23,6 +23,11 @@ jobs:
     # A hanging run, e.g. a second MATLAB that waits for a license, would
     # otherwise only end after six hours.
     timeout-minutes: 30
+    # Codecov accepts the coverage from this repository by a token that GitHub
+    # issues to the run (OpenID Connect), so no secret is needed for it.
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +65,18 @@ jobs:
           if [ -f build/coverage/summary.md ]; then
             cat build/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      # For the badge in the README. A run without a token, e.g. for a pull
+      # request of Dependabot, or a failure of Codecov must not fail the build.
+      - name: Pass the coverage on to Codecov
+        if: ${{ matrix.tasks }}
+        continue-on-error: true
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: build/coverage/codecov.json
+          disable_search: true
+          plugins: noop
+          disable_telem: true
 
   conformance:
     # The conformance test runner of protobuf judges what MATLAB reads and
