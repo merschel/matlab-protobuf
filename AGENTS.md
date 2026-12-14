@@ -58,6 +58,8 @@ resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer ch
 CHANGELOG.md          what every version brought; the release takes its notes from it
 CITATION.cff          how to cite the toolbox; GitHub shows it as "Cite this repository"
 THIRD_PARTY_NOTICES.txt   copyright and license of Google for the descriptor classes
+CONTRIBUTING.md       how to report bugs and propose changes
+SECURITY.md           how to report a vulnerability
 build/                not committed; may hold build/protoc-<version>/bin/protoc
 ```
 

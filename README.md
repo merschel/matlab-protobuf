@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
 [![View Protocol Buffers for MATLAB on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18088/badge)](https://www.bestpractices.dev/projects/18088)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25135204.svg)](https://doi.org/10.5281/zenodo.25135204)
 
 Protocol Buffers for MATLAB: a code generator that turns `.proto` files into plain MATLAB code,
@@ -275,6 +276,9 @@ laptop. `tests/PerformanceTest.m` guards this, and `buildtool benchmark` reports
 times of its tests.
 
 ## Development
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report bugs and propose changes,
+[SECURITY.md](SECURITY.md) how to report a vulnerability.
 
 `buildtool` runs the Code Analyzer and the tests. GitHub Actions runs it on Linux, Windows and
 macOS with the latest MATLAB, and the tests alone with R2022b (`.github/workflows/ci.yml`).
