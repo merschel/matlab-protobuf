@@ -1,6 +1,8 @@
 # Protocol Buffers for MATLAB
 
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
+[![Fuzzing](https://github.com/merschel/matlab-protobuf/actions/workflows/fuzzing.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/fuzzing.yml)
+[![Conformance tests of protobuf: 5815 of 5822 pass](https://img.shields.io/badge/conformance-5815%20of%205822-brightgreen)](tests/conformance/README.md)
 [![Coverage](https://codecov.io/gh/merschel/matlab-protobuf/branch/main/graph/badge.svg)](https://codecov.io/gh/merschel/matlab-protobuf)
 [![View Protocol Buffers for MATLAB on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25135204.svg)](https://doi.org/10.5281/zenodo.25135204)
@@ -297,7 +299,9 @@ job lets the conformance test runner of protobuf judge the generated code
   and read the reference JSON.
 - Two tests of `GeneratorTest` are fuzzing: they feed the generated code with reference
   messages that are changed at random places and with random valid messages. The environment
-  variable `PROTOGEN_FUZZ_ROUNDS` sets the number of inputs for a longer run.
+  variable `PROTOGEN_FUZZ_ROUNDS` sets the number of inputs for a longer run,
+  `PROTOGEN_FUZZ_SEED` the seed for other inputs. GitHub Actions runs them every week with 2000
+  inputs per test and a new seed (`.github/workflows/fuzzing.yml`).
 - `protocRunsPlugin` lets `protoc` run `toolbox/bin/protoc-gen-matlab`, which starts a second
   MATLAB and takes about 15 seconds. On GitHub Actions it is skipped, unless the repository has a
   [batch licensing token](https://www.mathworks.com/support/batch-tokens.html) in the secret

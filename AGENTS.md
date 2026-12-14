@@ -50,6 +50,7 @@ tests/
   schemas/            optional run of the generator over public collections of proto files
 resources/codeAnalyzerConfiguration.json   style rules that the Code Analyzer checks
 .github/workflows/ci.yml                   buildtool on three systems, tests with R2022b, conformance tests
+.github/workflows/fuzzing.yml              long fuzzing with a new seed, every week
 .github/workflows/release.yml              a tag <version> builds the toolbox file and publishes the release
 .github/download-protoc.sh                 puts the protoc of the tests into build/ on a runner
 .github/protoc-sha256.txt                  checksums of the protoc archives that may be unpacked
@@ -200,8 +201,11 @@ JSON: whatever arrives must be read or rejected with an error of the runtime, ne
 MATLAB error. `randomMessagesSurviveRoundTrip` fills messages with values at the limits of their
 types, which must pass the binary encoding and JSON unchanged. Every build runs a few hundred
 inputs; for a long run, e.g. after a change of the wire format or of JSON, set the number of
-inputs per test: `setenv("PROTOGEN_FUZZ_ROUNDS", "400")`, which takes about three minutes. A
-failure names its round; the seed is fixed, so the same run finds it again.
+inputs per test: `setenv("PROTOGEN_FUZZ_ROUNDS", "400")`, which takes about three minutes.
+`PROTOGEN_FUZZ_SEED` sets another seed. A failure names its seed and its round, so the same run
+finds it again. `.github/workflows/fuzzing.yml` runs the two tests every week with 2000 inputs per
+test and the number of the run as seed; its summary shows the commands that repeat the run. After
+a fix, add a test with the input that failed, because the next run has another seed.
 
 **Interop tests.** `tests/interop` exchanges messages between MATLAB and the protobuf libraries
 of Python, TypeScript, JavaScript, Java, Kotlin, C++, Swift, Julia, Go, Rust, C# and PHP, in
@@ -229,7 +233,9 @@ MATLAB cannot read its standard input, so the requests of the runner are recorde
 `conformancetest.respond` in one MATLAB and replayed; `tests/conformance/README.md` explains the
 steps. `failure_list.txt` names the tests that are known to fail. The runner reports every other
 failure, and also a test of the list that passes: remove its line after a fix. The job calls
-the same MATLAB functions as the step `matlab` of `run.sh`; keep the two in step.
+the same MATLAB functions as the step `matlab` of `run.sh`; keep the two in step. The badge in
+README.md names the number of passed tests as fixed text: change it together with the table in
+`tests/conformance/README.md`.
 
 **Public schemas.** `tests/schemas/run.sh all` downloads the proto files that ship with protobuf,
 those of OpenTelemetry and a part of googleapis, about 220 files, and lets the generator
