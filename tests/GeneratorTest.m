@@ -412,21 +412,23 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % bytes and as JSON. Whatever arrives is read or rejected with an
             % error of the runtime, and what was read is written consistently,
             % see fuzz.checkInput. The seed is fixed, so that a failure can be
-            % repeated; PROTOGEN_FUZZ_ROUNDS sets the number of inputs.
+            % repeated. PROTOGEN_FUZZ_ROUNDS sets the number of inputs,
+            % PROTOGEN_FUZZ_SEED another seed.
             testCase.assumeGenerated(Reference.Class);
             original = testCase.referenceBytes(Reference.File);
             % char, because the text is cut and joined at positions.
             text = char(testCase.referenceJson(Reference.File));
-            stream = RandStream("mt19937ar", Seed=1);
-            nRounds = testCase.fuzzRounds(15);
+            seed = testCase.fuzzSetting("PROTOGEN_FUZZ_SEED", 1);
+            stream = RandStream("mt19937ar", Seed=seed);
+            nRounds = testCase.fuzzSetting("PROTOGEN_FUZZ_ROUNDS", 15);
             for idxRound = 1:nRounds
                 bytes = fuzz.mutateBytes(original, stream);
                 testCase.assertEqual(fuzz.checkInput(Reference.Class, bytes), "", ...
-                    "Round " + idxRound + ", bytes " + mat2str(bytes));
+                    "Seed " + seed + ", round " + idxRound + ", bytes " + mat2str(bytes));
                 mutated = fuzz.mutateText(text, stream);
                 % Every second text is read with unknown names ignored.
                 testCase.assertEqual(fuzz.checkInput(Reference.Class, mutated, mod(idxRound, 2) == 0), "", ...
-                    "Round " + idxRound + ", JSON " + mutated);
+                    "Seed " + seed + ", round " + idxRound + ", JSON " + mutated);
             end
         end
 
@@ -435,8 +437,9 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % types must pass the binary encoding and JSON unchanged, see
             % fuzz.randomMessage and fuzz.checkRoundTrip.
             testCase.assumeGenerated(FuzzClass);
-            stream = RandStream("mt19937ar", Seed=1);
-            nRounds = testCase.fuzzRounds(25);
+            seed = testCase.fuzzSetting("PROTOGEN_FUZZ_SEED", 1);
+            stream = RandStream("mt19937ar", Seed=seed);
+            nRounds = testCase.fuzzSetting("PROTOGEN_FUZZ_ROUNDS", 25);
             nValid = 0;
             for idxRound = 1:nRounds
                 message = fuzz.randomMessage(FuzzClass, stream);
@@ -444,7 +447,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 % A message without one of its required fields is none.
                 if problem ~= "invalid"
                     nValid = nValid + 1;
-                    testCase.assertEqual(problem, "", "Round " + idxRound + " of " + FuzzClass + ".");
+                    testCase.assertEqual(problem, "", ...
+                        "Seed " + seed + ", round " + idxRound + " of " + FuzzClass + ".");
                 end
             end
             testCase.verifyGreaterThan(nValid, 0, "No random message was valid.");
@@ -1827,19 +1831,28 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
-        function nRounds = fuzzRounds(nDefault)
-            %FUZZROUNDS  Number of random inputs per test of the fuzzing.
-            %   The environment variable PROTOGEN_FUZZ_ROUNDS replaces NDEFAULT,
-            %   for a longer run than the one of every build.
+        function number = fuzzSetting(name, default)
+            %FUZZSETTING  Seed or number of inputs of the fuzzing.
+            %   The environment variable NAME replaces DEFAULT, for a longer run
+            %   or for other random inputs than those of every build. A text
+            %   that is no whole number from 1 to 2^32-1, the largest seed of
+            %   RandStream, is an error: a run with other inputs than intended
+            %   would go unnoticed.
             arguments
-                nDefault (1,1) double {mustBeInteger, mustBePositive}
+                name (1,1) string
+                default (1,1) double {mustBeInteger, mustBePositive}
             end
 
-            nRounds = str2double(getenv("PROTOGEN_FUZZ_ROUNDS"));
-            if isnan(nRounds) || nRounds < 1
-                nRounds = nDefault;
+            text = string(getenv(name));
+            if text == ""
+                number = default;
+                return
             end
-            nRounds = round(nRounds);
+            number = str2double(text);
+            if isempty(regexp(text, "^[0-9]+$", "once")) || number < 1 || number > 2^32 - 1
+                error("GeneratorTest:fuzzSetting:invalid", ...
+                    "%s must be a whole number from 1 to 2^32-1, not ""%s"".", name, text);
+            end
         end
 
         function [names, contents, message] = pluginResponse(responseFile)

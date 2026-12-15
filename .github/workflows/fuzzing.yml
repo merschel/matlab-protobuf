@@ -1,0 +1,74 @@
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+name: Fuzzing
+
+# Every build feeds the generated code with a few hundred random inputs, always
+# the same ones, so that a build does not fail by chance. This run takes many
+# more inputs, and other ones every time.
+on:
+  schedule:
+    - cron: "23 3 * * 1" # Mondays, 03:23 UTC
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Number of inputs per test
+        default: "2000"
+      seed:
+        description: Seed of the random inputs; empty for the number of the run
+        default: ""
+  # A change of the fuzzing itself is tried before it is merged.
+  pull_request:
+    paths:
+      - .github/workflows/fuzzing.yml
+      - tests/+fuzz/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The actions are named by commit, because a tag can be moved to other code.
+# .github/dependabot.yml keeps them up to date.
+jobs:
+  fuzzing:
+    name: random inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # The number of the run gives every run another seed, but a repeated run
+    # the same one.
+    env:
+      PROTOGEN_FUZZ_ROUNDS: ${{ inputs.rounds || '2000' }}
+      PROTOGEN_FUZZ_SEED: ${{ inputs.seed || github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download protoc
+        shell: bash
+        run: .github/download-protoc.sh
+      - name: Show in the summary how to repeat the run
+        shell: bash
+        run: |
+          {
+            echo "## Fuzzing"
+            echo
+            echo "$PROTOGEN_FUZZ_ROUNDS inputs per test with the seed $PROTOGEN_FUZZ_SEED."
+            echo "To repeat the run in MATLAB, from the project folder:"
+            echo
+            echo '```matlab'
+            echo "setenv(\"PROTOGEN_FUZZ_ROUNDS\", \"$PROTOGEN_FUZZ_ROUNDS\");"
+            echo "setenv(\"PROTOGEN_FUZZ_SEED\", \"$PROTOGEN_FUZZ_SEED\");"
+            echo 'runtests("tests/GeneratorTest.m", ProcedureName=["mutatedInputIsReadOrRejected", "randomMessagesSurviveRoundTrip"])'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: matlab-actions/setup-matlab@561cd5a9cb2e0fad85552fa38f63101ac36c8e17 # v3.2.0
+        with:
+          release: latest
+          cache: true
+      # A skipped test fails the run too: it would have tried nothing.
+      - name: Run the fuzzing tests
+        uses: matlab-actions/run-command@3a38b0a384acc7d5809d8ba153596caa17e91ae8 # v3.4.0
+        with:
+          command: >-
+            results = runtests("tests/GeneratorTest.m",
+            ProcedureName=["mutatedInputIsReadOrRejected", "randomMessagesSurviveRoundTrip"]);
+            assert(~isempty(results) && all([results.Passed]), "A fuzzing test failed or did not run.")

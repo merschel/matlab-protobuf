@@ -101,7 +101,8 @@ failures in the form of the list.
 
 The version of the sources follows `tests/reference/descriptor-protoc.txt`. After changing it,
 add the checksums of the three archives to `sources-sha256.txt`; `run.sh runner` names the
-archive whose checksum is missing.
+archive whose checksum is missing. Then bring the numbers under "Result" and in the badge of the
+main README up to date.
 
 ## Files
 
