@@ -234,6 +234,11 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
     protoc = findProtoc(protoc);
     descriptorFile = string(tempname) + ".binpb";
     removeFile = onCleanup(@() deleteIfPresent(descriptorFile));
+    % protoc reads the arguments in the file args.proto if a name is
+    % @args.proto, and takes a name with a hyphen in front for an option. Either
+    % could make it write other files or start a program.
+    isArgument = startsWith(protoFiles, ["@", "-"]);
+    protoFiles(isArgument) = "./" + protoFiles(isArgument);
     % Every name is quoted, so that the shell neither splits nor expands it.
     command = join([shellQuote(protoc), "--include_imports", ...
         "--descriptor_set_out=" + shellQuote(descriptorFile), ...

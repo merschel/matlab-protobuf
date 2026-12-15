@@ -786,6 +786,27 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() toJson(message), "protobuf:json:unknownType");
         end
 
+        function nestingOfAnyIsLimitedInJson(testCase)
+            % decode does not look into the bytes of an Any, so only toJson
+            % sees how deeply Any are nested in each other.
+            toJson = @google.protobuf.Any.toJson;
+
+            testCase.verifyEqual(count(toJson(nestedAny(200)), "@type"), 199);
+            testCase.verifyError(@() toJson(nestedAny(201)), "protobuf:json:invalidValue");
+            testCase.verifyError(@() toJson(nestedAny(2000)), "protobuf:json:invalidValue");
+
+            function message = nestedAny(nLevels)
+                % Chain of nLevels messages of the type Any; the innermost holds nothing.
+                message = google.protobuf.Any.new();
+                for idxLevel = 2:nLevels
+                    outer = google.protobuf.Any.new();
+                    outer.type_url = "type.googleapis.com/google.protobuf.Any";
+                    outer.value = google.protobuf.Any.encode(message);
+                    message = outer;
+                end
+            end
+        end
+
         function wellKnownTypesRejectOtherKindsOfJson(testCase)
             fromJson = @demo.wellknown.WellKnown.fromJson;
             duration = "type.googleapis.com/google.protobuf.Duration";
@@ -1359,6 +1380,25 @@ classdef GeneratorTest < matlab.unittest.TestCase
 
             testCase.verifyTrue(all(isfile(files)));
             testCase.verifyTrue(any(endsWith(files, "Probe.m")));
+        end
+
+        function fileNamesAreNoArgumentsOfProtoc(testCase)
+            import matlab.unittest.fixtures.CurrentFolderFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % protoc reads arguments from the file args.proto if it is given
+            % the name @args.proto, e.g. to start a plugin, and takes a name
+            % with a hyphen in front for an option.
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            testCase.applyFixture(CurrentFolderFixture(folder));
+            mkdir("@sub");
+            source = ["syntax = ""proto3"";"; "package demo.names;"; "message Probe { int32 a = 1; }"];
+
+            for name = ["@args.proto", "@sub/args.proto", "-oargs.proto", "--args.proto"]
+                writelines(source, name);
+                files = protogen.generate(name, OutputFolder="out", Protoc=testCase.Protoc);
+                testCase.verifyTrue(any(endsWith(files, "Probe.m")), name + " was not translated.");
+                rmdir("out", "s");
+            end
         end
 
         function errorLeavesNoPartialOutput(testCase)

@@ -106,6 +106,14 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
                 text = """""";
             end
         case "Any"
+            % decode limits the nesting within the bytes of one message, but
+            % the bytes of an Any are decoded only here, so a chain of them
+            % would exhaust the stack of MATLAB. jsonParse reads at most 200
+            % levels of brackets, so this rejects nothing that fromJson reads.
+            if level >= 200
+                error("protobuf:json:invalidValue", ...
+                    "An Any is nested deeper than 200 levels, which fromJson would not read.");
+            end
             typeName = regexprep(string(message.type_url), "^.*/", "");
             registry = typeRegistry();
             if typeName == ""
