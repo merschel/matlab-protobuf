@@ -1361,6 +1361,25 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyTrue(any(endsWith(files, "Probe.m")));
         end
 
+        function fileNamesAreNoArgumentsOfProtoc(testCase)
+            import matlab.unittest.fixtures.CurrentFolderFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % protoc reads arguments from the file args.proto if it is given
+            % the name @args.proto, e.g. to start a plugin, and takes a name
+            % with a hyphen in front for an option.
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            testCase.applyFixture(CurrentFolderFixture(folder));
+            mkdir("@sub");
+            source = ["syntax = ""proto3"";"; "package demo.names;"; "message Probe { int32 a = 1; }"];
+
+            for name = ["@args.proto", "@sub/args.proto", "-oargs.proto", "--args.proto"]
+                writelines(source, name);
+                files = protogen.generate(name, OutputFolder="out", Protoc=testCase.Protoc);
+                testCase.verifyTrue(any(endsWith(files, "Probe.m")), name + " was not translated.");
+                rmdir("out", "s");
+            end
+        end
+
         function errorLeavesNoPartialOutput(testCase)
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The field delimited of Modern refers to a type that the set does
