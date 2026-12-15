@@ -786,6 +786,27 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() toJson(message), "protobuf:json:unknownType");
         end
 
+        function nestingOfAnyIsLimitedInJson(testCase)
+            % decode does not look into the bytes of an Any, so only toJson
+            % sees how deeply Any are nested in each other.
+            toJson = @google.protobuf.Any.toJson;
+
+            testCase.verifyEqual(count(toJson(nestedAny(200)), "@type"), 199);
+            testCase.verifyError(@() toJson(nestedAny(201)), "protobuf:json:invalidValue");
+            testCase.verifyError(@() toJson(nestedAny(2000)), "protobuf:json:invalidValue");
+
+            function message = nestedAny(nLevels)
+                % Chain of nLevels messages of the type Any; the innermost holds nothing.
+                message = google.protobuf.Any.new();
+                for idxLevel = 2:nLevels
+                    outer = google.protobuf.Any.new();
+                    outer.type_url = "type.googleapis.com/google.protobuf.Any";
+                    outer.value = google.protobuf.Any.encode(message);
+                    message = outer;
+                end
+            end
+        end
+
         function wellKnownTypesRejectOtherKindsOfJson(testCase)
             fromJson = @demo.wellknown.WellKnown.fromJson;
             duration = "type.googleapis.com/google.protobuf.Duration";

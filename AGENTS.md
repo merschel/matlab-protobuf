@@ -301,6 +301,8 @@ must report nothing, also for generated code (`generatedCodeHasNoCodeIssues`). B
   called program from taking a name for an argument: `protoc` reads its arguments from a file for
   a name like `@args.proto`, and they can start a program. `runProtoc` therefore puts `./` in
   front of names that begin with `@` or `-`.
+- `decode` limits the nesting within one message only. The bytes of an `Any` are decoded by
+  `toJson`, which has a limit of its own.
 
 - The start script of MATLAB sets the environment variable `MATLAB_COMMAND`, and a process that
   MATLAB starts on Linux inherits it. Do not use that name for anything else.
