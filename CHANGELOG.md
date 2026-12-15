@@ -4,6 +4,41 @@ All versions of Protocol Buffers for MATLAB. The version numbers follow
 [semantic versioning](https://semver.org/); the README says under "Compatibility" what a major
 version keeps stable.
 
+## 1.1.0
+
+Closes two security gaps and adds the JSON names of enum values. Generate your code again to get
+all of it, because the runtime functions are copied into it.
+
+### Security
+
+- **File names are no arguments of `protoc` any more.** `protoc` takes a name that starts with
+  `@` as a file of further arguments, and one that starts with `-` as an option. A proto file
+  named, for example, `@args.proto` could therefore make `protogen.generate` write files into
+  other folders or start a program. `protogen.generate` now puts `./` in front of such names,
+  so that they are read as proto files. Names with a folder in front, such as
+  `schemas/@args.proto`, were not affected.
+- **`toJson` limits how deeply `Any` are nested.** The bytes of an `Any` are decoded only when the
+  message is written as JSON. A chain of about 30,000 `Any`, 800 kB in size, ended in the error
+  `MATLAB:lang:StackOverflow`. Beyond 200 levels, `toJson` now throws
+  `protobuf:json:invalidValue`. `fromJson` reads at most 100 nested messages, so nothing that it
+  reads is rejected.
+
+### New
+
+- **JSON names of enum values.** Edition 2026 can give an enum value another name in JSON with
+  the option `(pb.enumvalue.json).string`. `toJson` writes that name, and `fromJson` reads it as
+  well as the declared one. Every enum class has the new method `jsonNames`, which lists the
+  names that differ; `toName` and `fromName` know the declared names only, as before.
+- **Tested with protobuf 37.0:** 5815 of 5822 conformance tests pass, all required ones among
+  them. The 3 that fail need extensions; the runner skips 4 for the edition `UNSTABLE`.
+
+### Project
+
+- `SECURITY.md` says how to report a vulnerability, `CONTRIBUTING.md` how to report bugs and
+  propose changes.
+- The CI passes the coverage of the tests on to Codecov, and a weekly run tries 2000 random
+  inputs per test with a new seed. The README shows both as badges.
+
 ## 1.0.2
 
 Fixes the reading of JSON. Generate your code again to get the fix, because the runtime functions

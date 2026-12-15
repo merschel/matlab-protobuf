@@ -3,7 +3,7 @@
 [![CI](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/ci.yml)
 [![Fuzzing](https://github.com/merschel/matlab-protobuf/actions/workflows/fuzzing.yml/badge.svg)](https://github.com/merschel/matlab-protobuf/actions/workflows/fuzzing.yml)
 [![Conformance tests of protobuf: 5815 of 5822 pass](https://img.shields.io/badge/conformance-5815%20of%205822-brightgreen)](tests/conformance/README.md)
-[![Coverage](https://codecov.io/gh/merschel/matlab-protobuf/branch/main/graph/badge.svg)](https://codecov.io/gh/merschel/matlab-protobuf)
+[![Coverage](https://codecov.io/gh/merschel/matlab-protobuf/branch/main/graph/badge.svg?precision=1)](https://codecov.io/gh/merschel/matlab-protobuf)
 [![View Protocol Buffers for MATLAB on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185379-protocol-buffers-for-matlab)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18088/badge)](https://www.bestpractices.dev/projects/18088)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25135204.svg)](https://doi.org/10.5281/zenodo.25135204)
