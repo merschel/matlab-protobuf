@@ -4,6 +4,22 @@ All versions of Protocol Buffers for MATLAB. The version numbers follow
 [semantic versioning](https://semver.org/); the README says under "Compatibility" what a major
 version keeps stable.
 
+## 1.1.1
+
+Fixes a loss of data in fields of closed enums. Generate your code again to get the fix, because
+it is in the generated classes.
+
+### Fixed
+
+- **A number that a closed enum does not name no longer hides the value of the field.** If a
+  singular field, or a `oneof`, arrived with a named and an unnamed number, `decode` looked at the
+  last one only. An unnamed number behind a value left the field, or the whole `oneof`, not set;
+  one in front of a value was lost. Now the last named value counts and every unnamed number is
+  kept in `unknownFields`, as in other implementations. This also happened without unusual
+  input: a message of a newer schema was read, its enum field or another member of the `oneof`
+  was set, and the message was written and read again. Closed are the enums of proto2 and those
+  with `features.enum_type = CLOSED`; open enums, `repeated` fields and maps were not affected.
+
 ## 1.1.0
 
 Closes two security gaps and adds the JSON names of enum values. Generate your code again to get
