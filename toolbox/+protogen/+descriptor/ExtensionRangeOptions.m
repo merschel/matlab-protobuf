@@ -43,6 +43,7 @@ classdef ExtensionRangeOptions
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.gatherBytes
+            import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -66,14 +67,19 @@ classdef ExtensionRangeOptions
                 end
                 message.declaration = items;
             end
+            idxItems = find(tagValues == 24);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1]))
-                    message.verification = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.verification = readScalar(message.verification, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
             idxParts = find(tagValues == 402);
             if ~isempty(idxParts)

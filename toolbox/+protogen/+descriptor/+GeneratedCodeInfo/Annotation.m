@@ -44,6 +44,7 @@ classdef Annotation
             end
 
             import protogen.runtime.collectUnknown
+            import protogen.runtime.gatherBytes
             import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
@@ -75,14 +76,19 @@ classdef Annotation
             if ~isempty(idxField)
                 message.end_ = readScalar(message.end_, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "int32");
             end
+            idxItems = find(tagValues == 40);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1 2])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 40, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1 2]))
-                    message.semantic = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.semantic = readScalar(message.semantic, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
         end
 

@@ -78,14 +78,19 @@ classdef FieldOptions
             % occurrence with another wire type is unknown, like another number.
             tagValues = numbers * 8 + wireTypes;
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [8 16 24 40 48 80 120 128 136 152 154 162 170 178 7994]));
+            idxItems = find(tagValues == 8);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1 2])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 8, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1 2]))
-                    message.ctype = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.ctype = readScalar(message.ctype, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
             idxField = find(tagValues == 16, 1, "last");
             if ~isempty(idxField)
@@ -99,14 +104,19 @@ classdef FieldOptions
             if ~isempty(idxField)
                 message.lazy = readScalar(message.lazy, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
+            idxItems = find(tagValues == 48);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1 2])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1 2]))
-                    message.jstype = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.jstype = readScalar(message.jstype, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
             idxField = find(tagValues == 80, 1, "last");
             if ~isempty(idxField)
@@ -120,14 +130,19 @@ classdef FieldOptions
             if ~isempty(idxField)
                 message.debug_redact = readScalar(message.debug_redact, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "bool");
             end
+            idxItems = find(tagValues == 136);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1 2])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 136, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1 2]))
-                    message.retention = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.retention = readScalar(message.retention, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
             isField = ismember(tagValues, [152 154]);
             if any(isField)

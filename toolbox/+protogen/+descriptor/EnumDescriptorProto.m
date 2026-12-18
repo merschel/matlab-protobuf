@@ -96,14 +96,19 @@ classdef EnumDescriptorProto
                 message.reserved_name = readRepeated(bytes, idxStarts(isField), idxEnds(isField), ...
                     wireTypes(isField), "string", false);
             end
+            idxItems = find(tagValues == 48);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1 2])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 48, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1 2]))
-                    message.visibility = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.visibility = readScalar(message.visibility, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
         end
 

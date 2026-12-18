@@ -116,7 +116,10 @@ over the wire, so repeated fields are decoded in one vectorized call. An occurre
 wire type is an unknown field. Embedded messages are decoded with `decode(bytes, nLevels + 1)`;
 beyond 100 levels `decode` throws, like `splitFields` for groups. The occurrences of a singular
 message field are parts of one message: `decode` gets their bytes one after the other
-(`gatherBytes`), which merges them; in a oneof only the parts since another member count. Unset fields with presence are `[]`. Every message has the
+(`gatherBytes`), which merges them; in a oneof only the parts since another member count. Before
+the last occurrence of a singular closed enum or of its oneof is selected, the occurrences with
+numbers that the enum does not name go to the unknown fields and their `tagValues` become 0, so
+that they neither replace a value nor get lost (`unnamedNumberFilter`). Unset fields with presence are `[]`. Every message has the
 field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionary`.
 `describeFields` turns the default of the schema into the expression `schemaDefault`, which
 `schema()` holds as `defaultValue`; `get` (`fieldValue` of the runtime) returns it for one field

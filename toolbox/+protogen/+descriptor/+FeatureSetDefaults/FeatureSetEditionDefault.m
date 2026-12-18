@@ -41,6 +41,7 @@ classdef FeatureSetEditionDefault
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.gatherBytes
+            import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -54,14 +55,19 @@ classdef FeatureSetEditionDefault
             % occurrence with another wire type is unknown, like another number.
             tagValues = numbers * 8 + wireTypes;
             message.unknownFields = collectUnknown(bytes, idxTags, ~ismember(tagValues, [24 34 42]));
+            idxItems = find(tagValues == 24);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 24, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([0 1 2 900 998 999 1000 1001 1002 9999 99997 99998 99999 2147483647]))
-                    message.edition = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.edition = readScalar(message.edition, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
             idxParts = find(tagValues == 34);
             if ~isempty(idxParts)

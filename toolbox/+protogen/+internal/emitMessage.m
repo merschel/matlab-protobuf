@@ -351,9 +351,10 @@ function lines = decodeField(field, unknown)
             ];
     else
         lines = [
+            unnamedNumberFilter(field, unknown)
             "idxField = find(" + tagValueTest(field) + ", 1, ""last"");"
             "if ~isempty(idxField)"
-            indent(readScalarCode(field, target, target, unknown), 4)
+            "    " + readScalarCode(field, target, target)
             "end"
             ];
     end
@@ -392,10 +393,12 @@ function lines = decodeOneof(members, unknown)
     end
 
     nMembers = numel(members);
+    filters = cell(nMembers, 1);
     cases = cell(nMembers, 1);
     for idxMember = 1:nMembers
         member = members(idxMember);
         target = "message." + member.name;
+        filters{idxMember} = unnamedNumberFilter(member, unknown);
         if member.isMessage
             body = [
                 "% The occurrences since another member was set are parts of one message."
@@ -403,7 +406,7 @@ function lines = decodeOneof(members, unknown)
                 target + " = " + member.className + ".decode(gatherBytes(bytes, idxStarts(idxParts), idxEnds(idxParts)), nLevels + 1);"
                 ];
         else
-            body = readScalarCode(member, target, "[]", unknown);
+            body = readScalarCode(member, target, "[]");
         end
         cases{idxMember} = ["    case " + member.number; indent(body, 8)];
     end
@@ -420,6 +423,7 @@ function lines = decodeOneof(members, unknown)
             ];
     end
     lines = [
+        vertcat(filters{:})
         selection
         "    switch numbers(idxField)"
         indent(vertcat(cases{:}), 4)
@@ -428,32 +432,49 @@ function lines = decodeOneof(members, unknown)
         ];
 end
 
-function lines = readScalarCode(field, target, current, unknown)
+function statement = readScalarCode(field, target, current)
     %READSCALARCODE  Code that reads a singular field at idxField into TARGET.
     %   CURRENT is the expression of the value that an unusable occurrence
-    %   keeps. A number that a closed enum does not name is kept as unknown
-    %   field instead.
+    %   keeps.
 
     arguments
         field (1,1) struct
         target (1,1) string
         current (1,1) string
+    end
+
+    statement = target + " = readScalar(" + current + ", bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), " ...
+        + typeArguments(field) + ");";
+end
+
+function lines = unnamedNumberFilter(field, unknown)
+    %UNNAMEDNUMBERFILTER  Code that takes unnamed numbers of a singular closed enum out of tagValues.
+    %   The occurrences are moved to the unknown fields before the last one of
+    %   the field, or of its oneof, is selected: an unnamed number must neither
+    %   replace a value nor get lost behind one. Empty for all other fields.
+
+    arguments
+        field (1,1) struct
         unknown (1,1) string
     end
 
-    callArguments = "bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), " + typeArguments(field) + ");";
-    if field.isClosedEnum
-        lines = [
-            "value = readScalar([], " + callArguments
-            "if any(value == " + enumList(field) + ")"
-            "    " + target + " = value;"
-            "else"
-            "    " + unknown + " = [" + unknown + ", bytes(idxTags(idxField):idxEnds(idxField))];"
-            "end"
-            ];
-    else
-        lines = target + " = readScalar(" + current + ", " + callArguments;
+    lines = strings(0, 1);
+    if ~field.isClosedEnum
+        return
     end
+    % No field has the tag value 0, because field numbers start at 1.
+    lines = [
+        "idxItems = find(" + tagValueTest(field) + ");"
+        "if ~isempty(idxItems)"
+        "    % A number that the closed enum does not name is an unknown field."
+        "    items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), ""enum"");"
+        "    idxUnnamed = idxItems(~ismember(items, " + enumList(field) + "));"
+        "    if ~isempty(idxUnnamed)"
+        "        " + unknown + " = [" + unknown + ", gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];"
+        "        tagValues(idxUnnamed) = 0;"
+        "    end"
+        "end"
+        ];
 end
 
 function literal = typeArguments(field)

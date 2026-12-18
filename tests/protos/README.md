@@ -3,7 +3,7 @@
 | File | Content |
 |---|---|
 | `alltypes.proto` | proto3 with every kind of field |
-| `legacy.proto` | proto2: required fields, defaults, groups, closed enums, extensions |
+| `legacy.proto` | proto2: required fields, defaults, groups, closed enums, also in a oneof, extensions |
 | `modern.proto` | edition 2023 with features on file and field level |
 | `wellknown.proto` | well-known types, maps and a service |
 | `edition2024.proto` | edition 2024, which needs protoc 32; its features do not change the encoding |
