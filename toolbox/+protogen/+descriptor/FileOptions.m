@@ -77,6 +77,7 @@ classdef FileOptions
 
             import protogen.runtime.collectUnknown
             import protogen.runtime.gatherBytes
+            import protogen.runtime.readRepeated
             import protogen.runtime.readScalar
             import protogen.runtime.splitFields
 
@@ -98,14 +99,19 @@ classdef FileOptions
             if ~isempty(idxField)
                 message.java_outer_classname = readScalar(message.java_outer_classname, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "string", false);
             end
+            idxItems = find(tagValues == 72);
+            if ~isempty(idxItems)
+                % A number that the closed enum does not name is an unknown field.
+                items = readRepeated(bytes, idxStarts(idxItems), idxEnds(idxItems), wireTypes(idxItems), "enum");
+                idxUnnamed = idxItems(~ismember(items, int32([1 2 3])));
+                if ~isempty(idxUnnamed)
+                    message.unknownFields = [message.unknownFields, gatherBytes(bytes, idxTags(idxUnnamed), idxEnds(idxUnnamed))];
+                    tagValues(idxUnnamed) = 0;
+                end
+            end
             idxField = find(tagValues == 72, 1, "last");
             if ~isempty(idxField)
-                value = readScalar([], bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
-                if any(value == int32([1 2 3]))
-                    message.optimize_for = value;
-                else
-                    message.unknownFields = [message.unknownFields, bytes(idxTags(idxField):idxEnds(idxField))];
-                end
+                message.optimize_for = readScalar(message.optimize_for, bytes, idxStarts(idxField), idxEnds(idxField), wireTypes(idxField), "enum");
             end
             idxField = find(tagValues == 80, 1, "last");
             if ~isempty(idxField)

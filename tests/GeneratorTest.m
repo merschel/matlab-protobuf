@@ -588,6 +588,78 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(restored.extra.value, int32(9));
         end
 
+        function unnamedNumberDoesNotHideClosedEnum(testCase)
+            % LEVEL_LOW is 1; the closed enum does not name 98 and 99. protoc
+            % reads the same from these bytes: the last named number counts,
+            % wherever the others stand, and all the others are unknown.
+            required = uint8([10 1 97]);
+            low = uint8([24 1]);
+            high = uint8([24 2]);
+            unnamed = uint8([24 99]);
+            other = uint8([24 98]);
+            decode = @demo.legacy.Legacy.decode;
+
+            before = decode([required, unnamed, low]);
+            behind = decode([required, low, unnamed]);
+            among = decode([required, unnamed, low, other, high, unnamed]);
+            alone = decode([required, other, unnamed]);
+
+            testCase.verifyEqual(before.level, int32(1));
+            testCase.verifyEqual(before.unknownFields, unnamed);
+            testCase.verifyEqual(behind, before);
+            testCase.verifyEqual(among.level, int32(2));
+            testCase.verifyEqual(among.unknownFields, [unnamed, other, unnamed]);
+            testCase.verifyEmpty(alone.level);
+            testCase.verifyEqual(alone.unknownFields, [other, unnamed]);
+        end
+
+        function unnamedNumberDoesNotSelectOneofMember(testCase)
+            % A number that the closed enum does not name is an unknown field,
+            % so it leaves the oneof as it is. protoc reads the same.
+            required = uint8([10 1 97]);
+            text = uint8([82 1 120]);
+            low = uint8([88 1]);
+            unnamed = uint8([88 99]);
+            decode = @demo.legacy.Legacy.decode;
+
+            for bytes = {[text, unnamed], [unnamed, text], [low, unnamed, text]}
+                message = decode([required, bytes{1}]);
+                testCase.verifyEqual(message.text, "x");
+                testCase.verifyEmpty(message.picked);
+                testCase.verifyEqual(message.unknownFields, unnamed);
+            end
+            for bytes = {[low, unnamed], [unnamed, low], [text, low, unnamed]}
+                message = decode([required, bytes{1}]);
+                testCase.verifyEqual(message.picked, int32(1));
+                testCase.verifyEmpty(message.text);
+                testCase.verifyEqual(message.unknownFields, unnamed);
+            end
+
+            % Between two parts of a message, it does not separate them, but a
+            % named number does.
+            first = uint8([10 2 8 5]);
+            second = uint8([10 2 16 6]);
+            merged = demo.legacy.Selection.decode([first, uint8([16 99]), second]);
+            replaced = demo.legacy.Selection.decode([first, uint8([16 1]), second]);
+            testCase.verifyEqual(merged.part.first, int32(5));
+            testCase.verifyEqual(merged.part.second, int32(6));
+            testCase.verifyEqual(merged.unknownFields, uint8([16 99]));
+            testCase.verifyEmpty(replaced.part.first);
+            testCase.verifyEqual(replaced.part.second, int32(6));
+        end
+
+        function fieldSetBesideUnnamedNumberSurvives(testCase)
+            % A message of a newer schema is read, changed and written again.
+            % encode writes the unknown fields last, behind the new value.
+            received = demo.legacy.Legacy.decode(uint8([10 1 97, 24 99, 88 99]));
+            received.level = int32(1);
+            received.text = "hello";
+
+            message = demo.legacy.Legacy.decode(demo.legacy.Legacy.encode(received));
+
+            testCase.verifyEqual(message, received);
+        end
+
         function editionFeaturesDecidePresenceAndEncoding(testCase)
             fresh = demo.modern.Modern.new();
             message = demo.modern.Modern.decode(testCase.referenceBytes("modern"));

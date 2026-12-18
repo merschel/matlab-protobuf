@@ -37,6 +37,19 @@ extend Legacy {
   optional string note = 100;
 }
 
+// A oneof of a message, which may arrive in several parts, and a closed enum.
+message Selection {
+  oneof choice {
+    Part part = 1;
+    Level level = 2;
+  }
+
+  message Part {
+    optional int32 first = 1;
+    optional int32 second = 2;
+  }
+}
+
 // The same message with more values and fields, to produce data that
 // Legacy does not know.
 enum NewerLevel {
