@@ -185,7 +185,10 @@ e.g. `1.0.0` without a leading `v`, and push the tag. `.github/workflows/release
 tag, version and changelog, runs `buildtool check test package` and creates the release of
 GitHub with the toolbox file and the notes from the changelog. File Exchange is connected to the
 repository through GitHub Releases and takes every release from there: it offers the attached
-toolbox file and wants the release to carry the version of that file. `CITATION.cff` names no
+toolbox file and wants the release to carry the version of that file. Its page shows the summary
+and the description of that file. Tags that were added on the page were gone after every release
+whose file named none, so `buildfile.m` sets the tags of the file (`Tags`, since R2026b); change
+them there, not on the page. `CITATION.cff` names no
 version, so that it needs no change for a release. `buildtool package` builds the file from a
 copy of `toolbox` plus `LICENSE` and `THIRD_PARTY_NOTICES.txt`; the identifier in `buildfile.m`
 names the toolbox for the Add-On Manager and must never change. A patch version fixes, a minor
