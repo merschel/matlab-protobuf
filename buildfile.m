@@ -42,6 +42,9 @@ function packageToolbox(context)
     %   The identifier names the toolbox for the Add-On Manager of MATLAB: a
     %   newer file with the same identifier replaces the installed one. It
     %   must never change.
+    %
+    %   File Exchange shows the summary and the description of the file of
+    %   the latest release. The file names the tags of the toolbox as well.
 
     arguments
         context (1,1) matlab.buildtool.TaskContext
@@ -69,12 +72,21 @@ function packageToolbox(context)
     options.ToolboxName = "Protocol Buffers for MATLAB";
     options.ToolboxVersion = number;
     options.AuthorName = "merschel";
-    options.Summary = "Code generator and runtime for Protocol Buffers in plain MATLAB code";
+    % The short name is in the summary, because the search of File Exchange
+    % does not find the toolbox under "protobuf" otherwise.
+    options.Summary = "Code generator and runtime for Protocol Buffers (protobuf) in plain MATLAB code";
     options.Description = "Turns .proto files into MATLAB classes that read and write the binary encoding " ...
         + "and the JSON mapping of Protocol Buffers: proto2, proto3 and the editions 2023, 2024 and 2026. " ...
         + "A message is a plain struct. " ...
         + "The generated code needs base MATLAB only, no Java, Python, MEX files or toolboxes. " ...
         + "Generating code needs protoc, the protocol buffer compiler, which is not part of this toolbox.";
+    % A toolbox file names its tags since R2026b. With every release whose
+    % file named none, File Exchange lost the tags that were added on its page.
+    % "code generation" is not among them: there it stands for C code that is
+    % generated from MATLAB or Simulink.
+    if isprop(options, "Tags")
+        options.Tags = ["protobuf", "protocol buffers", "proto3", "protoc", "serialization", "json"];
+    end
     options.MinimumMatlabRelease = "R2022b";
     options.ToolboxMatlabPath = stagingFolder;
     options.OutputFile = fullfile(releaseFolder, "protocol-buffers-for-matlab-" + number + ".mltbx");
