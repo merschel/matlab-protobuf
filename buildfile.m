@@ -72,8 +72,8 @@ function packageToolbox(context)
     options.ToolboxName = "Protocol Buffers for MATLAB";
     options.ToolboxVersion = number;
     options.AuthorName = "merschel";
-    % The short name is in the summary, because the search of File Exchange
-    % does not find the toolbox under "protobuf" otherwise.
+    % The short name is in the summary, so that the search of File Exchange
+    % finds the toolbox under "protobuf" even without its tags.
     options.Summary = "Code generator and runtime for Protocol Buffers (protobuf) in plain MATLAB code";
     options.Description = "Turns .proto files into MATLAB classes that read and write the binary encoding " ...
         + "and the JSON mapping of Protocol Buffers: proto2, proto3 and the editions 2023, 2024 and 2026. " ...
@@ -82,10 +82,14 @@ function packageToolbox(context)
         + "Generating code needs protoc, the protocol buffer compiler, which is not part of this toolbox.";
     % A toolbox file names its tags since R2026b. With every release whose
     % file named none, File Exchange lost the tags that were added on its page.
-    % "code generation" is not among them: there it stands for C code that is
-    % generated from MATLAB or Simulink.
+    % The list names all that the toolbox supports, and nothing else, e.g. not
+    % gRPC. "code generation" is missing on purpose: on File Exchange it stands
+    % for C code that is generated from MATLAB or Simulink.
     if isprop(options, "Tags")
-        options.Tags = ["protobuf", "protocol buffers", "proto3", "protoc", "serialization", "json"];
+        options.Tags = [ ...
+            "protobuf", "protocol buffers", "proto2", "proto3", "protobuf editions", "protoc", ...
+            "code generator", "serialization", "deserialization", "binary format", "json", ...
+            "data exchange", "interoperability"];
     end
     options.MinimumMatlabRelease = "R2022b";
     options.ToolboxMatlabPath = stagingFolder;
