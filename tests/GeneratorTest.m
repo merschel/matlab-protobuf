@@ -1624,6 +1624,27 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function folderThatProtocWouldSplitIsNamed(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            splitFolder = fullfile(folder, "a" + pathsep + "b");
+            other = fullfile(folder, "other");
+            mkdir(splitFolder);
+            mkdir(other);
+            protoFile = fullfile(splitFolder, "probe.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.split;"; "message Probe { int32 a = 1; }"], protoFile);
+            generate = @(varargin) protogen.generate(protoFile, varargin{:}, OutputFolder=fullfile(folder, "out"), ...
+                Protoc=testCase.Protoc);
+
+            testCase.verifyError(@() generate(), "protogen:generate:invalidFolder");
+            testCase.verifyError(@() generate(ProtoPath=[folder, splitFolder]), "protogen:generate:invalidFolder");
+            testCase.verifySubstring(testCase.errorMessage(@() generate()), splitFolder);
+            % The message names this way out. A list of folders in one text
+            % is no folder and still works.
+            testCase.verifyTrue(any(endsWith(generate(ProtoPath=folder), "Probe.m")));
+            testCase.verifyTrue(any(endsWith(generate(ProtoPath=other + pathsep + folder), "Probe.m")));
+        end
+
         function errorLeavesNoPartialOutput(testCase)
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The field delimited of Modern refers to a type that the set does

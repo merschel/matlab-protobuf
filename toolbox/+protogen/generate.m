@@ -233,6 +233,16 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
         end
         protoPath = unique(folders, "stable");
     end
+    % protoc splits a list of folders like the search path of the system: at a
+    % colon, on Windows at a semicolon. Text that is such a list may pass, but
+    % the name of one folder must not be torn apart.
+    isSplit = contains(protoPath, pathsep) & isfolder(protoPath);
+    if any(isSplit)
+        error("protogen:generate:invalidFolder", ...
+            "The folder %s cannot be passed to protoc, which takes ""%s"" for the end of a folder name. " ...
+            + "Rename the folder, or name a folder above it with the option ProtoPath.", ...
+            protoPath(find(isSplit, 1)), pathsep);
+    end
 
     protoc = findProtoc(protoc);
     descriptorFile = string(tempname) + ".binpb";
