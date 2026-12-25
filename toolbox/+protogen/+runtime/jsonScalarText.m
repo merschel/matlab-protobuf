@@ -10,7 +10,8 @@ function texts = jsonScalarText(elements, type, className, typeName)
     %     floats           numbers that read back unchanged, -0 as -0.0;
     %                      "NaN", "Infinity" and "-Infinity" as strings
     %     bool             true or false
-    %     string           string
+    %     string           string; a missing one throws
+    %                      protobuf:message:invalidValue
     %     bytes            base64 string; ELEMENTS is a uint8 array (one value)
     %                      or a cell array of them
     %     enum             name of the value, looked up in the enum class
@@ -32,11 +33,13 @@ function texts = jsonScalarText(elements, type, className, typeName)
     end
 
     import protogen.runtime.enumJsonNames
+    import protogen.runtime.rejectMissing
 
     switch type
         case "string"
             % A char array is one text, not one text per character.
             elements = reshape(string(elements), [], 1);
+            rejectMissing(elements);
             texts = strings(numel(elements), 1);
             for idxValue = 1:numel(elements)
                 texts(idxValue) = jsonencode(elements(idxValue));

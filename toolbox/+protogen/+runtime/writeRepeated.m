@@ -8,7 +8,8 @@ function bytes = writeRepeated(tag, elements, type)
     %
     %   For the TYPE "string", ELEMENTS is a string array or a cell array of
     %   text; for "bytes", it is a cell array of uint8 arrays, or one uint8
-    %   array for a single element. Numeric types are passed on to
+    %   array for a single element. Text that is missing throws
+    %   protobuf:message:invalidValue. Numeric types are passed on to
     %   writeUnpacked; the generated code calls writePacked or writeUnpacked
     %   for them itself. Empty ELEMENTS, also [], yield no field.
     %
@@ -23,6 +24,7 @@ function bytes = writeRepeated(tag, elements, type)
         type (1,1) string
     end
 
+    import protogen.runtime.rejectMissing
     import protogen.runtime.writeScalar
     import protogen.runtime.writeUnpacked
 
@@ -35,6 +37,8 @@ function bytes = writeRepeated(tag, elements, type)
         return
     end
     if type == "string"
+        % Before cellstr, which turns a missing string into empty text.
+        rejectMissing(elements);
         elements = cellstr(elements);
     elseif ~iscell(elements)
         elements = {elements};

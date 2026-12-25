@@ -787,7 +787,9 @@ function lines = encodeField(field, idxPart)
         elseif field.hasPresence || field.type == "bytes"
             condition = "~isempty(" + source + ")";
         elseif field.type == "string"
-            condition = "~isempty(" + source + ") && any(strlength(" + source + ") > 0)";
+            % isequal takes any value, so that a missing one, an array or a
+            % number reaches writeScalar as well.
+            condition = "~isempty(" + source + ") && ~isequal(" + source + ", """")";
         elseif field.type == "bool"
             condition = "any(" + source + ")";
         elseif field.type == "double" || field.type == "float"

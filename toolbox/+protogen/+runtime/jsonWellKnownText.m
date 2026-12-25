@@ -36,6 +36,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonScalarText
     import protogen.runtime.jsonWellKnownNames
+    import protogen.runtime.rejectMissing
     import protogen.runtime.typeRegistry
 
     isSpecial = true;
@@ -72,6 +73,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
                 text = "{}";
             else
                 mapKeys = keys(map);
+                rejectMissing(mapKeys);
                 mapValues = values(map);
                 members = strings(numel(mapKeys), 1);
                 for idxMember = 1:numel(mapKeys)
@@ -92,6 +94,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         case "FieldMask"
             % Paths are written in lowerCamelCase: user.display_name -> user.displayName.
             snakePaths = string(message.paths(:));
+            rejectMissing(snakePaths);
             paths = regexprep(snakePaths, "_([a-z])", "${upper($1)}");
             % A path must read back as it was, which upper-case letters and
             % underscores that are not followed by a letter do not.
@@ -114,6 +117,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
                 error("protobuf:json:invalidValue", ...
                     "An Any is nested deeper than 200 levels, which fromJson would not read.");
             end
+            rejectMissing(message.type_url);
             typeName = regexprep(string(message.type_url), "^.*/", "");
             registry = typeRegistry();
             if typeName == ""

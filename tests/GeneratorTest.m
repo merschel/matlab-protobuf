@@ -269,6 +269,46 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEmpty(encode(struct("r_bytes", [])));
         end
 
+        function writersRejectMissingText(testCase)
+            % Protocol buffers have no missing text. An empty cell of a table
+            % must not silently become empty text, a field that is left out or
+            % the null of JSON, which fromJson rejects in lists and maps.
+            none = string(missing);
+            cases = {
+                "alltypes.AllTypes", "f_string", none
+                "alltypes.AllTypes", "f_string", missing
+                "alltypes.AllTypes", "f_string", ["" none]
+                "alltypes.AllTypes", "o_string", none
+                "alltypes.AllTypes", "c_string", none
+                "alltypes.AllTypes", "r_string", ["a"; none; "b"]
+                "alltypes.AllTypes", "r_string", {'a', none}
+                "alltypes.AllTypes", "m_counts", dictionary(none, int32(1))
+                "legacy.Legacy", "id", none
+                "wellknown.WellKnown", "names", dictionary(int32(1), none)
+                "wellknown.WellKnown", "string_value", struct("value", none)
+                "wellknown.WellKnown", "value", struct("string_value", none)
+                "wellknown.WellKnown", "struct_value", struct("fields", dictionary(none, struct("bool_value", true)))
+                "wellknown.WellKnown", "field_mask", struct("paths", ["a"; none])
+                "wellknown.WellKnown", "any_item", struct("type_url", none)
+                };
+            for idxCase = 1:size(cases, 1)
+                [className, fieldName, value] = cases{idxCase, :};
+                message = struct();
+                message.(fieldName) = value;
+                for method = ["encode", "toJson"]
+                    testCase.verifyError(@() feval("demo." + className + "." + method, message), ...
+                        "protobuf:message:invalidValue", "Row " + idxCase + ", " + fieldName + ", " + method);
+                end
+            end
+
+            % Empty text and a cleared field are no missing text.
+            for value = {"", '', [], strings(0, 1)}
+                testCase.verifyEmpty(demo.alltypes.AllTypes.encode(struct("f_string", value)));
+                testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("f_string", value)), "{}");
+            end
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_string", ["a"; ""])), "{""rString"":[""a"",""""]}");
+        end
+
         function encodeRejectsMisspelledField(testCase)
             message = struct("f_strnig", "typo");
 

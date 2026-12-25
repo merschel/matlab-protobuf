@@ -166,6 +166,10 @@ and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB 
 64-bit integers keep all their digits, also in JSON, because they are never converted to
 `double`.
 
+Protocol buffers have no missing text. `encode` and `toJson` therefore reject the string
+`missing`, e.g. from an empty cell of a table, with `protobuf:message:invalidValue`. Set such a
+field to `""`, or to `[]` if it has presence, and leave the value out of a list or a map.
+
 A nested type keeps its name of the schema: the message `Outer.Inner` of the package `pkg` is
 the class `pkg.Outer.Inner`. MATLAB has no nested classes, so the class `Inner` lies in a
 namespace that is named like the class `Outer`, in the folder `+pkg/+Outer` next to
