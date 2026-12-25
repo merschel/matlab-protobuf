@@ -30,6 +30,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         level (1,1) double
     end
 
+    import protogen.runtime.isInJsonRange
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMembers
     import protogen.runtime.jsonMessageText
@@ -46,8 +47,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     switch kind
         case "Timestamp"
             seconds = double(message.seconds);
-            % 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z, the range of the JSON form.
-            if seconds < -62135596800 || seconds > 253402300799 || message.nanos < 0 || message.nanos > 999999999
+            if ~isInJsonRange(seconds, kind) || message.nanos < 0 || message.nanos > 999999999
                 error("protobuf:json:invalidValue", "The Timestamp is outside of the years 0001 to 9999.");
             end
             time = datetime(seconds, ConvertFrom="posixtime", TimeZone="UTC", Format="yyyy-MM-dd'T'HH:mm:ss");
@@ -55,7 +55,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         case "Duration"
             seconds = double(message.seconds);
             nanos = double(message.nanos);
-            if abs(seconds) > 315576000000 || abs(nanos) > 999999999 || (seconds * nanos < 0)
+            if ~isInJsonRange(seconds, kind) || abs(nanos) > 999999999 || (seconds * nanos < 0)
                 error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
             end
             signText = "";

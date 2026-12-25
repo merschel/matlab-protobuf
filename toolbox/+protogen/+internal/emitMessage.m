@@ -923,11 +923,9 @@ function literal = numberList(numbers)
         numbers (1,:) double
     end
 
-    if isscalar(numbers)
-        literal = string(numbers);
-    else
-        literal = "[" + join(string(numbers), " ") + "]";
-    end
+    import protogen.internal.bracketed
+
+    literal = bracketed(join(string(numbers), " "), numel(numbers));
 end
 
 function literal = enumList(field)

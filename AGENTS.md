@@ -45,6 +45,7 @@ tests/
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
+  tools/fetch.sh      downloads an archive and checks its checksum, for the scripts here and the CI
   interop/            optional tests against the protobuf libraries of twelve languages
   conformance/        run of the conformance test runner of protobuf, a job of its own in the CI
   schemas/            optional run of the generator over public collections of proto files

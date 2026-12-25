@@ -18,6 +18,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
         isIgnoringUnknown (1,1) logical
     end
 
+    import protogen.runtime.isInJsonRange
     import protogen.runtime.jsonElements
     import protogen.runtime.jsonMessageValue
     import protogen.runtime.jsonScalarValue
@@ -62,9 +63,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
                 end
                 seconds = seconds - offsetSeconds;
             end
-            % 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z, as in jsonWellKnownText:
-            % what is read can be written again.
-            if seconds < -62135596800 || seconds > 253402300799
+            if ~isInJsonRange(seconds, kind)
                 invalid(kind);
             end
             message.seconds = int64(seconds);
@@ -72,8 +71,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
         case "Duration"
             tokens = textTokens(node, kind, "^(-?)([0-9]+)(\.[0-9]{1,9})?s$");
             seconds = jsonScalarValue(tokens(2), "int64", "");
-            % About 10000 years, as in jsonWellKnownText.
-            if seconds > 315576000000
+            if ~isInJsonRange(seconds, kind)
                 invalid(kind);
             end
             nanos = nanosOf(tokens(3));

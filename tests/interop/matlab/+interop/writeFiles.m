@@ -25,6 +25,7 @@ function writeFiles(referenceFolder, outputFolder, runtimeNamespace)
 
     import interop.readManifest
     import interop.readMessage
+    import interop.verdictOf
     import protogen.internal.writeBytes
 
     if ~isfolder(outputFolder)
@@ -38,12 +39,7 @@ function writeFiles(referenceFolder, outputFolder, runtimeNamespace)
         referenceFile = fullfile(referenceFolder, testCase.name + "." + testCase.format);
         target = fullfile(outputFolder, testCase.name);
         if ~testCase.isValid
-            try
-                readMessage(referenceFile, className, testCase.format);
-                verdict = "accept";
-            catch exception
-                verdict = "reject " + exception.identifier;
-            end
+            verdict = verdictOf(referenceFile, className, testCase.format);
             writeBytes(target + ".verdict", unicode2native(char(verdict), "UTF-8"));
             continue
         end

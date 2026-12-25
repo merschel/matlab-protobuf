@@ -14,6 +14,7 @@ function lines = emitEnum(type)
         type (1,1) struct
     end
 
+    import protogen.internal.bracketed
     import protogen.internal.commentText
     import protogen.internal.jsonNamesOf
     import protogen.internal.textLiteral
@@ -22,25 +23,16 @@ function lines = emitEnum(type)
     enumValues = valueOr(type.descriptor, "value", struct.empty(0, 1));
     names = reshape([enumValues.name], [], 1);
     numbers = reshape([enumValues.number], [], 1);
-    nameList = join(textLiteral(names), ", ");
-    numberList = join(string(numbers), ", ");
-    if ~isscalar(names)
-        % Brackets around a single value would be flagged by the Code Analyzer.
-        nameList = "[" + nameList + "]";
-        numberList = "[" + numberList + "]";
-    end
-    numberList = "int32(" + numberList + ")";
+    nValues = numel(names);
+    nameList = bracketed(join(textLiteral(names), ", "), nValues);
+    numberList = "int32(" + bracketed(join(string(numbers), ", "), nValues) + ")";
     jsonNames = jsonNamesOf(enumValues);
     isRenamed = ~ismissing(jsonNames);
     renamedList = "strings(1, 0)";
     jsonNameList = "strings(1, 0)";
     if any(isRenamed)
-        renamedList = join(textLiteral(names(isRenamed)), ", ");
-        jsonNameList = join(textLiteral(jsonNames(isRenamed)), ", ");
-        if nnz(isRenamed) > 1
-            renamedList = "[" + renamedList + "]";
-            jsonNameList = "[" + jsonNameList + "]";
-        end
+        renamedList = bracketed(join(textLiteral(names(isRenamed)), ", "), nnz(isRenamed));
+        jsonNameList = bracketed(join(textLiteral(jsonNames(isRenamed)), ", "), nnz(isRenamed));
     end
     protoName = type.protoName;
 

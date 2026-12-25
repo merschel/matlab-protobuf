@@ -23,25 +23,9 @@ GOOGLEAPIS_COMMIT=8630e245fdf1c06def10bc50bbe77ced58ba537c
 
 # Download an archive and unpack it, if its checksum is the committed one.
 fetch() {
-    local url=$1 name=$2 expected actual
+    local url=$1 name=$2
     mkdir -p "$BUILD/download"
-    expected=$(awk -v name="$name" '$2 == name { print $1 }' "$SCHEMAS/sources-sha256.txt")
-    if [ -z "$expected" ]; then
-        echo "There is no checksum for $name in tests/schemas/sources-sha256.txt." >&2
-        exit 1
-    fi
-    if [ ! -f "$BUILD/download/$name" ]; then
-        curl --fail --silent --show-error --location --output "$BUILD/download/$name" "$url"
-    fi
-    if command -v sha256sum > /dev/null 2>&1; then
-        actual=$(sha256sum < "$BUILD/download/$name" | cut -d ' ' -f 1)
-    else
-        actual=$(shasum -a 256 < "$BUILD/download/$name" | cut -d ' ' -f 1)
-    fi
-    if [ "$actual" != "$expected" ]; then
-        echo "The checksum of $name is $actual, expected was $expected." >&2
-        exit 1
-    fi
+    "$PROJECT/tests/tools/fetch.sh" "$url" "$SCHEMAS/sources-sha256.txt" "$BUILD/download/$name"
     # The archives may hold a .gitmodules that nothing here needs.
     tar -xzf "$BUILD/download/$name" -C "$BUILD" --exclude='.gitmodules'
 }
