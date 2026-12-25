@@ -7,6 +7,9 @@
 # such secret or the run comes from a fork. The variable MLM_LICENSE_TOKEN is
 # only set if there is a token, because the MATLAB actions license MATLAB
 # themselves in a public repository as long as it is not set.
+#
+# All later steps of the job see the variable. The step after the last one that
+# runs MATLAB must therefore empty it, see .github/workflows/ci.yml.
 set -euo pipefail
 
 if [ -n "${TOKEN:-}" ]; then
