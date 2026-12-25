@@ -1622,6 +1622,82 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
         end
 
+        function packageMayBeNamedLikeAVariable(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            % decode and encode have variables of the names items and message
+            % and import the function writeDelimited. MATLAB would take
+            % items.Item.decode for a use of the variable.
+            packages = ["items", "message", "writeDelimited"];
+            for name = packages
+                writelines(["syntax = ""proto3"";"; "package " + name + ";"; "message Item { int32 a = 1; }"; ...
+                    "message Cart { Item first = 1; repeated Item list = 2; map<string, Item> by_name = 3;"; ...
+                    "  oneof choice { Item one = 4; string other = 5; } }"], fullfile(folder, name + ".proto"));
+            end
+            % Another package that uses a type of such a package is affected as well.
+            writelines(["syntax = ""proto3"";"; "package shop;"; "import ""items.proto"";"; ...
+                "message Order { repeated items.Item list = 1; }"; ...
+                "message Note { string text = 1 [json_name = ""feval(""]; }"], fullfile(folder, "shop.proto"));
+            % Every file on its own, because each has a runtime of its own.
+            for name = [packages, "shop"]
+                protogen.generate(fullfile(folder, name + ".proto"), OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            end
+            testCase.applyFixture(PathFixture(outputFolder));
+            bytes = uint8([10 2 8 1, 18 2 8 2, 18 2 8 3, 26 7 10 1 107 18 2 8 4, 34 2 8 5]);
+
+            for name = packages
+                cart = feval(name + ".Cart.decode", bytes);
+                testCase.verifyEqual([cart.first.a, cart.list.a, cart.by_name("k").a, cart.one.a], int32(1:5), name);
+                testCase.verifyEqual(feval(name + ".Cart.encode", cart), bytes, name);
+                testCase.verifyEqual(feval(name + ".Cart.fromJson", feval(name + ".Cart.toJson", cart)), cart, name);
+            end
+            order = shop.Order.decode(uint8([10 2 8 7]));
+            testCase.verifyEqual(order.list.a, int32(7));
+            % Whoever passes on the files that MATLAB names as required must
+            % also get the classes that are called by their name as text.
+            for user = [fullfile("+items", "Cart.m"), fullfile("+shop", "Order.m")]
+                files = string(matlab.codetools.requiredFilesAndProducts(fullfile(outputFolder, user)));
+                testCase.verifyTrue(any(endsWith(files, filesep + "Item.m")), user + " needs Item.m.");
+            end
+            % A schema that only holds the text feval( calls nothing by name.
+            testCase.verifyFalse(contains(fileread(fullfile(outputFolder, "+shop", "Note.m")), ["%#function", "%#ok"]));
+            issues = codeIssues(outputFolder);
+            testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
+        end
+
+        function everyVariableNameCanBeAPackage(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The generator keeps a list of the names that decode and encode
+            % use, see methodCall in emitMessage. This test takes the names
+            % from the generated code, so that it finds one that is missing
+            % in the list: no class of a package with such a name may be
+            % called directly.
+            names = testCase.namesInDecodeAndEncode(fullfile(testCase.OutputFolder, "+demo"));
+            testCase.assertTrue(all(ismember(["items", "idxMembers", "isNamed", "nLevels", "tagValues", "writeGroup"], names)));
+            descriptorFile = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "all.binpb");
+            testCase.writeDescriptorSet(descriptorFile, ["alltypes.proto", "legacy.proto", "maps.proto"]);
+            fileSet = protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile));
+            types = protogen.internal.collectTypes(fileSet.file, "", "");
+            % The types that the files import, e.g. Timestamp, keep their names.
+            classNames = [types.className];
+            idxDemo = find(startsWith(classNames, "demo."));
+            idxMessages = idxDemo([types(idxDemo).kind] == "message");
+
+            for name = names
+                for idxType = idxDemo
+                    types(idxType).className = name + extractAfter(classNames(idxType), "demo");
+                end
+                directCall = "(?<![\w.""])" + name + "\.[\w.]+\.(new|decode|encode)\(";
+                for idxType = idxMessages
+                    lines = protogen.internal.emitMessage(types(idxType), types, "demo.runtime");
+                    testCase.verifyEmpty(regexp(join(lines, newline), directCall, "once"), ...
+                        name + " is missing in the list of methodCall, see " + classNames(idxType) + ".");
+                end
+            end
+        end
+
         function fieldMayBeNamedLikeTheUnknownFields(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
@@ -1996,6 +2072,28 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 names(idxFile) = native2unicode(file(idxFileStarts(idxName):idxFileEnds(idxName)), "UTF-8");
                 contents{idxFile} = file(idxFileStarts(idxContent):idxFileEnds(idxContent));
             end
+        end
+
+        function names = namesInDecodeAndEncode(folder)
+            %NAMESINDECODEANDENCODE  Variables and imported functions of decode and encode in generated classes.
+            %   Returns the names in the classes below FOLDER as string row.
+            listing = dir(fullfile(folder, "**", "*.m"));
+            listing = listing(~contains({listing.folder}, "+runtime"));
+            code = strings(numel(listing), 1);
+            for idxFile = 1:numel(listing)
+                text = join(readlines(fullfile(listing(idxFile).folder, listing(idxFile).name)), newline);
+                sections = split(text, "        function ");
+                code(idxFile) = join([""; sections(startsWith(sections, ["message = decode(", "bytes = encode("]))], newline);
+            end
+            code = join(code, newline);
+            % What is assigned, also an element or a field of it; the variable
+            % of a loop; what is imported; an input in the arguments block.
+            names = regexp(code, "^ *(?:for )?(\w+)(?:[\.\(\{][^=\n]*)? = |^ *import [\w.]+\.(\w+)$|^ *(\w+) \([1:],[1:]\) ", ...
+                "tokens", "lineanchors");
+            % [numbers, wireTypes] = splitFields(bytes) sets several variables.
+            several = regexp(code, "^ *\[([\w, ]+)\] = ", "tokens", "lineanchors");
+            names = unique([[names{:}], split(join([several{:}], ", "), ", ")']);
+            names = names(names ~= "");
         end
 
         function names = generatedNames(folder)

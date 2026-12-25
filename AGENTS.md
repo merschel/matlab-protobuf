@@ -127,6 +127,13 @@ field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionar
 that is `[]`, and `withDefaults` (`fillDefaults`) puts it into all scalar fields that are `[]`. This form of a message is final: a new feature must not change
 what a field holds, only add to it.
 
+A package may be named like a variable or an imported function of `decode` and `encode`, e.g.
+`items`. MATLAB would then take `items.Item.decode(...)` for a use of the variable, so `methodCall`
+in `emitMessage` writes `feval("items.Item.decode", ...)` for these names. A new variable in the
+code of these two methods must be added to the list there. The class then also holds a line
+`%#function items.Item` for every class that it calls this way, else
+`matlab.codetools.requiredFilesAndProducts` would not find them.
+
 A schema may hold any text (`json_name`, default values, file names). The emitters write such
 text only through `textLiteral` (string literal) or `commentText` (comment), never with
 `"""" + text + """"`, else a quote or a line break in the schema becomes code.
