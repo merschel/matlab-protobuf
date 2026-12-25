@@ -221,7 +221,7 @@ Not supported:
 
 - gRPC or any other transport for services
 - access to proto2 extensions by name (they survive as unknown fields); this is not planned for
-  version 1.0
+  version 1.x
 - bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
   the message is read, because a MATLAB string cannot keep them; proto3 and editions files
   reject such a message, as their specification demands

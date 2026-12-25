@@ -15,9 +15,9 @@ function plugin(requestFile, responseFile)
     %   The response holds what protogen.generate writes for the same files:
     %   the classes of all files of the request, including the imported ones,
     %   and the runtime functions. The files that protoc was given
-    %   (file_to_generate) are the named files of protogen.generate. The registry of the runtime lists the types
-    %   of one request, so all proto files of a project belong into one call
-    %   of protoc.
+    %   (file_to_generate) are the named files of protogen.generate. The
+    %   registry of the runtime lists the types of one request, so all proto
+    %   files of a project belong into one call of protoc.
     %
     %   The parameter of the request, given as --matlab_opt=PARAMETER or in
     %   front of the folder as --matlab_out=PARAMETER:FOLDER, is a

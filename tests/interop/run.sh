@@ -12,8 +12,9 @@
 #
 # Languages: python typescript javascript java kotlin cpp swift julia go rust csharp php.
 # Everything is built below build/interop, including the caches of the package
-# managers; nothing is installed into the home folder. The lock files next to
-# the sources pin the versions of the libraries. See README.md.
+# managers; only Julia installs its packages into the home folder, in ~/.julia.
+# The lock files next to the sources pin the versions of the libraries. See
+# README.md.
 #
 # If a language cannot be set up or run, the others still run, and the script
 # ends with the exit status 1. A FAIL in the results does not change the status.
@@ -247,7 +248,7 @@ run_languages() {
 }
 
 main() {
-    [ $# -gt 0 ] || { sed -n '2,19p' "$0"; exit 1; }
+    [ $# -gt 0 ] || { sed -n '2,20p' "$0"; exit 1; }
     local status=0
     case $1 in
         reference) python3 "$INTEROP/build_reference.py" "$PROTOC" "$BUILD/reference" ;;

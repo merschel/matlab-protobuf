@@ -4,8 +4,9 @@
 //   php interop.php encode REFERENCE_FOLDER OUTPUT_FOLDER
 //   php interop.php check  REFERENCE_FOLDER MATLAB_FOLDER OUTPUT_FOLDER
 //
-// protoc writes the generated classes into gen/ (see ../run.sh); the files
-// that protoc cannot translate for PHP are listed in METADATA as missing.
+// protoc writes the generated classes into gen/ (see ../run.sh). The types of
+// a file that protoc cannot translate for PHP have no class; their cases count
+// as skipped.
 // See tests/interop/README.md for the contract that all languages follow.
 //
 // Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause

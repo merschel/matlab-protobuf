@@ -2,10 +2,10 @@ function lines = emitMessage(type, types, runtimeNamespace)
     %EMITMESSAGE  MATLAB source code of the class for a proto message.
     %
     %   lines = emitMessage(type, types, runtimeNamespace) returns the lines of
-    %   a class with the static methods new, decode, encode, toJson, fromJson
-    %   and schema. A message is a struct with one field per field of the proto
-    %   message; the class only holds the functions that create, read and write
-    %   it.
+    %   a class with the static methods new, decode, encode, toJson, fromJson,
+    %   withDefaults, get and schema. A message is a struct with one field per
+    %   field of the proto message; the class only holds the functions that
+    %   create, read and write it.
     %
     %   TYPE is an element of TYPES, the list of collectTypes.
     %   RUNTIMENAMESPACE is the namespace of the runtime functions that the
