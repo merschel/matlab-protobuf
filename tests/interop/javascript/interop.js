@@ -7,6 +7,8 @@
 // environment variable PROTO_PATH lists the folders, separated by ":". It
 // has no JSON mapping of protocol buffers, so this program writes no JSON.
 // See tests/interop/README.md for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import protobuf from "protobufjs";

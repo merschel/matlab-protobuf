@@ -23,6 +23,8 @@ MATLAB's files are only decoded, which makes protoc an independent referee.
 
 The result is build/interop/results/matlab-<language>.tsv with the columns
 language, direction, format, case, status, detail.
+
+Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 """
 
 import pathlib

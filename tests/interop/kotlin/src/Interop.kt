@@ -4,6 +4,8 @@
 //   interop check  REFERENCE_FOLDER MATLAB_FOLDER OUTPUT_FOLDER
 //
 // See tests/interop/README.md for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 import com.google.protobuf.Descriptors.Descriptor
 import com.google.protobuf.Descriptors.FileDescriptor
 import com.google.protobuf.ExtensionRegistry

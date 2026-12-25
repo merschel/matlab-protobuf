@@ -6,6 +6,8 @@
 # ProtoBuf.jl generates its code with its own parser (see ../run.sh). It has
 # no JSON mapping of protocol buffers, does not read editions and drops unknown
 # fields. See tests/interop/README.md for the contract that all languages follow.
+#
+# Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 using ProtoBuf
 
 include(joinpath(@__DIR__, "gen", "demo", "demo.jl"))

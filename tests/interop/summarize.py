@@ -11,6 +11,8 @@ MATLAB writes and the language reads) and by interop.checkLanguage
 2. every FAIL and ERROR with its detail;
 3. the acceptance (A) or rejection (r) of every input that may be invalid,
    for MATLAB and every language, with the cases where MATLAB stands alone.
+
+Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 """
 
 import collections
@@ -48,31 +50,31 @@ def main():
                     if "matlab=" in detail:
                         entry["matlab"] = detail.split("matlab=")[1].split()[0]
                     continue
-                kind = "JSON" if form == "json" else "binär"
+                kind = "JSON" if form == "json" else "binary"
                 key = (direction, kind)
                 counts.setdefault(key, collections.Counter())[status] += 1
                 if status in ("FAIL", "ERROR"):
                     failures.append((direction, form, case, status, detail))
 
-    print("| Richtung | Format | PASS | FAIL | SKIP | ERROR |")
+    print("| Direction | Format | PASS | FAIL | SKIP | ERROR |")
     print("|---|---|---:|---:|---:|---:|")
     for (direction, kind), counter in counts.items():
         print(f"| {direction} | {kind} | {counter['PASS']} | {counter['FAIL']} | {counter['SKIP']} | {counter['ERROR']} |")
 
-    print("\n| Richtung | Format | Fall | Status | Detail |")
+    print("\n| Direction | Format | Case | Status | Detail |")
     print("|---|---|---|---|---|")
     for direction, form, case, status, detail in failures:
         print(f"| {direction} | {form} | `{case}` | {status} | {detail[:160].replace('|', '/')} |")
 
     languages = [language for language in ORDER if any(language in entry for entry in verdicts.values())]
-    print("\n| Fall | MATLAB | " + " | ".join(languages) + " | MATLAB allein |")
+    print("\n| Case | MATLAB | " + " | ".join(languages) + " | MATLAB alone |")
     print("|---|:-:|" + ":-:|" * len(languages) + ":-:|")
     short = {"accept": "A", "reject": "r", "-": "–"}
     for case, entry in verdicts.items():
         matlab = short.get(entry.get("matlab", "-"), "?")
         marks = [short.get(entry.get(language, "-"), "?") for language in languages]
         others = [mark for mark in marks if mark != "–"]
-        alone = "**ja**" if others and all(mark != matlab for mark in others) else ""
+        alone = "**yes**" if others and all(mark != matlab for mark in others) else ""
         print(f"| `{case}` | {matlab} | " + " | ".join(marks) + f" | {alone} |")
 
 

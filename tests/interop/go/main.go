@@ -6,6 +6,8 @@
 //
 // The generated packages register their types; messages are found by their
 // full name. See tests/interop/README.md for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 package main
 
 import (

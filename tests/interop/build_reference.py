@@ -15,6 +15,8 @@ that reads the bytes of the other side once more, or "-".
 Usage (only the standard library of Python and protoc are needed):
 
     python3 tests/interop/build_reference.py [PROTOC] [OUTPUT_FOLDER]
+
+Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 """
 
 import pathlib

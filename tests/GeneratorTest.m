@@ -15,6 +15,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
     %
     %   All comparisons are exact, because both encodings are lossless.
 
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+
     properties (TestParameter)
         % Reference message: name of its files and its generated class.
         Reference = struct( ...
@@ -1302,13 +1304,18 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % come from anywhere; its default must not become code as it is.
             % Field 1 of Modern is an int32, field 9 an enum.
             for idxField = [1 9]
-                descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) setDefault(fileSet, idxField));
+                descriptorFile = testCase.editedDescriptorSet(folder, ...
+                    @(fileSet) setDefault(fileSet, idxField, "1); disp(""x""); ("));
                 testCase.verifyError(@() generate(descriptorFile), "protogen:generate:invalidDefault");
             end
+            % An Arabic-Indic digit is no digit of an integer.
+            descriptorFile = testCase.editedDescriptorSet(folder, ...
+                @(fileSet) setDefault(fileSet, 1, string(char(0x0661))));
+            testCase.verifyError(@() generate(descriptorFile), "protogen:generate:invalidDefault");
             testCase.verifyFalse(isfolder(fullfile(folder, "out")));
 
-            function fileSet = setDefault(fileSet, idxField)
-                fileSet.file(end).message_type(1).field(idxField).default_value = "1); disp(""x""); (";
+            function fileSet = setDefault(fileSet, idxField, defaultValue)
+                fileSet.file(end).message_type(1).field(idxField).default_value = defaultValue;
             end
         end
 

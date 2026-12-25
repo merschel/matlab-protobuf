@@ -13,6 +13,8 @@ edition 2026, i.e. be version 36.0 or newer, and the package must match it):
 The environment variable PROTOC names a protoc that is not on the path.
 
 Run it again whenever a file in tests/protos changes, and commit the result.
+
+Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 """
 
 import importlib

@@ -7,6 +7,8 @@
 // protoc writes the generated classes into gen/ (see ../run.sh); the files
 // that protoc cannot translate for PHP are listed in METADATA as missing.
 // See tests/interop/README.md for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 
 require __DIR__ . '/vendor/autoload.php';
 

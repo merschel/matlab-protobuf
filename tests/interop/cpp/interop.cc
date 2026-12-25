@@ -6,6 +6,8 @@
 // The generated code of all schemas is linked in; messages are found by
 // their full name in the generated descriptor pool. See tests/interop/README.md
 // for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 #include <google/protobuf/descriptor.h>
 #include <google/protobuf/dynamic_message.h>
 #include <google/protobuf/io/coded_stream.h>

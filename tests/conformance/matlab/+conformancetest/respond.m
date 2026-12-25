@@ -90,7 +90,7 @@ function response = answer(response, request, registry)
                 IgnoreUnknownFields=request.test_category == categoryIgnoreUnknown);
         end
     catch exception
-        if isRuntimeError(exception)
+        if isUnexpected(exception)
             rethrow(exception);
         end
         response.parse_error = describe(exception);
@@ -104,15 +104,15 @@ function response = answer(response, request, registry)
             response.json_payload = feval(className + ".toJson", message);
         end
     catch exception
-        if isRuntimeError(exception)
+        if isUnexpected(exception)
             rethrow(exception);
         end
         response.serialize_error = describe(exception);
     end
 end
 
-function isRuntime = isRuntimeError(exception)
-    %ISRUNTIMEERROR  True for an error that is not the answer of the runtime to its input.
+function isUnexpectedError = isUnexpected(exception)
+    %ISUNEXPECTED  True for an error that is not the answer of the runtime to its input.
     %   The runtime rejects input with the identifiers protobuf:wire,
     %   protobuf:json, protobuf:message and protobuf:enum. Any other error,
     %   also protobuf:runtime:unknownType, is a bug.
@@ -121,7 +121,8 @@ function isRuntime = isRuntimeError(exception)
         exception (1,1) MException
     end
 
-    isRuntime = ~startsWith(exception.identifier, "protobuf:") || startsWith(exception.identifier, "protobuf:runtime:");
+    isUnexpectedError = ~startsWith(exception.identifier, "protobuf:") ...
+        || startsWith(exception.identifier, "protobuf:runtime:");
 end
 
 function text = describe(exception)

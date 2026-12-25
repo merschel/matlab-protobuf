@@ -38,7 +38,7 @@ function problem = checkInput(className, encoded, isIgnoringUnknown)
             message = feval(className + ".fromJson", string(encoded), IgnoreUnknownFields=isIgnoringUnknown);
         end
     catch exception
-        if isBug(exception)
+        if isUnexpected(exception)
             problem = "The input is not rejected with an error of the runtime: " + describe(exception);
         end
         return
@@ -62,7 +62,7 @@ function problem = checkInput(className, encoded, isIgnoringUnknown)
     try
         text = feval(className + ".toJson", message);
     catch exception
-        if isBug(exception) || ~isBinary
+        if isUnexpected(exception) || ~isBinary
             problem = "The message that was read cannot be written as JSON: " + describe(exception);
         end
         return
@@ -78,14 +78,15 @@ function problem = checkInput(className, encoded, isIgnoringUnknown)
     end
 end
 
-function isRuntime = isBug(exception)
-    %ISBUG  True for an error that is not the answer of the runtime to its input.
+function isUnexpectedError = isUnexpected(exception)
+    %ISUNEXPECTED  True for an error that is not the answer of the runtime to its input.
 
     arguments
         exception (1,1) MException
     end
 
-    isRuntime = ~startsWith(exception.identifier, "protobuf:") || startsWith(exception.identifier, "protobuf:runtime:");
+    isUnexpectedError = ~startsWith(exception.identifier, "protobuf:") ...
+        || startsWith(exception.identifier, "protobuf:runtime:");
 end
 
 function text = describe(exception)

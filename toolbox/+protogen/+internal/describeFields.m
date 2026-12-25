@@ -329,7 +329,7 @@ function expression = schemaDefaultOf(field, fieldClass, defaultText, declaredNa
         otherwise
             if ~isGiven
                 defaultText = "0";
-            elseif isempty(regexp(defaultText, "^-?\d+$", "once"))
+            elseif isempty(regexp(defaultText, "^-?[0-9]+$", "once"))
                 error("protogen:generate:invalidDefault", ...
                     "The default %s of the field %s of %s is no integer.", defaultText, field.protoName, messageName);
             end
