@@ -85,6 +85,9 @@ function nFailures = checkLanguage(referenceFolder, languageFolder, language, re
         end
         if isfile(written + ".json")
             caseRows = [caseRows; compareFile(written + ".json", className, "json", expected, true, "json")]; %#ok<AGROW> at most four lines per case
+        elseif isfile(written + ".json.error")
+            caseRows = [caseRows; line("json", "SKIP", language + " cannot write JSON: " ...
+                + strip(string(fileread(written + ".json.error"))))]; %#ok<AGROW> at most four lines per case
         end
         if isempty(caseRows)
             caseRows = line("all", "SKIP", language + " wrote nothing");

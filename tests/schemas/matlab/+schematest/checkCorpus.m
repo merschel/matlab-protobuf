@@ -16,7 +16,8 @@ function result = checkCorpus(corpus, protoPath, protoFiles, outputFolder, proto
     %   3. The Code Analyzer checks the generated code with the rules of the
     %      project, which apply to folders below the project folder. The
     %      naming rules are left out, because the names come from the schema.
-    %   4. Every generated class is tried, see tryClass.
+    %   4. Every generated class is tried, see tryClass. This needs the
+    %      functions fuzz.* in the folder tests on the path.
     %
     %   RESULT is a struct with the fields
     %     corpus      name of the collection
@@ -105,10 +106,7 @@ function emptyFolder(folder)
 end
 
 function problems = tryClass(className)
-    %TRYCLASS  Call every static method of a generated class once.
-    %   A message is created, encoded, decoded and written and read as JSON;
-    %   an enum lists its values, a service its methods. A message with
-    %   required fields cannot be encoded when it is new, which is no problem.
+    %TRYCLASS  Call every static method of a generated class.
 
     arguments
         className (1,1) string
@@ -118,23 +116,9 @@ function problems = tryClass(className)
     try
         names = string(methods(className));
         if ismember("decode", names)
-            message = feval(className + ".new");
-            feval(className + ".schema");
-            feval(className + ".fromJson", feval(className + ".toJson", message));
-            try
-                written = feval(className + ".encode", message);
-            catch exception
-                if string(exception.identifier) ~= "protobuf:message:missingRequired"
-                    rethrow(exception);
-                end
-                return
-            end
-            decoded = feval(className + ".decode", written);
-            if ~isequal(feval(className + ".encode", decoded), written)
-                error("schematest:checkCorpus:unstable", "The encoding of the new message changes when it is read.");
-            end
+            tryMessage(className);
         elseif ismember("fromName", names)
-            feval(className + ".values");
+            tryEnum(className);
         elseif ismember("rpcs", names)
             feval(className + ".rpcs");
         else
@@ -143,6 +127,69 @@ function problems = tryClass(className)
     catch exception
         problems = problemRow("try class", className, exception);
     end
+end
+
+function tryMessage(className)
+    %TRYMESSAGE  Call every method of a message class, with a new message and with filled ones.
+    %   The new message is read field by field, filled with its defaults,
+    %   written and read. Messages with random fields then pass through the
+    %   binary encoding and JSON; they run the code for embedded messages, maps
+    %   and lists, which an empty message does not reach. A message without one
+    %   of its required fields cannot be encoded, which is no problem.
+
+    arguments
+        className (1,1) string
+    end
+
+    message = feval(className + ".new");
+    info = feval(className + ".schema");
+    for name = reshape(string({info.fields.name}), 1, [])
+        feval(className + ".get", message, name);
+    end
+    feval(className + ".withDefaults", message);
+    % JSON need not give the same message back: a new Value is written as null.
+    feval(className + ".fromJson", feval(className + ".toJson", message));
+    try
+        written = feval(className + ".encode", message);
+        if ~isequal(feval(className + ".encode", feval(className + ".decode", written)), written)
+            error("schematest:checkCorpus:unstable", "The encoding of the new message changes when it is read.");
+        end
+    catch exception
+        if string(exception.identifier) ~= "protobuf:message:missingRequired"
+            rethrow(exception);
+        end
+    end
+
+    % A stream of its own for every class, so that the messages do not depend
+    % on the other classes of the collection.
+    stream = RandStream("mt19937ar", Seed=1);
+    nMessages = 2;
+    for idxMessage = 1:nMessages
+        % The levels end at four, so one that starts at three embeds one level of messages.
+        filled = fuzz.randomMessage(className, stream, 3);
+        problem = fuzz.checkRoundTrip(className, filled);
+        if ~ismember(problem, ["", "invalid"])
+            error("schematest:checkCorpus:roundTrip", "%s", problem);
+        end
+    end
+end
+
+function tryEnum(className)
+    %TRYENUM  Call every method of an enum class; its names and numbers must belong together.
+
+    arguments
+        className (1,1) string
+    end
+
+    declared = feval(className + ".values");
+    names = keys(declared);
+    numbers = feval(className + ".fromName", names);
+    % Several names may share a number; toName then returns one of them.
+    shown = feval(className + ".toName", numbers);
+    if ~isequal(numbers, declared(names)) || ~isequal(feval(className + ".fromName", shown), numbers)
+        error("schematest:checkCorpus:enumNames", "The names and numbers of the enum do not belong together.");
+    end
+    feval(className + ".jsonNames");
 end
 
 function classNames = generatedClasses(outputFolder, runtimeNamespace)

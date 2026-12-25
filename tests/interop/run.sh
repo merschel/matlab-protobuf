@@ -14,6 +14,9 @@
 # Everything is built below build/interop, including the caches of the package
 # managers; nothing is installed into the home folder. The lock files next to
 # the sources pin the versions of the libraries. See README.md.
+#
+# If a language cannot be set up or run, the others still run, and the script
+# ends with the exit status 1. A FAIL in the results does not change the status.
 set -euo pipefail
 
 INTEROP=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -168,7 +171,7 @@ setup_go() {
 setup_rust() {
     enter rust
     export CARGO_HOME="$CACHE/cargo" CARGO_TARGET_DIR="$BUILD/rust/target"
-    PROTO_PATH=$(IFS=:; echo "${PROTO_PATHS[*]}") cargo build --quiet --release --locked
+    PROTOC="$PROTOC" PROTO_PATH=$(IFS=:; echo "${PROTO_PATHS[*]}") cargo build --quiet --release --locked
     run_both rust "$CARGO_TARGET_DIR/release/interop"
 }
 
@@ -213,28 +216,62 @@ run_matlab_check() {
     matlab -batch "$statement"
 }
 
+# A misspelled name must not pass for a language that failed.
+require_languages() {
+    local language
+    for language in "$@"; do
+        case " ${LANGUAGES[*]} " in
+            *" $language "*) ;;
+            *)
+                echo "There is no language $language, only: ${LANGUAGES[*]}" >&2
+                exit 1
+                ;;
+        esac
+    done
+}
+
+# Every language runs in a process of its own, so that set -e stops it at the
+# first error without stopping the others. What an earlier run left is removed
+# first: old results of a language that fails now would pass for new ones.
+run_languages() {
+    local language failed=""
+    for language in "$@"; do
+        rm -rf "$BUILD/out/$language" "$BUILD/from-matlab/$language" \
+            "$BUILD/results/matlab-$language.tsv" "$BUILD/results/$language-matlab.tsv"
+        "$0" one "$language" || failed="$failed $language"
+    done
+    if [ -n "$failed" ]; then
+        echo "FAILED to set up or run, see above:$failed" >&2
+        return 1
+    fi
+}
+
 main() {
-    [ $# -gt 0 ] || { sed -n '2,15p' "$0"; exit 1; }
+    [ $# -gt 0 ] || { sed -n '2,19p' "$0"; exit 1; }
+    local status=0
     case $1 in
         reference) python3 "$INTEROP/build_reference.py" "$PROTOC" "$BUILD/reference" ;;
         matlab) run_matlab ;;
-        matlab-check) shift; run_matlab_check "$@" ;;
+        matlab-check)
+            shift
+            require_languages "$@"
+            run_matlab_check "$@"
+            ;;
         all)
             "$0" reference
             "$0" matlab
-            "$0" "${LANGUAGES[@]}"
+            # MATLAB checks the other languages also if one of them failed.
+            "$0" "${LANGUAGES[@]}" || status=1
             "$0" matlab-check "${LANGUAGES[@]}"
+            [ "$status" -eq 0 ] || echo "At least one language FAILED to set up or run, see above." >&2
             ;;
         one) "setup_$2" ;;
         *)
-            # Every language runs in a process of its own, so that set -e
-            # stops it at the first error without stopping the others.
-            local language
-            for language in "$@"; do
-                "$0" one "$language" || echo "$language: FAILED to set up or run, see above"
-            done
+            require_languages "$@"
+            run_languages "$@" || status=1
             ;;
     esac
+    return "$status"
 }
 
 main "$@"

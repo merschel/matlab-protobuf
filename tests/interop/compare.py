@@ -182,6 +182,14 @@ def main():
         if (matlab / f"{name}.error").exists():
             line("all", name, "SKIP", "matlab cannot read the reference")
             continue
+        # A message that MATLAB read but cannot write is a failure of MATLAB. It
+        # then wrote no file of the case at all, see interop.writeFiles.
+        unwritten = [form for form in ("binpb", "json") if (matlab / f"{name}.{form}.error").exists()]
+        for form in unwritten:
+            error = (matlab / f"{name}.{form}.error").read_text(errors="replace")
+            line(form, name, "FAIL", f"matlab cannot write it: {error}")
+        if unwritten:
+            continue
         if language != "protoc" and (own / f"{name}.error").exists():
             error = (own / f"{name}.error").read_text(errors="replace")
             line("all", name, "SKIP", f"{language} cannot read the reference: {error}")

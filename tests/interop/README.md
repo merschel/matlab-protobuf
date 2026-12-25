@@ -76,7 +76,8 @@ interop check  REFERENCE_FOLDER MATLAB_FOLDER OUTPUT_FOLDER
 
 `encode` writes `<case>.binpb`, `<case>.json` and `<case>.reread.binpb` for valid cases,
 `<case>.verdict` (`accept` or `reject ...`) for the others, and `<name>.error` instead of a file
-that the library could not produce. `check` reads MATLAB's `<case>.binpb` and `<case>.json` and
+that the library could not produce (`<name>` is `<case>` for the first of them). A case of a type
+that the language does not know gets no verdict. `check` reads MATLAB's `<case>.binpb` and `<case>.json` and
 writes `<case>.binpb`, `<case>.reread.binpb` and `<case>.json.binpb`.
 
 ## Running
@@ -89,6 +90,10 @@ tests/interop/run.sh matlab-check python ...   # MATLAB reads the files of the l
 python3 tests/interop/compare.py protoc        # protoc as referee
 python3 tests/interop/summarize.py             # tables for the report
 ```
+
+If a language cannot be set up or run, the others still run, and `run.sh` ends with the exit status
+1. The results of an earlier run are removed first, so that its table shows no old numbers. A `FAIL`
+in the tables does not change the exit status, because some libraries are known to differ.
 
 Everything is built below `build/interop` (not committed), including the caches of pip, npm,
 Gradle, SwiftPM, Cargo, Go, NuGet and Composer. Julia uses `~/.julia`. The lock files next to

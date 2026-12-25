@@ -44,7 +44,7 @@ sources() {
 
 run_matlab() {
     local statement
-    statement="addpath('$PROJECT/toolbox', '$SCHEMAS/matlab'); collections = schematest.corpora(); addpath(collections.outputFolder); schematest.run(collections);"
+    statement="addpath('$PROJECT/toolbox', '$PROJECT/tests', '$SCHEMAS/matlab'); collections = schematest.corpora(); addpath(collections.outputFolder); schematest.run(collections);"
     matlab -batch "$statement"
 }
 

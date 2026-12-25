@@ -61,6 +61,12 @@ std::vector<Case> ReadCases(const fs::path& reference) {
   return cases;
 }
 
+// Whether the program has a type. An input of a type that is missing is not
+// rejected but skipped.
+bool Knows(const std::string& type) {
+  return google::protobuf::DescriptorPool::generated_pool()->FindMessageTypeByName(type) != nullptr;
+}
+
 std::unique_ptr<Message> NewMessage(const std::string& type) {
   const auto* descriptor = google::protobuf::DescriptorPool::generated_pool()->FindMessageTypeByName(type);
   if (descriptor == nullptr) throw std::runtime_error("unknown message " + type);
@@ -109,6 +115,7 @@ void Encode(const fs::path& reference, const fs::path& output) {
   for (const Case& c : ReadCases(reference)) {
     std::string data = ReadFile(reference / (c.name + "." + c.format));
     if (!c.valid) {
+      if (!Knows(c.message)) continue;
       std::string verdict = "accept";
       try {
         Parse(c.message, data, c.format);

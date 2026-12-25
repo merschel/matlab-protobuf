@@ -22,12 +22,13 @@ They are not part of `buildtool`, because the files must be downloaded; `run.sh`
    collide between files.
 3. The Code Analyzer checks the generated code with the rules of the project. The naming rules
    are left out, because the names of classes and fields are those of the schema.
-4. Every generated class is tried: a message is created, encoded, decoded and written and read
-   as JSON; an enum lists its values, a service its methods.
+4. Every method of every generated class is called. A new message and two messages with random
+   fields pass through the binary encoding and JSON (see `tests/+fuzz`); the names and numbers of
+   an enum must belong together; a service lists its methods.
 
 ## Result
 
-With `protoc` 37.0, on 2026-12-12:
+With `protoc` 37.0, on 2026-12-25:
 
 | Collection | Proto files | translated | Classes | work | Code Analyzer issues |
 |---|---:|---:|---:|---:|---:|
@@ -60,12 +61,12 @@ tests/schemas/run.sh all
 or step by step: `sources`, `matlab`. Needed are `curl`, `matlab` on the path and the `protoc`
 of the tests in `build/protoc-<version>`. The first step downloads three archives from GitHub,
 14 MB for googleapis, and checks them against `sources-sha256.txt`. The second step takes about
-two minutes and writes the tables above to `build/schemas/summary.md`.
+six minutes and writes the tables above to `build/schemas/summary.md`.
 
 Without `matlab` on the path, run the step `matlab` in an open MATLAB, from the project folder:
 
 ```matlab
-addpath("toolbox", "tests/schemas/matlab");
+addpath("toolbox", "tests", "tests/schemas/matlab");
 collections = schematest.corpora();
 addpath(collections.outputFolder);
 schematest.run(collections);

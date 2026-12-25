@@ -7,4 +7,5 @@ fn main() {
     let files = ["alltypes.proto", "legacy.proto", "wellknown.proto", "presence.proto", "edges.proto"];
     prost_build::Config::new().compile_protos(&files, &folders).unwrap();
     println!("cargo:rerun-if-env-changed=PROTO_PATH");
+    println!("cargo:rerun-if-env-changed=PROTOC");
 }
