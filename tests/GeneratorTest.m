@@ -1007,6 +1007,25 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(fromJson("{""anyItem"": {}}").any_item, google.protobuf.Any.new());
         end
 
+        function membersOfAnyAreChecked(testCase)
+            fromJson = @(members, varargin) demo.wellknown.WellKnown.fromJson("{""anyItem"": {" + members + "}}", varargin{:});
+            type = """@type"": ""type.googleapis.com/google.protobuf.Duration""";
+            other = """@type"": ""type.googleapis.com/google.protobuf.Empty""";
+            value = """value"": ""1s""";
+            expected = fromJson(type + "," + value);
+
+            % A misspelled member must not vanish, as in any other message.
+            withUnknown = type + "," + value + ", ""foo"": 7";
+            testCase.verifyError(@() fromJson(withUnknown), "protobuf:json:unknownField");
+            testCase.verifyEqual(fromJson(withUnknown, IgnoreUnknownFields=true), expected);
+            % Of two members with one name, none is the right one.
+            for members = [type + "," + type + "," + value, type + "," + other + "," + value, ...
+                    type + "," + value + "," + value, type + "," + value + ", ""value"": ""2s"""]
+                testCase.verifyError(@() fromJson(members), "protobuf:json:invalidValue", members);
+                testCase.verifyError(@() fromJson(members, IgnoreUnknownFields=true), "protobuf:json:invalidValue", members);
+            end
+        end
+
         function fieldMaskMustReadBackUnchanged(testCase)
             % fooBar would be written as fooBar and read back as foo_bar.
             message = demo.wellknown.WellKnown.new();

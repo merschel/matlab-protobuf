@@ -144,7 +144,10 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
                 end
                 error("protobuf:json:invalidValue", "The JSON object of an Any has no member ""@type"".");
             end
-            typeUrl = node.values{find(isType, 1)};
+            if nnz(isType) > 1
+                error("protobuf:json:invalidValue", "The JSON object of an Any has the member ""@type"" twice.");
+            end
+            typeUrl = node.values{isType};
             if ~isstring(typeUrl)
                 invalid(kind);
             end
@@ -157,10 +160,17 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             packedClass = registry(typeName);
             if ismember(typeName, jsonWellKnownNames())
                 isValue = node.keys == "value";
-                if ~any(isValue)
-                    invalid(kind);
+                if nnz(isValue) ~= 1
+                    error("protobuf:json:invalidValue", ...
+                        "The JSON object of an Any with the type %s needs one member ""value"".", typeName);
                 end
-                packed = jsonMessageValue(packedClass, node.values{find(isValue, 1)}, isIgnoringUnknown);
+                isOther = ~(isType | isValue);
+                if any(isOther) && ~isIgnoringUnknown
+                    error("protobuf:json:unknownField", ...
+                        "The JSON object of an Any with the type %s has the unknown member ""%s"".", ...
+                        typeName, node.keys(find(isOther, 1)));
+                end
+                packed = jsonMessageValue(packedClass, node.values{isValue}, isIgnoringUnknown);
             else
                 rest = struct("keys", node.keys(~isType), "values", {node.values(~isType)});
                 packed = jsonMessageValue(packedClass, rest, isIgnoringUnknown);
