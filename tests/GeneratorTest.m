@@ -1751,6 +1751,38 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
         end
 
+        function typeMustNotReplaceRuntimeFunction(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            protoFile = fullfile(folder, "outer.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.rt;"; "import ""inner.proto"";"; ...
+                "message Outer { demo.rt.runtime.Inner inner = 1; }"], protoFile);
+            generate = @(varargin) protogen.generate(protoFile, varargin{:}, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            % Windows and macOS hold splitfields.m and splitFields.m as one file.
+            for name = ["splitFields", "splitfields", "typeRegistry"]
+                writeInner(name);
+                testCase.verifyError(@() generate(), "protogen:generate:nameClash", name);
+            end
+            testCase.verifyFalse(isfolder(outputFolder), "Files were written although a name is invalid.");
+
+            % Another namespace for the runtime solves it, and other types
+            % may lie next to the runtime functions.
+            generate(RuntimeNamespace="demo.rt.functions");
+            rmdir(outputFolder, "s");
+            writeInner("Other");
+            generate();
+            testCase.applyFixture(PathFixture(outputFolder));
+            bytes = uint8([10 2 8 1]);
+            testCase.verifyEqual(demo.rt.Outer.encode(demo.rt.Outer.decode(bytes)), bytes);
+
+            function writeInner(name)
+                writelines(["syntax = ""proto3"";"; "package demo.rt.runtime;"; "message Inner { " + name + " a = 1; }"; ...
+                    "message " + name + " { int32 a = 1; }"], fullfile(folder, "inner.proto"));
+            end
+        end
+
         function namesThatNoClassCanHaveAreRejected(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture

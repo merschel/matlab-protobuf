@@ -28,6 +28,8 @@ function validateNames(types, runtimeNamespace)
     %     because MATLAB would then find the type instead of the method.
     %   - The namespace of the runtime functions must not be the one of a
     %     class or lie below it.
+    %   - A class in the namespace of the runtime functions must not have the
+    %     name of one of them, because its file would replace the function.
     %
     %   Throws protogen:generate:invalidName or protogen:generate:nameClash.
 
@@ -104,6 +106,15 @@ function validateNames(types, runtimeNamespace)
             "The namespace of the runtime functions, %s, is the one of the class %s or lies below it. " ...
             + "That namespace holds the types that are nested in the class.", ...
             runtimeNamespace, classes(find(isBelowClass, 1)));
+    end
+    % Case does not count, because it does not on Windows and macOS.
+    listing = dir(fullfile(fileparts(fileparts(mfilename("fullpath"))), "+runtime", "*.m"));
+    runtimeClasses = runtimeNamespace + "." + extractBefore(string({listing.name}), ".m");
+    isRuntimeFunction = ismember(lower(classes), lower(runtimeClasses));
+    if any(isRuntimeFunction)
+        error("protogen:generate:nameClash", ...
+            "The class %s would replace the runtime function of the same name. Choose another namespace for the " ...
+            + "runtime functions with the option RuntimeNamespace.", classes(find(isRuntimeFunction, 1)));
     end
 end
 
