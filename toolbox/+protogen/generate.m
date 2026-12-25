@@ -55,6 +55,9 @@ function writtenFiles = generate(protoFiles, opts)
     %   supported: extensions (they are kept as unknown fields) and transports
     %   for services such as gRPC.
     %
+    %   What protoc reports although it succeeds, e.g. an import that is not
+    %   used, is shown as the warning protogen:protoc:warning.
+    %
     %   The files that protoc ships, e.g. "google/protobuf/descriptor.proto",
     %   can be named without a path.
     %
@@ -246,6 +249,10 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
     [status, output] = system(command);
     if status ~= 0
         error("protogen:protoc:failed", "protoc reported an error:\n%s", output);
+    end
+    output = strip(string(output));
+    if output ~= ""
+        warning("protogen:protoc:warning", "protoc reported:\n%s", output);
     end
     descriptorBytes = readBytes(descriptorFile);
 end

@@ -1567,6 +1567,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function warningsOfProtocAreShown(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            protoFile = fullfile(folder, "unused.proto");
+            generate = @() protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), Protoc=testCase.Protoc);
+            lines = ["syntax = ""proto3"";"; "package demo.unused;"; "import ""google/protobuf/any.proto"";"; "message M {}"];
+
+            writelines(lines, protoFile);
+            written = testCase.verifyWarning(generate, "protogen:protoc:warning");
+            testCase.verifySubstring(lastwarn, "google/protobuf/any.proto is unused");
+            testCase.verifyTrue(all(isfile(written)));
+            writelines(lines([1 2 4]), protoFile);
+            testCase.verifyWarningFree(generate);
+        end
+
         function shellQuoteProtectsArguments(testCase)
             quote = @protogen.internal.shellQuote;
 
