@@ -240,6 +240,11 @@ Not supported:
   generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
   it every file that imports it. Names of real schemas stay far below that; nesting does not
   add up, because every level is a namespace of its own.
+- **Names that no MATLAB class can have.** A message, enum or service cannot be named `ans`,
+  `enumeration`, `events`, `methods` or `properties`, nor like a static method of its own class,
+  e.g. a message `schema` or an enum `values` (the methods are listed under "Compatibility").
+  `protogen.generate` rejects the file with `protogen:generate:invalidName` or
+  `protogen:generate:nameClash`. Case matters: `Events` and `Schema` are fine.
 - **The plugin of `protoc` is experimental.** `protoc --matlab_out` has never been run on
   Windows, and the CI runs the plugin scripts on no system; see "As a plugin of `protoc`".
   `protogen.generate` itself is tested on Linux, Windows and macOS.

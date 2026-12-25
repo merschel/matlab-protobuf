@@ -79,9 +79,11 @@ build/                not committed; may hold build/protoc-<version>/bin/protoc
    that is named like a class (checked with R2022b and the latest release on all systems of
    the CI). `validateNames` then rejects names that MATLAB or the file system cannot hold,
    before anything is written, among them a nested type that is named like a static method of
-   its enclosing class: MATLAB would find the type instead of the method. A new static method
-   of generated classes must be added to the list in `validateNames`. This naming is part of
-   the interface of generated code and must not change.
+   its enclosing class: MATLAB would find the type instead of the method. A type must not be
+   named like a static method of its own class either, because MATLAB would take the method for
+   the constructor, nor like one of the names that MATLAB reserves in a `classdef`, e.g. `events`.
+   A new static method of generated classes must be added to the list in `validateNames`. This
+   naming is part of the interface of generated code and must not change.
 4. `describeFields` turns each field into the facts the emitters need (presence, packing, group
    encoding, closed enum, map, tags, default expression).
 5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string

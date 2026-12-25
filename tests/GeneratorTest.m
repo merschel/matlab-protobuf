@@ -1622,6 +1622,46 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
         end
 
+        function namesThatNoClassCanHaveAreRejected(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            protoFile = fullfile(folder, "names.proto");
+            generate = @() protogen.generate(protoFile, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            kinds = ["message", "enum", "service"];
+            bodies = ["{ int32 a = 1; }", "{ ZERO = 0; }", "{}"];
+            % The methods come from generated classes, so that this test finds
+            % a new one that is missing in the list of validateNames.
+            classes = [?demo.modern.Modern, ?demo.modern.Shape, ?demo.wellknown.Search];
+            for idxKind = 1:numel(kinds)
+                methodList = classes(idxKind).MethodList;
+                isOwn = [methodList.Static] & [methodList.DefiningClass] == classes(idxKind) ...
+                    & ~ismember({methodList.Name}, "empty");
+                ownNames = string({methodList(isOwn).Name});
+                testCase.assertNotEmpty(ownNames);
+                reserved = ["ans", "enumeration", "events", "methods", "properties"];
+                identifiers = "protogen:generate:" + [repmat("nameClash", size(ownNames)), repmat("invalidName", size(reserved))];
+                names = [ownNames, reserved];
+                for idxName = 1:numel(names)
+                    writelines(["syntax = ""proto3"";"; "package demo.names;"; ...
+                        kinds(idxKind) + " " + names(idxName) + " " + bodies(idxKind)], protoFile);
+                    testCase.verifyError(generate, identifiers(idxName), kinds(idxKind) + " " + names(idxName));
+                end
+            end
+            testCase.verifyFalse(isfolder(outputFolder), "Files were written although a name is invalid.");
+
+            % The usual spelling with a capital letter, a method of another
+            % kind of class, and a package with a reserved name are allowed.
+            writelines(["syntax = ""proto3"";"; "package demo.events;"; "message Events { Schema first = 1; values second = 2; }"; ...
+                "message Schema { int32 a = 1; }"; "message values { int32 a = 1; }"; "enum Methods { ZERO = 0; }"], protoFile);
+            generate();
+            testCase.applyFixture(PathFixture(outputFolder));
+            message = demo.events.Events.fromJson("{""first"":{""a"":1},""second"":{""a"":2}}");
+            testCase.verifyEqual(demo.events.Events.encode(message), uint8([10 2 8 1, 18 2 8 2]));
+            testCase.verifyEqual(demo.events.Methods.toName(0), "ZERO");
+        end
+
         function packageMayBeNamedLikeAVariable(testCase)
             import matlab.unittest.fixtures.PathFixture
             import matlab.unittest.fixtures.TemporaryFolderFixture
