@@ -900,6 +900,61 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() toJson(message), "protobuf:json:unknownType");
         end
 
+        function jsonShowsWellKnownTypesLikeEncode(testCase)
+            toJson = @demo.wellknown.WellKnown.toJson;
+            encode = @demo.wellknown.WellKnown.encode;
+            % encode rounds a number to the integer of the field and takes []
+            % as the default value. JSON must show the same message.
+            % posixtime(datetime("now")) is no whole number, for example.
+            written = {
+                "time", struct("seconds", 1700000000.7), """2023-11-14T22:13:21Z"""
+                "time", struct("seconds", single(2.5), "nanos", 0.4), """1970-01-01T00:00:03Z"""
+                "time", struct("seconds", [], "nanos", []), """1970-01-01T00:00:00Z"""
+                "time", struct("nanos", 1.5e6), """1970-01-01T00:00:00.001500Z"""
+                "duration", struct("seconds", 1.5), """2s"""
+                "duration", struct("seconds", -0.4), """0s"""
+                "duration", struct("seconds", -0.4, "nanos", 5), """0.000000005s"""
+                "duration", struct("seconds", 253402300799.4), """253402300799s"""
+                "duration", struct("seconds", [], "nanos", -0.4), """0s"""
+                "double_value", struct("value", []), "0"
+                "int64_value", struct("value", []), """0"""
+                "bool_value", struct("value", []), "false"
+                "string_value", struct("value", []), """"""
+                "bytes_value", struct("value", []), """"""
+                "any_item", struct("type_url", []), "{}"
+                };
+            for idxCase = 1:size(written, 1)
+                [name, value, expected] = written{idxCase, :};
+                message = struct(name, value);
+                text = toJson(message);
+                testCase.verifyEqual(extractAfter(text, ":"), expected + "}", "Row " + idxCase + ", " + name);
+                testCase.verifyEqual(toJson(demo.wellknown.WellKnown.decode(encode(message))), text, ...
+                    "Row " + idxCase + ", " + name + ", differs from the bytes.");
+            end
+
+            % An array is no value of a singular field.
+            rejected = {
+                "time", struct("seconds", [1 2])
+                "duration", struct("nanos", [1 2])
+                "double_value", struct("value", [1 2 3])
+                "string_value", struct("value", ["a" "b"])
+                "value", struct("number_value", [1 2])
+                "value", struct("string_value", ["a" "b"])
+                "value", struct("bool_value", [true false])
+                "any_item", struct("type_url", ["a" "b"])
+                };
+            for idxCase = 1:size(rejected, 1)
+                message = struct(rejected{idxCase, 1}, rejected{idxCase, 2});
+                testCase.verifyError(@() toJson(message), "protobuf:message:invalidValue", "Row " + idxCase);
+                testCase.verifyError(@() encode(message), "protobuf:message:invalidValue", "Row " + idxCase);
+            end
+            % NaN is no time.
+            for name = ["time", "duration"]
+                testCase.verifyError(@() toJson(struct(name, struct("seconds", NaN))), "protobuf:json:invalidValue");
+                testCase.verifyError(@() toJson(struct(name, struct("nanos", NaN))), "protobuf:json:invalidValue");
+            end
+        end
+
         function nestingOfAnyIsLimitedInJson(testCase)
             % decode does not look into the bytes of an Any, so only toJson
             % sees how deeply Any are nested in each other.

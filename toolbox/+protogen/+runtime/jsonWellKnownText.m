@@ -19,6 +19,11 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     %
     %   isSpecial is false for all other types; TEXT is "" then.
     %
+    %   The values are taken as encode takes them: a number is converted to the
+    %   class of its field, which rounds it, a field that was cleared with []
+    %   has its default value, and an array in a singular field throws
+    %   protobuf:message:invalidValue.
+    %
     %   See also protogen.runtime.jsonWellKnownValue, protogen.runtime.jsonMessageText.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
@@ -47,26 +52,30 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     kind = extractAfter(info.fullName, "google.protobuf.");
     switch kind
         case "Timestamp"
-            seconds = double(message.seconds);
-            if ~isInJsonRange(seconds, kind) || message.nanos < 0 || message.nanos > 999999999
-                error("protobuf:json:invalidValue", "The Timestamp is outside of the years 0001 to 9999.");
+            seconds = wholeNumber(message.seconds, "int64");
+            nanos = wholeNumber(message.nanos, "int32");
+            % The conditions are written so that NaN does not fulfill them.
+            if ~isInJsonRange(seconds, kind) || ~(nanos >= 0 && nanos <= 999999999)
+                error("protobuf:json:invalidValue", ...
+                    "The Timestamp is outside of the years 0001 to 9999, or its nanos are not within 0 and 999999999.");
             end
             time = datetime(seconds, ConvertFrom="posixtime", TimeZone="UTC", Format="yyyy-MM-dd'T'HH:mm:ss");
-            text = """" + string(time) + fraction(message.nanos) + "Z""";
+            text = """" + string(time) + fraction(nanos) + "Z""";
         case "Duration"
-            seconds = double(message.seconds);
-            nanos = double(message.nanos);
-            if ~isInJsonRange(seconds, kind) || abs(nanos) > 999999999 || (seconds * nanos < 0)
+            seconds = wholeNumber(message.seconds, "int64");
+            nanos = wholeNumber(message.nanos, "int32");
+            if ~isInJsonRange(seconds, kind) || ~(abs(nanos) <= 999999999) || seconds * nanos < 0
                 error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
             end
             signText = "";
             if seconds < 0 || nanos < 0
                 signText = "-";
             end
-            text = """" + signText + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
+            text = """" + signText + compose("%d", abs(seconds)) + fraction(abs(nanos)) + "s""";
         case {"DoubleValue", "FloatValue", "Int64Value", "UInt64Value", "Int32Value", "UInt32Value", ...
                 "BoolValue", "StringValue", "BytesValue"}
-            text = jsonScalarText(message.value, info.fields(1).type, "");
+            type = info.fields(1).type;
+            text = jsonScalarText(singularValue(message.value, type), type, "");
         case "Struct"
             map = message.fields;
             if ~isConfigured(map) || numEntries(map) == 0
@@ -117,8 +126,8 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
                 error("protobuf:json:invalidValue", ...
                     "An Any is nested deeper than 200 levels, which fromJson would not read.");
             end
-            rejectMissing(message.type_url);
-            typeName = regexprep(string(message.type_url), "^.*/", "");
+            typeUrl = string(singularValue(message.type_url, "string"));
+            typeName = regexprep(typeUrl, "^.*/", "");
             registry = typeRegistry();
             if typeName == ""
                 % Without a type, the packed message cannot be written; only
@@ -135,7 +144,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             end
             packedClass = registry(typeName);
             packed = feval(packedClass + ".decode", message.value);
-            typeMember = """@type""" + separator + jsonencode(string(message.type_url));
+            typeMember = """@type""" + separator + jsonencode(typeUrl);
             if ismember(typeName, jsonWellKnownNames())
                 members = [typeMember; """value""" + separator + jsonMessageText(packedClass, packed, isPretty, level + 1)];
             else
@@ -158,18 +167,22 @@ function text = valueText(info, message, isPretty, level)
         level (1,1) double
     end
 
+    import protogen.runtime.checkSingular
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonScalarText
 
     fieldNames = [info.fields.name];
     if ~isempty(message.number_value)
+        checkSingular(message.number_value, "double");
         if ~isfinite(message.number_value)
             error("protobuf:json:invalidValue", "A Value cannot hold NaN or an infinite number in JSON.");
         end
         text = jsonScalarText(message.number_value, "double", "");
     elseif ~isempty(message.string_value)
+        checkSingular(message.string_value, "string");
         text = jsonScalarText(message.string_value, "string", "");
     elseif ~isempty(message.bool_value)
+        checkSingular(message.bool_value, "bool");
         text = jsonScalarText(message.bool_value, "bool", "");
     elseif ~isempty(message.struct_value)
         text = jsonMessageText(info.fields(fieldNames == "struct_value").className, message.struct_value, ...
@@ -180,6 +193,44 @@ function text = valueText(info, message, isPretty, level)
     else
         % null_value, or a Value without any kind.
         text = "null";
+    end
+end
+
+function value = singularValue(value, type)
+    %SINGULARVALUE  Value of a singular field without presence, as encode takes it.
+    %   A field that was cleared with [] has the default value of TYPE. An
+    %   array throws protobuf:message:invalidValue.
+
+    arguments
+        value
+        type (1,1) string
+    end
+
+    import protogen.runtime.checkSingular
+
+    if ~isempty(value)
+        checkSingular(value, type);
+    elseif type == "string"
+        value = "";
+    elseif type ~= "bytes"
+        value = 0;
+    end
+end
+
+function number = wholeNumber(value, type)
+    %WHOLENUMBER  Value of an integer field as double, rounded as encode does.
+    %   TYPE is "int32" or "int64". NaN is returned as it is, so that the
+    %   check of the range rejects it. double holds all seconds and nanos in
+    %   the range exactly.
+
+    arguments
+        value
+        type (1,1) string
+    end
+
+    number = double(singularValue(value, type));
+    if ~isnan(number)
+        number = double(cast(number, type));
     end
 end
 
