@@ -309,6 +309,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_string", ["a"; ""])), "{""rString"":[""a"",""""]}");
         end
 
+        function negativeZeroIsAnInteger(testCase)
+            % A program that rounds a small negative number may write -0.
+            fromJson = @demo.alltypes.AllTypes.fromJson;
+            for text = ["-0", "-0.0", "-0e3", """-0"""]
+                for name = ["Int32", "Int64", "Uint32", "Uint64", "Fixed64", "Sint64"]
+                    message = fromJson("{""f" + name + """: " + text + ", ""r" + name + """: [1, " + text + "]}");
+                    testCase.verifyEqual(double(message.("f_" + lower(name))), 0, name + ": " + text);
+                    testCase.verifyEqual(double(message.("r_" + lower(name))), [1; 0], name + ": " + text);
+                end
+            end
+            for text = ["-1", "-0.5", "-"]
+                testCase.verifyError(@() fromJson("{""fUint64"": """ + text + """}"), "protobuf:json:invalidValue", text);
+            end
+        end
+
         function encodeRejectsMisspelledField(testCase)
             message = struct("f_strnig", "typo");
 
