@@ -21,6 +21,9 @@ function texts = jsonScalarText(elements, type, className, typeName)
     %                      may be left out and only matters for
     %                      google.protobuf.NullValue, which is written as null
     %
+    %   NaN in an integer, bool or enum field throws
+    %   protobuf:message:invalidValue.
+    %
     %   See also protogen.runtime.jsonScalarValue, protogen.runtime.jsonWrite.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
@@ -34,7 +37,9 @@ function texts = jsonScalarText(elements, type, className, typeName)
 
     import protogen.runtime.enumJsonNames
     import protogen.runtime.rejectMissing
+    import protogen.runtime.rejectNaN
 
+    rejectNaN(elements, type);
     switch type
         case "string"
             % A char array is one text, not one text per character.

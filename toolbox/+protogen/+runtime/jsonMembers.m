@@ -25,6 +25,7 @@ function members = jsonMembers(info, message, isPretty, level)
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonScalarText
+    import protogen.runtime.rejectNaN
 
     separator = ":";
     elementSeparator = ",";
@@ -55,7 +56,9 @@ function members = jsonMembers(info, message, isPretty, level)
             else
                 valueTexts = jsonScalarText(mapValues, field.valueType, field.className, field.typeName);
             end
-            % Keys are always written as strings.
+            % Keys are always written as strings. The text of NaN is missing,
+            % so it is rejected here with an error that names the cause.
+            rejectNaN(mapKeys, field.keyType);
             keyTexts = jsonScalarText(string(mapKeys), "string", "");
             valueText = jsonJoin("{", keyTexts + separator + valueTexts, "}", isPretty, level + 2);
         elseif field.isRepeated
@@ -110,8 +113,6 @@ function isAtDefault = isDefault(value, type)
             isAtDefault = strlength(value) == 0;
         case "bytes"
             isAtDefault = isempty(value);
-        case "bool"
-            isAtDefault = ~value;
         case {"double", "float"}
             % Negative zero equals 0, but it is not the default value.
             isAtDefault = value == 0 && 1 / value > 0;

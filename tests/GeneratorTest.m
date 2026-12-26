@@ -309,6 +309,61 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_string", ["a"; ""])), "{""rString"":[""a"",""""]}");
         end
 
+        function writersRejectNaNInIntegerFields(testCase)
+            % MATLAB converts NaN to the integer 0. Written like this, a
+            % missing measurement would arrive as a measured zero.
+            cases = cell(0, 3);
+            for name = ["int32", "int64", "uint32", "uint64", "sint32", "sint64", "fixed32", "fixed64", ...
+                    "sfixed32", "sfixed64", "bool", "color"]
+                cases = [cases; {
+                    "alltypes.AllTypes", "f_" + name, NaN
+                    "alltypes.AllTypes", "r_" + name, [1; NaN; 0]
+                    }]; %#ok<AGROW> a few rows of a test
+            end
+            cases = [cases; {
+                "alltypes.AllTypes", "f_int32", single(NaN)
+                "alltypes.AllTypes", "o_int32", NaN
+                "alltypes.AllTypes", "o_bool", NaN
+                "alltypes.AllTypes", "c_uint32", NaN
+                "alltypes.AllTypes", "c_color", NaN
+                "alltypes.AllTypes", "r_unpacked", [1 NaN]
+                "alltypes.AllTypes", "m_counts", dictionary(["a" "b"], [1 NaN])
+                "alltypes.AllTypes", "f_nested", struct("id", NaN)
+                "wellknown.WellKnown", "names", dictionary(NaN, "x")
+                "wellknown.WellKnown", "int64_value", struct("value", NaN)
+                "wellknown.WellKnown", "bool_value", struct("value", NaN)
+                "wellknown.WellKnown", "value", struct("bool_value", NaN)
+                "wellknown.WellKnown", "value", struct("null_value", NaN)
+                "wellknown.WellKnown", "time", struct("seconds", NaN)
+                "wellknown.WellKnown", "time", struct("nanos", NaN)
+                "wellknown.WellKnown", "duration", struct("seconds", NaN)
+                "wellknown.WellKnown", "duration", struct("nanos", NaN)
+                }];
+            for idxCase = 1:size(cases, 1)
+                [className, fieldName, value] = cases{idxCase, :};
+                message = struct(fieldName, value);
+                for method = ["encode", "toJson"]
+                    testCase.verifyError(@() feval("demo." + className + "." + method, message), ...
+                        "protobuf:message:invalidValue", "Row " + idxCase + ", " + fieldName + ", " + method);
+                end
+            end
+
+            % A floating-point field has the value NaN, a cleared field is not
+            % set, and other numbers are still rounded and limited.
+            roundTrip = @(message) demo.alltypes.AllTypes.decode(demo.alltypes.AllTypes.encode(message));
+            decoded = roundTrip(struct("f_double", NaN, "r_float", [1 NaN], "f_int32", [], "f_bool", [], ...
+                "f_int64", 2.7, "f_uint32", -5, "r_sint32", [Inf -Inf]));
+            testCase.verifyEqual(decoded.f_double, NaN);
+            testCase.verifyEqual(decoded.r_float, single([1; NaN]));
+            testCase.verifyEqual(decoded.f_int32, int32(0));
+            testCase.verifyEqual(decoded.f_bool, false);
+            testCase.verifyEqual(decoded.f_int64, int64(3));
+            testCase.verifyEqual(decoded.f_uint32, uint32(0));
+            testCase.verifyEqual(decoded.r_sint32, [intmax("int32"); intmin("int32")]);
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("f_double", NaN, "f_bool", 1)), ...
+                "{""fDouble"":""NaN"",""fBool"":true}");
+        end
+
         function negativeZeroIsAnInteger(testCase)
             % A program that rounds a small negative number may write -0.
             fromJson = @demo.alltypes.AllTypes.fromJson;
@@ -956,17 +1011,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 "value", struct("number_value", [1 2])
                 "value", struct("string_value", ["a" "b"])
                 "value", struct("bool_value", [true false])
+                "value", struct("null_value", [0 0])
                 "any_item", struct("type_url", ["a" "b"])
                 };
             for idxCase = 1:size(rejected, 1)
                 message = struct(rejected{idxCase, 1}, rejected{idxCase, 2});
                 testCase.verifyError(@() toJson(message), "protobuf:message:invalidValue", "Row " + idxCase);
                 testCase.verifyError(@() encode(message), "protobuf:message:invalidValue", "Row " + idxCase);
-            end
-            % NaN is no time.
-            for name = ["time", "duration"]
-                testCase.verifyError(@() toJson(struct(name, struct("seconds", NaN))), "protobuf:json:invalidValue");
-                testCase.verifyError(@() toJson(struct(name, struct("nanos", NaN))), "protobuf:json:invalidValue");
             end
         end
 

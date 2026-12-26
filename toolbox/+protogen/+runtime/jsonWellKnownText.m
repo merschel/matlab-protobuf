@@ -21,8 +21,8 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     %
     %   The values are taken as encode takes them: a number is converted to the
     %   class of its field, which rounds it, a field that was cleared with []
-    %   has its default value, and an array in a singular field throws
-    %   protobuf:message:invalidValue.
+    %   has its default value, and an array in a singular field or NaN in an
+    %   integer field throws protobuf:message:invalidValue.
     %
     %   See also protogen.runtime.jsonWellKnownValue, protogen.runtime.jsonMessageText.
 
@@ -54,8 +54,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         case "Timestamp"
             seconds = wholeNumber(message.seconds, "int64");
             nanos = wholeNumber(message.nanos, "int32");
-            % The conditions are written so that NaN does not fulfill them.
-            if ~isInJsonRange(seconds, kind) || ~(nanos >= 0 && nanos <= 999999999)
+            if ~isInJsonRange(seconds, kind) || nanos < 0 || nanos > 999999999
                 error("protobuf:json:invalidValue", ...
                     "The Timestamp is outside of the years 0001 to 9999, or its nanos are not within 0 and 999999999.");
             end
@@ -64,7 +63,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         case "Duration"
             seconds = wholeNumber(message.seconds, "int64");
             nanos = wholeNumber(message.nanos, "int32");
-            if ~isInJsonRange(seconds, kind) || ~(abs(nanos) <= 999999999) || seconds * nanos < 0
+            if ~isInJsonRange(seconds, kind) || abs(nanos) > 999999999 || seconds * nanos < 0
                 error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
             end
             signText = "";
@@ -170,6 +169,7 @@ function text = valueText(info, message, isPretty, level)
     import protogen.runtime.checkSingular
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonScalarText
+    import protogen.runtime.rejectNaN
 
     fieldNames = [info.fields.name];
     if ~isempty(message.number_value)
@@ -192,6 +192,10 @@ function text = valueText(info, message, isPretty, level)
             isPretty, level);
     else
         % null_value, or a Value without any kind.
+        if ~isempty(message.null_value)
+            checkSingular(message.null_value, "enum");
+            rejectNaN(message.null_value, "enum");
+        end
         text = "null";
     end
 end
@@ -219,19 +223,19 @@ end
 
 function number = wholeNumber(value, type)
     %WHOLENUMBER  Value of an integer field as double, rounded as encode does.
-    %   TYPE is "int32" or "int64". NaN is returned as it is, so that the
-    %   check of the range rejects it. double holds all seconds and nanos in
-    %   the range exactly.
+    %   TYPE is "int32" or "int64". NaN throws protobuf:message:invalidValue.
+    %   double holds all seconds and nanos in the range exactly.
 
     arguments
         value
         type (1,1) string
     end
 
+    import protogen.runtime.rejectNaN
+
     number = double(singularValue(value, type));
-    if ~isnan(number)
-        number = double(cast(number, type));
-    end
+    rejectNaN(number, type);
+    number = double(cast(number, type));
 end
 
 function text = fraction(nanos)

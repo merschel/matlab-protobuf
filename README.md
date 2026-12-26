@@ -170,6 +170,12 @@ Protocol buffers have no missing text. `encode` and `toJson` therefore reject th
 `missing`, e.g. from an empty cell of a table, with `protobuf:message:invalidValue`. Set such a
 field to `""`, or to `[]` if it has presence, and leave the value out of a list or a map.
 
+`NaN` is a value of `double` and `float` only. MATLAB would turn it into the integer 0, so that a
+missing measurement arrives as a measured zero. `encode` and `toJson` therefore reject it in
+integer, `bool` and enum fields with the same error. A field that is `[]` is not set, and the
+receiver sees its default value. Other numbers are converted as MATLAB does it: 2.7 becomes 3,
+and what is too large becomes the largest value of the type.
+
 A nested type keeps its name of the schema: the message `Outer.Inner` of the package `pkg` is
 the class `pkg.Outer.Inner`. MATLAB has no nested classes, so the class `Inner` lies in a
 namespace that is named like the class `Outer`, in the folder `+pkg/+Outer` next to

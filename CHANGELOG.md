@@ -20,6 +20,12 @@ names the cause.
   and `toJson` wrote `null`, so that the receiver could not see that something was missing. Set
   such a field to `""`, or to `[]` if it has presence. `encode` also rejects an array of empty
   texts in a singular field, as `toJson` did already.
+- **`NaN` in integer, `bool` and enum fields.** `encode` and `toJson` throw
+  `protobuf:message:invalidValue`, also for lists, maps and well-known types such as `Timestamp`.
+  `NaN` became 0, so that the receiver took a missing value for a measured zero; in a `bool` field,
+  `encode` left it out. Set such a field to `[]`, and leave the value out of a list or a map.
+  `double` and `float` fields hold `NaN` as before, and other numbers are still rounded and limited
+  to the range of the type.
 - **Types with a name that no MATLAB class can have.** `protogen.generate` rejects a message,
   enum or service that is named `ans`, `enumeration`, `events`, `methods` or `properties`
   (`protogen:generate:invalidName`), or like a static method of its own class, e.g. a message

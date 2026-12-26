@@ -790,13 +790,12 @@ function lines = encodeField(field, idxPart)
             % isequal takes any value, so that a missing one, an array or a
             % number reaches writeScalar as well.
             condition = "~isempty(" + source + ") && ~isequal(" + source + ", """")";
-        elseif field.type == "bool"
-            condition = "any(" + source + ")";
         elseif field.type == "double" || field.type == "float"
             % Negative zero is not the default: it equals 0, but its
             % reciprocal is -Inf.
             condition = "any(" + source + " ~= 0 | 1 ./ " + source + " < 0)";
         else
+            % NaN differs from 0, so it reaches writeScalar, which rejects it.
             condition = "any(" + source + " ~= 0)";
         end
         % any lets an array reach writeScalar, which rejects it with an error
