@@ -4,6 +4,61 @@ All versions of Protocol Buffers for MATLAB. The version numbers follow
 [semantic versioning](https://semver.org/); the README says under "Compatibility" what a major
 version keeps stable.
 
+## 1.2.0
+
+Rejects schemas and values that went wrong silently before, and corrects the JSON of times and
+durations. Generate your code again to get all of it, because the runtime functions are copied
+into it.
+
+### Rejected now
+
+What is listed here ended in lost data or in classes that do not work. Now there is an error that
+names the cause.
+
+- **Missing text.** `encode` and `toJson` throw `protobuf:message:invalidValue` for the string
+  `missing`, e.g. from an empty cell of a table. `encode` left the field out or wrote empty text,
+  and `toJson` wrote `null`, so that the receiver could not see that something was missing. Set
+  such a field to `""`, or to `[]` if it has presence. `encode` also rejects an array of empty
+  texts in a singular field, as `toJson` did already.
+- **Types with a name that no MATLAB class can have.** `protogen.generate` rejects a message,
+  enum or service that is named `ans`, `enumeration`, `events`, `methods` or `properties`
+  (`protogen:generate:invalidName`), or like a static method of its own class, e.g. a message
+  `schema` or an enum `values` (`protogen:generate:nameClash`). Some of these classes worked in
+  part. Case matters: `Events` and `Schema` are fine.
+- **Types that would replace a runtime function.** A message `splitFields` in the namespace of the
+  runtime functions was written over the function of that name, and no message could be read any
+  more. `protogen.generate` now throws `protogen:generate:nameClash`; the option
+  `RuntimeNamespace` is the way out.
+- **Wrong members of an `Any` in JSON.** If the packed type has a JSON form of its own, e.g.
+  `Duration`, `fromJson` ignored unknown members next to `@type` and `value`. It now throws
+  `protobuf:json:unknownField`, as for every other message, unless `IgnoreUnknownFields` is set.
+  `value` given twice is `protobuf:json:invalidValue`, and so is `@type` given twice in any `Any`;
+  the first one won silently.
+- **Several values in a well-known type.** `toJson` throws `protobuf:message:invalidValue` for an
+  array in a singular field of the wrapper types, `Value` and `Any`, as `encode` does.
+
+### Fixed
+
+- **Packages may be named like a variable of the generated code,** e.g. `items` or `bytes`. MATLAB
+  took the call of a class in such a package for a use of the variable, so that messages with
+  fields of these types could not be read or written.
+- **Times and durations that are no whole numbers.** `encode` rounds the seconds and nanos of
+  `Timestamp` and `Duration`; `toJson` did not, and wrote a duration of 1.5 seconds as
+  `"1.500000e+00s"`, which no reader accepts. A time could differ from its bytes by a second. Now
+  both write the same value.
+- **Fields of well-known types that were cleared with `[]`** are written by `toJson` with their
+  default value. They ended in an error of MATLAB.
+- **`-0` in JSON** is read as zero in fields of the types `uint64` and `fixed64` too. The whole
+  message was rejected.
+- **Folders with the separator of paths in their name.** `protoc` takes a folder `a:b`, on Windows
+  `a;b`, for two folders and then reported one that does not exist. `protogen.generate` now names
+  the folder in the error `protogen:generate:invalidFolder`.
+
+### New
+
+- **Warnings of `protoc` are shown,** e.g. for an unused import, as MATLAB warning
+  `protogen:protoc:warning`. `warning("off", "protogen:protoc:warning")` turns them off.
+
 ## 1.1.1
 
 Fixes a loss of data in fields of closed enums. Generate your code again to get the fix, because
