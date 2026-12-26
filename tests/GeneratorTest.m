@@ -1677,7 +1677,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() generate(protoFile, Protoc=testCase.Protoc), "protogen:generate:nameClash");
             % A descriptor set may come from anywhere. Its names become file
             % names, so they must not leave the output folder or break MATLAB.
-            for name = ["../../outside", "end", "a b", string(repmat('x', 1, 64))]
+            % A file name of 254 characters leaves no room for ".m".
+            for name = ["../../outside", "end", "a b", string(repmat('x', 1, 254))]
                 descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) renameFirstMessage(fileSet, name));
                 testCase.verifyError(@() generate(DescriptorSet=descriptorFile), "protogen:generate:invalidName", ...
                     "The message name " + name + " was accepted.");
@@ -1776,15 +1777,67 @@ classdef GeneratorTest < matlab.unittest.TestCase
             fields = fullfile(folder, "fields.proto");
             writelines(["syntax = ""proto2"";"; "package demo.collide;"; ...
                 "message Fields { optional int32 end = 1; optional int32 end_ = 2; }"], fields);
-            % 63 characters leave no room for an appended underscore.
-            long = fullfile(folder, "long.proto");
-            writelines(["syntax = ""proto3"";"; "package demo.collide;"; ...
-                "message Long { int32 " + string(repmat('a', 1, 63)) + " = 1; }"], long);
 
             testCase.verifyError(@() generate(classes), "protogen:generate:nameClash");
             testCase.verifyError(@() generate(fields), "protogen:generate:nameClash");
-            testCase.verifyError(@() generate(long), "protogen:generate:invalidName");
             testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
+        end
+
+        function namesMayBeAsLongAsMatlabAllows(testCase)
+            % The limit is the one of the release that runs this test: 63
+            % characters before R2025a, 2048 since then. The names of types
+            % and packages are also names of files.
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            protoFile = fullfile(folder, "long.proto");
+            nMaxType = min(namelengthmax, 253);
+            % A leading underscore costs two characters more: _a becomes x_a_.
+            plain = longName("p", namelengthmax);
+            renamed = longName("_", namelengthmax - 2);
+            package = longName("q", min(namelengthmax, 100));
+            message = longName("M", nMaxType);
+            enum = longName("E", nMaxType);
+
+            tooLong = [package, message, enum, plain, renamed];
+            tooLong(1) = longName("q", nMaxType + 1);
+            tooLong(2:5) = tooLong(2:5) + "a";
+            for idxName = 1:numel(tooLong)
+                names = [package, message, enum, plain, renamed];
+                names(idxName) = tooLong(idxName);
+                writeSchema(names);
+                testCase.verifyError(@() generate(), "protogen:generate:invalidName", "Name " + idxName);
+            end
+            testCase.verifyFalse(isfolder(outputFolder), "Files were written although a name is invalid.");
+
+            writeSchema([package, message, enum, plain, renamed]);
+            generate();
+            testCase.applyFixture(PathFixture(outputFolder));
+            call = @(method, varargin) feval(package + "." + message + "." + method, varargin{:});
+            value = call("new");
+            testCase.verifyEqual(string(fieldnames(value)), [plain; "x" + renamed + "_"; "kind"; "unknownFields"]);
+            value.(plain) = int32(1);
+            value.("x" + renamed + "_") = int32(2);
+            value.kind = feval(package + "." + enum + ".fromName", "ONE");
+            testCase.verifyEqual(call("encode", value), uint8([8 1 16 2 24 1]));
+            testCase.verifyEqual(call("decode", call("encode", value)), value);
+            testCase.verifyEqual(call("fromJson", call("toJson", value)), value);
+
+            function name = longName(start, nCharacters)
+                name = start + string(repmat('a', 1, nCharacters - 1));
+            end
+
+            function writeSchema(names)
+                writelines(["syntax = ""proto3"";"; "package " + names(1) + ";"; ...
+                    "message " + names(2) + " {"; "  int32 " + names(4) + " = 1;"; "  int32 " + names(5) + " = 2;"; ...
+                    "  " + names(3) + " kind = 3;"; "}"; ...
+                    "enum " + names(3) + " { ZERO = 0; ONE = 1; }"], protoFile);
+            end
+
+            function generate()
+                protogen.generate(protoFile, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            end
         end
 
         function typeMustNotReplaceRuntimeFunction(testCase)

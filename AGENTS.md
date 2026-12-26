@@ -260,7 +260,8 @@ those of OpenTelemetry and a part of googleapis, about 220 files, and lets the g
 translate them; the Code Analyzer then checks the generated code, and every class is tried once.
 Neither `buildtool` nor the CI runs this. Run it after a change of `collectTypes`,
 `validateNames`, `describeFields` or an emitter; `tests/schemas/README.md` has the last result.
-Of the three files that are rejected, one has a field name of 110 characters and two have no package.
+Two files are rejected, because they have no package. Before R2025a, a third one is: it has a field
+name of 110 characters, and MATLAB allowed 63.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.

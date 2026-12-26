@@ -11,10 +11,10 @@ function validateNames(types, runtimeNamespace)
     %     of a plugin may come from anywhere, and these names end up in file
     %     names, comments and code.
     %   - Every part of a MATLAB namespace and every class name must be a name
-    %     that MATLAB accepts: it starts with a letter, is no keyword and has
-    %     at most 63 characters, the limit of R2022b, the oldest release that
-    %     the generated code supports. This also keeps "..", slashes and the
-    %     like out of the paths of the written files.
+    %     that MATLAB accepts: it starts with a letter, is no keyword and is
+    %     not longer than the MATLAB that generates the code allows (63
+    %     characters before R2025a) or a file name can be. This also keeps
+    %     "..", slashes and the like out of the paths of the written files.
     %   - A class must not have one of the few other names that MATLAB
     %     reserves in a classdef, e.g. events. A namespace may.
     %   - A class must not be named like one of its own static methods, e.g.
@@ -177,9 +177,10 @@ function requireMatlabNames(names, context)
 
     import protogen.internal.commentText
 
-    % namelengthmax of R2022b; newer releases allow more, but the generated
-    % code must also run there.
-    nMaxLength = 63;
+    % namelengthmax is 63 before R2025a and 2048 since then. The names become
+    % files and folders, and file systems allow 255 characters for these: two
+    % are needed for ".m".
+    nMaxLength = min(namelengthmax, 253);
     isValid = matches(names, regexpPattern("[A-Za-z][A-Za-z0-9_]*")) & strlength(names) <= nMaxLength ...
         & ~arrayfun(@iskeyword, names);
     if ~all(isValid)

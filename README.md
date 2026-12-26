@@ -239,11 +239,12 @@ Not supported:
   (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
   an extension of the type `string` is not checked for valid UTF-8. Three conformance
   tests of protobuf fail for this reason (`tests/conformance/failure_list.txt`).
-- **Names of more than 63 characters.** MATLAB allows 63 characters for a name. A message, enum
-  or package part whose own name is longer, or a field name of 63 characters or more, cannot be
-  generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
-  it every file that imports it. Names of real schemas stay far below that; nesting does not
-  add up, because every level is a namespace of its own.
+- **Very long names.** MATLAB allows names of 2048 characters since R2025a and of 63 before. The
+  release that runs `protogen.generate` decides: it rejects a file with a longer name of a
+  message, enum, service, field or package part with `protogen:generate:invalidName`, and with it
+  every file that imports it. Code with names of more than 63 characters needs R2025a or newer.
+  Names of types and package parts are also names of files and end at 253 characters. Nesting
+  does not add up, because every level is a namespace of its own.
 - **Names that no MATLAB class can have.** A message, enum or service cannot be named `ans`,
   `enumeration`, `events`, `methods` or `properties`, nor like a static method of its own class,
   e.g. a message `schema` or an enum `values` (the methods are listed under "Compatibility").
@@ -271,7 +272,8 @@ that uses the toolbox keeps working. This holds for:
 - **`protogen.generate`** with its options, and `protogen.version`.
 - **The identifiers of the errors,** e.g. `protobuf:json:invalidValue`: a cause keeps its
   identifier.
-- **MATLAB R2022b** as the oldest release that generated code needs.
+- **MATLAB R2022b** as the oldest release that generated code needs, unless the schema has names
+  of more than 63 characters, see "Known issues".
 
 A minor version may add to all of this: a method, an option, a field of `schema()`, an error
 identifier for a new cause, support for something that was rejected before. Code that was

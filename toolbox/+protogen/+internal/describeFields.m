@@ -146,17 +146,20 @@ function name = structFieldName(protoName, messageName)
     end
 
     name = protoName;
-    % 63 is namelengthmax of R2022b, the oldest release that the generated
-    % code supports; one character is kept for an appended underscore.
-    if strlength(name) >= 63
+    if isvarname(name)
+        return
+    end
+    % The limit is the one of the MATLAB that generates the code: 63 before
+    % R2025a, 2048 since then. Two characters are kept for the "x" and the
+    % underscore below, because makeValidName cuts a name that is too long.
+    if strlength(name) + 2 > namelengthmax
         error("protogen:generate:invalidName", ...
-            "The name of the field %s of %s is too long for a field of a MATLAB struct (63 characters).", ...
-            protoName, messageName);
+            "The name of the field %s of %s is too long for a field of a struct in this release of MATLAB " ...
+            + "(%d characters).", protoName, messageName, namelengthmax);
     end
-    if ~isvarname(name)
-        % Names that MATLAB cannot use as field name, e.g. keywords.
-        name = string(matlab.lang.makeValidName(protoName + "_"));
-    end
+    % Names that MATLAB cannot use as field name: keywords, e.g. end, get an
+    % underscore, and names with a leading underscore also an "x" in front.
+    name = string(matlab.lang.makeValidName(protoName + "_"));
 end
 
 function [field, declaredNames, declaredNumbers] = referToType(field, typeName, types)

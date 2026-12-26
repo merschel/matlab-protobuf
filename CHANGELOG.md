@@ -53,11 +53,18 @@ names the cause.
 - **Folders with the separator of paths in their name.** `protoc` takes a folder `a:b`, on Windows
   `a;b`, for two folders and then reported one that does not exist. `protogen.generate` now names
   the folder in the error `protogen:generate:invalidFolder`.
+- **Field names with a leading underscore** become two characters longer in MATLAB: `_a` is the
+  field `x_a_`. A name of 62 characters became one of 64, which releases before R2025a do not
+  allow. They now reject it. A field name of exactly 63 characters is no longer rejected.
 
 ### New
 
 - **Warnings of `protoc` are shown,** e.g. for an unused import, as MATLAB warning
   `protogen:protoc:warning`. `warning("off", "protogen:protoc:warning")` turns them off.
+- **Names of more than 63 characters** can be generated with R2025a or newer, which allow 2048.
+  The release that runs `protogen.generate` decides. The generated code then needs R2025a too; all
+  other code runs with R2022b as before. Names of types and package parts end at 253 characters,
+  because they are names of files.
 
 ## 1.1.1
 
