@@ -1,6 +1,8 @@
 // swift-tools-version:5.9
 // Interop program of swift-protobuf for the tests of matlab-protobuf. protoc
 // writes the generated code into Sources/Interop/Generated (see ../run.sh).
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 import PackageDescription
 
 let package = Package(

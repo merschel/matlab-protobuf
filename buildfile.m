@@ -15,6 +15,8 @@ function plan = buildfile
     %   The tests add the toolbox to the path themselves. GeneratorTest needs
     %   the protocol buffer compiler protoc and is skipped without it.
 
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+
     import matlab.buildtool.Task
     import matlab.buildtool.tasks.CodeIssuesTask
     import matlab.buildtool.tasks.TestTask

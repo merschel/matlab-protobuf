@@ -76,7 +76,8 @@ interop check  REFERENCE_FOLDER MATLAB_FOLDER OUTPUT_FOLDER
 
 `encode` writes `<case>.binpb`, `<case>.json` and `<case>.reread.binpb` for valid cases,
 `<case>.verdict` (`accept` or `reject ...`) for the others, and `<name>.error` instead of a file
-that the library could not produce. `check` reads MATLAB's `<case>.binpb` and `<case>.json` and
+that the library could not produce (`<name>` is `<case>` for the first of them). A case of a type
+that the language does not know gets no verdict. `check` reads MATLAB's `<case>.binpb` and `<case>.json` and
 writes `<case>.binpb`, `<case>.reread.binpb` and `<case>.json.binpb`.
 
 ## Running
@@ -90,11 +91,19 @@ python3 tests/interop/compare.py protoc        # protoc as referee
 python3 tests/interop/summarize.py             # tables for the report
 ```
 
+If a language cannot be set up or run, the others still run, and `run.sh` ends with the exit status
+1. The results of an earlier run are removed first, so that its table shows no old numbers. A `FAIL`
+in the tables does not change the exit status, because some libraries are known to differ.
+
 Everything is built below `build/interop` (not committed), including the caches of pip, npm,
 Gradle, SwiftPM, Cargo, Go, NuGet and Composer. Julia uses `~/.julia`. The lock files next to
 the sources (`package-lock.json`, `go.sum`, `Cargo.lock`, `composer.lock`, `Manifest.toml`,
-`Package.resolved`) pin the libraries; Python, Java, Kotlin and C# name exact versions. To
-move to newer libraries, update them in the build folder and copy the lock files back.
+`Package.resolved`, `packages.lock.json`, and `requirements.txt` with the hashes for Python) pin
+the libraries, so that a file that was exchanged on the server is rejected. Java and Kotlin only
+name exact versions: Gradle would need long lists of checksums, which every update creates anew.
+To move to newer libraries, update them in the build folder and copy the lock files back. For C#,
+`dotnet restore --force-evaluate` writes the lock file; for Python, PyPI shows the hashes of a
+version under "Download files".
 
 Toolchains: Python 3, Node 24, a JDK 25 with Gradle, Homebrew `protobuf` and `pkg-config` for C++,
 the Command Line Tools for Swift and C++, Julia, Go, Rust, .NET and PHP with Composer.

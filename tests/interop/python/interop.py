@@ -5,6 +5,8 @@
 
 See tests/interop/README.md for the contract that all languages follow. The
 generated modules (*_pb2.py) must be importable; run.sh puts them on the path.
+
+Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 """
 
 import importlib

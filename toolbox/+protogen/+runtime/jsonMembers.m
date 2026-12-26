@@ -55,8 +55,7 @@ function members = jsonMembers(info, message, isPretty, level)
             else
                 valueTexts = jsonScalarText(mapValues, field.valueType, field.className, field.typeName);
             end
-            % Keys are always written as strings.
-            keyTexts = jsonScalarText(string(mapKeys), "string", "");
+            keyTexts = mapKeyTexts(mapKeys, field.keyType);
             valueText = jsonJoin("{", keyTexts + separator + valueTexts, "}", isPretty, level + 2);
         elseif field.isRepeated
             if isempty(value)
@@ -97,6 +96,26 @@ function members = jsonMembers(info, message, isPretty, level)
     members = members(isWritten);
 end
 
+function texts = mapKeyTexts(mapKeys, keyType)
+    %MAPKEYTEXTS  JSON text of the keys of a map, which are always strings.
+    %   Numbers are converted to the class of KEYTYPE, as encode does, so that
+    %   2.7 is written as "3". Keys that are text are written as they are.
+
+    arguments
+        mapKeys (:,1)
+        keyType (1,1) string
+    end
+
+    import protogen.runtime.jsonScalarText
+
+    if isstring(mapKeys) || keyType == "string"
+        texts = jsonScalarText(string(mapKeys), "string", "");
+    else
+        % 64-bit integers are in quotes already, the other types are not.
+        texts = """" + erase(jsonScalarText(mapKeys, keyType, ""), """") + """";
+    end
+end
+
 function isAtDefault = isDefault(value, type)
     %ISDEFAULT  True if a scalar holds the default value of its type.
 
@@ -110,8 +129,6 @@ function isAtDefault = isDefault(value, type)
             isAtDefault = strlength(value) == 0;
         case "bytes"
             isAtDefault = isempty(value);
-        case "bool"
-            isAtDefault = ~value;
         case {"double", "float"}
             % Negative zero equals 0, but it is not the default value.
             isAtDefault = value == 0 && 1 / value > 0;

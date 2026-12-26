@@ -18,6 +18,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
         isIgnoringUnknown (1,1) logical
     end
 
+    import protogen.runtime.isInJsonRange
     import protogen.runtime.jsonElements
     import protogen.runtime.jsonMessageValue
     import protogen.runtime.jsonScalarValue
@@ -62,9 +63,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
                 end
                 seconds = seconds - offsetSeconds;
             end
-            % 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z, as in jsonWellKnownText:
-            % what is read can be written again.
-            if seconds < -62135596800 || seconds > 253402300799
+            if ~isInJsonRange(seconds, kind)
                 invalid(kind);
             end
             message.seconds = int64(seconds);
@@ -72,8 +71,7 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
         case "Duration"
             tokens = textTokens(node, kind, "^(-?)([0-9]+)(\.[0-9]{1,9})?s$");
             seconds = jsonScalarValue(tokens(2), "int64", "");
-            % About 10000 years, as in jsonWellKnownText.
-            if seconds > 315576000000
+            if ~isInJsonRange(seconds, kind)
                 invalid(kind);
             end
             nanos = nanosOf(tokens(3));
@@ -146,7 +144,10 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
                 end
                 error("protobuf:json:invalidValue", "The JSON object of an Any has no member ""@type"".");
             end
-            typeUrl = node.values{find(isType, 1)};
+            if nnz(isType) > 1
+                error("protobuf:json:invalidValue", "The JSON object of an Any has the member ""@type"" twice.");
+            end
+            typeUrl = node.values{isType};
             if ~isstring(typeUrl)
                 invalid(kind);
             end
@@ -159,10 +160,17 @@ function [isSpecial, message] = jsonWellKnownValue(info, node, isIgnoringUnknown
             packedClass = registry(typeName);
             if ismember(typeName, jsonWellKnownNames())
                 isValue = node.keys == "value";
-                if ~any(isValue)
-                    invalid(kind);
+                if nnz(isValue) ~= 1
+                    error("protobuf:json:invalidValue", ...
+                        "The JSON object of an Any with the type %s needs one member ""value"".", typeName);
                 end
-                packed = jsonMessageValue(packedClass, node.values{find(isValue, 1)}, isIgnoringUnknown);
+                isOther = ~(isType | isValue);
+                if any(isOther) && ~isIgnoringUnknown
+                    error("protobuf:json:unknownField", ...
+                        "The JSON object of an Any with the type %s has the unknown member ""%s"".", ...
+                        typeName, node.keys(find(isOther, 1)));
+                end
+                packed = jsonMessageValue(packedClass, node.values{isValue}, isIgnoringUnknown);
             else
                 rest = struct("keys", node.keys(~isType), "values", {node.values(~isType)});
                 packed = jsonMessageValue(packedClass, rest, isIgnoringUnknown);

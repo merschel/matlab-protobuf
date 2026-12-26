@@ -6,6 +6,8 @@
 // prost has no JSON mapping of protocol buffers and no support for editions;
 // it drops unknown fields. See tests/interop/README.md for the contract that
 // all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 use prost::Message;
 use std::fs;
 use std::path::Path;

@@ -166,6 +166,16 @@ and pass it to `protogen.generate` with the option `DescriptorSet` where MATLAB 
 64-bit integers keep all their digits, also in JSON, because they are never converted to
 `double`.
 
+Protocol buffers have no missing text. `encode` and `toJson` therefore reject the string
+`missing`, e.g. from an empty cell of a table, with `protobuf:message:invalidValue`. Set such a
+field to `""`, or to `[]` if it has presence, and leave the value out of a list or a map.
+
+`NaN` is a value of `double` and `float` only. MATLAB would turn it into the integer 0, so that a
+missing measurement arrives as a measured zero. `encode` and `toJson` therefore reject it in
+integer, `bool`, enum and `bytes` fields with the same error. A field that is `[]` is not set, and
+the receiver sees its default value. Other numbers are converted as MATLAB does it: 2.7 becomes 3,
+and what is too large becomes the largest value of the type.
+
 A nested type keeps its name of the schema: the message `Outer.Inner` of the package `pkg` is
 the class `pkg.Outer.Inner`. MATLAB has no nested classes, so the class `Inner` lies in a
 namespace that is named like the class `Outer`, in the folder `+pkg/+Outer` next to
@@ -221,7 +231,7 @@ Not supported:
 
 - gRPC or any other transport for services
 - access to proto2 extensions by name (they survive as unknown fields); this is not planned for
-  version 1.0
+  version 1.x
 - bytes that are no valid UTF-8 in a `string` field of a proto2 file are replaced by U+FFFD when
   the message is read, because a MATLAB string cannot keep them; proto3 and editions files
   reject such a message, as their specification demands
@@ -235,11 +245,17 @@ Not supported:
   (`fromJson` rejects it as unknown field, `toJson` leaves the extension out), and the text of
   an extension of the type `string` is not checked for valid UTF-8. Three conformance
   tests of protobuf fail for this reason (`tests/conformance/failure_list.txt`).
-- **Names of more than 63 characters.** MATLAB allows 63 characters for a name. A message, enum
-  or package part whose own name is longer, or a field name of 63 characters or more, cannot be
-  generated: `protogen.generate` rejects the file with `protogen:generate:invalidName`, and with
-  it every file that imports it. Names of real schemas stay far below that; nesting does not
-  add up, because every level is a namespace of its own.
+- **Very long names.** MATLAB allows names of 2048 characters since R2025a and of 63 before. The
+  release that runs `protogen.generate` decides: it rejects a file with a longer name of a
+  message, enum, service, field or package part with `protogen:generate:invalidName`, and with it
+  every file that imports it. Code with names of more than 63 characters needs R2025a or newer.
+  Names of types and package parts are also names of files and end at 253 characters. Nesting
+  does not add up, because every level is a namespace of its own.
+- **Names that no MATLAB class can have.** A message, enum or service cannot be named `ans`,
+  `enumeration`, `events`, `methods` or `properties`, nor like a static method of its own class,
+  e.g. a message `schema` or an enum `values` (the methods are listed under "Compatibility").
+  `protogen.generate` rejects the file with `protogen:generate:invalidName` or
+  `protogen:generate:nameClash`. Case matters: `Events` and `Schema` are fine.
 - **The plugin of `protoc` is experimental.** `protoc --matlab_out` has never been run on
   Windows, and the CI runs the plugin scripts on no system; see "As a plugin of `protoc`".
   `protogen.generate` itself is tested on Linux, Windows and macOS.
@@ -262,7 +278,8 @@ that uses the toolbox keeps working. This holds for:
 - **`protogen.generate`** with its options, and `protogen.version`.
 - **The identifiers of the errors,** e.g. `protobuf:json:invalidValue`: a cause keeps its
   identifier.
-- **MATLAB R2022b** as the oldest release that generated code needs.
+- **MATLAB R2022b** as the oldest release that generated code needs, unless the schema has names
+  of more than 63 characters, see "Known issues".
 
 A minor version may add to all of this: a method, an option, a field of `schema()`, an error
 identifier for a new cause, support for something that was rejected before. Code that was

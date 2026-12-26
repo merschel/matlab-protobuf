@@ -4,6 +4,8 @@
 //   node dist/interop.js check  REFERENCE_FOLDER MATLAB_FOLDER OUTPUT_FOLDER
 //
 // See tests/interop/README.md for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createRegistry, fromBinary, toBinary, fromJsonString, toJsonString } from "@bufbuild/protobuf";

@@ -40,6 +40,9 @@ jobs:
             tasks: check coverage package
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No later step needs git with the token of the job, so it is not left on the runner.
+          persist-credentials: false
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
@@ -57,6 +60,11 @@ jobs:
       - uses: matlab-actions/run-build@00dc868bd6ab21ae754b8aab0c78889f8b11a5f0 # v3.5.0
         with:
           tasks: ${{ matrix.tasks }}
+      # The token is only for MATLAB; an action that follows must not see it.
+      - name: Forget the batch licensing token
+        if: ${{ always() }}
+        shell: bash
+        run: echo "MLM_LICENSE_TOKEN=" >> "$GITHUB_ENV"
       # The file is missing if a test failed; the build has failed then anyway.
       - name: Show the coverage in the summary of the run
         if: ${{ !cancelled() && matrix.tasks }}
@@ -87,6 +95,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No later step needs git with the token of the job, so it is not left on the runner.
+          persist-credentials: false
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
@@ -150,6 +161,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No later step needs git with the token of the job, so it is not left on the runner.
+          persist-credentials: false
       - name: Download protoc
         shell: bash
         run: .github/download-protoc.sh
@@ -165,3 +179,8 @@ jobs:
       - uses: matlab-actions/run-tests@27b07901ca84415a3e054326b7e34b9ffb6b6517 # v3.4.0
         with:
           select-by-folder: tests
+      # The token is only for MATLAB; an action that follows must not see it.
+      - name: Forget the batch licensing token
+        if: ${{ always() }}
+        shell: bash
+        run: echo "MLM_LICENSE_TOKEN=" >> "$GITHUB_ENV"

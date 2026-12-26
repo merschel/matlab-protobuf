@@ -6,6 +6,8 @@
 //
 // The generated packages register their types; messages are found by their
 // full name. See tests/interop/README.md for the contract that all languages follow.
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 package main
 
 import (
@@ -49,6 +51,13 @@ func readCases(reference string) []testCase {
 	return cases
 }
 
+// knows tells whether the program has a type. An input of a type that is
+// missing is not rejected but skipped.
+func knows(name string) bool {
+	_, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName(name))
+	return err == nil
+}
+
 func parse(name string, data []byte, format string) (proto.Message, error) {
 	messageType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName(name))
 	if err != nil {
@@ -88,6 +97,9 @@ func encode(reference, output string) {
 		data, _ := os.ReadFile(filepath.Join(reference, c.name+"."+c.format))
 		target := filepath.Join(output, c.name)
 		if !c.valid {
+			if !knows(c.message) {
+				continue
+			}
 			verdict := "accept"
 			if _, err := parse(c.message, data, c.format); err != nil {
 				verdict = "reject"

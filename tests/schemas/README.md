@@ -22,33 +22,31 @@ They are not part of `buildtool`, because the files must be downloaded; `run.sh`
    collide between files.
 3. The Code Analyzer checks the generated code with the rules of the project. The naming rules
    are left out, because the names of classes and fields are those of the schema.
-4. Every generated class is tried: a message is created, encoded, decoded and written and read
-   as JSON; an enum lists its values, a service its methods.
+4. Every method of every generated class is called. A new message and two messages with random
+   fields pass through the binary encoding and JSON (see `tests/+fuzz`); the names and numbers of
+   an enum must belong together; a service lists its methods.
 
 ## Result
 
-With `protoc` 37.0, on 2026-12-12:
+With `protoc` 37.0 and MATLAB R2026b, on 2026-12-26:
 
 | Collection | Proto files | translated | Classes | work | Code Analyzer issues |
 |---|---:|---:|---:|---:|---:|
-| protobuf | 78 | 75 | 1038 | 1038 | 0 |
+| protobuf | 78 | 76 | 1039 | 1039 | 0 |
 | opentelemetry | 11 | 11 | 72 | 72 | 0 |
 | googleapis | 130 | 130 | 1465 | 1465 | 0 |
 
-All 2575 generated classes work, and no names collide. Three files of protobuf are rejected, each
-with an error of the generator that names the cause:
-
-| Cause | Files | Kind |
-|---|---:|---|
-| A field name has 63 characters or more | 1 | a test of protobuf with a name of 110 characters |
-| The file has no package and the option `Namespace` is not given | 2 | as documented |
+All 2576 generated classes work, and no names collide. Two files of protobuf are rejected, because
+they have no package and the option `Namespace` is not given, as documented. Before R2025a, which
+allows names of 2048 characters instead of 63, a third file is rejected: a test of protobuf with a
+field name of 110 characters.
 
 **Nested types.** Until 2026-12-04, the class of a nested type joined the names of all enclosing
 messages, and 18 files were rejected because such a name exceeded the 63 characters of MATLAB:
 `google/api/metric.proto` with
 `MetricDescriptor.MetricDescriptorMetadata.TimeSeriesResourceHierarchyLevel` and the files that
 import it, three more types of googleapis and one of protobuf. A nested type is now a class in
-the namespace of its message, so every level has its own 63 characters. Among the 2575 types,
+the namespace of its message, so every level has a name of its own. Among the 2576 types,
 none is named like a static method of its enclosing class, which the generator would reject.
 
 ## Running the tests
@@ -60,12 +58,12 @@ tests/schemas/run.sh all
 or step by step: `sources`, `matlab`. Needed are `curl`, `matlab` on the path and the `protoc`
 of the tests in `build/protoc-<version>`. The first step downloads three archives from GitHub,
 14 MB for googleapis, and checks them against `sources-sha256.txt`. The second step takes about
-two minutes and writes the tables above to `build/schemas/summary.md`.
+six minutes and writes the tables above to `build/schemas/summary.md`.
 
 Without `matlab` on the path, run the step `matlab` in an open MATLAB, from the project folder:
 
 ```matlab
-addpath("toolbox", "tests/schemas/matlab");
+addpath("toolbox", "tests", "tests/schemas/matlab");
 collections = schematest.corpora();
 addpath(collections.outputFolder);
 schematest.run(collections);

@@ -19,6 +19,11 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     %
     %   isSpecial is false for all other types; TEXT is "" then.
     %
+    %   The values are taken as encode takes them: a number is converted to the
+    %   class of its field, which rounds it, a field that was cleared with []
+    %   has its default value, and an array in a singular field or NaN in an
+    %   integer or bytes field throws protobuf:message:invalidValue.
+    %
     %   See also protogen.runtime.jsonWellKnownValue, protogen.runtime.jsonMessageText.
 
     % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
@@ -30,11 +35,14 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         level (1,1) double
     end
 
+    import protogen.runtime.isInJsonRange
     import protogen.runtime.jsonJoin
     import protogen.runtime.jsonMembers
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonScalarText
     import protogen.runtime.jsonWellKnownNames
+    import protogen.runtime.rejectMissing
+    import protogen.runtime.rejectNaN
     import protogen.runtime.typeRegistry
 
     isSpecial = true;
@@ -45,33 +53,36 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     kind = extractAfter(info.fullName, "google.protobuf.");
     switch kind
         case "Timestamp"
-            seconds = double(message.seconds);
-            % 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z, the range of the JSON form.
-            if seconds < -62135596800 || seconds > 253402300799 || message.nanos < 0 || message.nanos > 999999999
-                error("protobuf:json:invalidValue", "The Timestamp is outside of the years 0001 to 9999.");
+            seconds = wholeNumber(message.seconds, "int64");
+            nanos = wholeNumber(message.nanos, "int32");
+            if ~isInJsonRange(seconds, kind) || nanos < 0 || nanos > 999999999
+                error("protobuf:json:invalidValue", ...
+                    "The Timestamp is outside of the years 0001 to 9999, or its nanos are not within 0 and 999999999.");
             end
             time = datetime(seconds, ConvertFrom="posixtime", TimeZone="UTC", Format="yyyy-MM-dd'T'HH:mm:ss");
-            text = """" + string(time) + fraction(message.nanos) + "Z""";
+            text = """" + string(time) + fraction(nanos) + "Z""";
         case "Duration"
-            seconds = double(message.seconds);
-            nanos = double(message.nanos);
-            if abs(seconds) > 315576000000 || abs(nanos) > 999999999 || (seconds * nanos < 0)
+            seconds = wholeNumber(message.seconds, "int64");
+            nanos = wholeNumber(message.nanos, "int32");
+            if ~isInJsonRange(seconds, kind) || abs(nanos) > 999999999 || seconds * nanos < 0
                 error("protobuf:json:invalidValue", "The Duration is out of range or has mixed signs.");
             end
             signText = "";
             if seconds < 0 || nanos < 0
                 signText = "-";
             end
-            text = """" + signText + compose("%d", abs(message.seconds)) + fraction(abs(nanos)) + "s""";
+            text = """" + signText + compose("%d", abs(seconds)) + fraction(abs(nanos)) + "s""";
         case {"DoubleValue", "FloatValue", "Int64Value", "UInt64Value", "Int32Value", "UInt32Value", ...
                 "BoolValue", "StringValue", "BytesValue"}
-            text = jsonScalarText(message.value, info.fields(1).type, "");
+            type = info.fields(1).type;
+            text = jsonScalarText(singularValue(message.value, type), type, "");
         case "Struct"
             map = message.fields;
             if ~isConfigured(map) || numEntries(map) == 0
                 text = "{}";
             else
                 mapKeys = keys(map);
+                rejectMissing(mapKeys);
                 mapValues = values(map);
                 members = strings(numel(mapKeys), 1);
                 for idxMember = 1:numel(mapKeys)
@@ -92,6 +103,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
         case "FieldMask"
             % Paths are written in lowerCamelCase: user.display_name -> user.displayName.
             snakePaths = string(message.paths(:));
+            rejectMissing(snakePaths);
             paths = regexprep(snakePaths, "_([a-z])", "${upper($1)}");
             % A path must read back as it was, which upper-case letters and
             % underscores that are not followed by a letter do not.
@@ -114,7 +126,10 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
                 error("protobuf:json:invalidValue", ...
                     "An Any is nested deeper than 200 levels, which fromJson would not read.");
             end
-            typeName = regexprep(string(message.type_url), "^.*/", "");
+            typeUrl = string(singularValue(message.type_url, "string"));
+            typeName = regexprep(typeUrl, "^.*/", "");
+            % Before decode, which would convert NaN to 0.
+            rejectNaN(message.value, "bytes");
             registry = typeRegistry();
             if typeName == ""
                 % Without a type, the packed message cannot be written; only
@@ -131,7 +146,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             end
             packedClass = registry(typeName);
             packed = feval(packedClass + ".decode", message.value);
-            typeMember = """@type""" + separator + jsonencode(string(message.type_url));
+            typeMember = """@type""" + separator + jsonencode(typeUrl);
             if ismember(typeName, jsonWellKnownNames())
                 members = [typeMember; """value""" + separator + jsonMessageText(packedClass, packed, isPretty, level + 1)];
             else
@@ -154,18 +169,23 @@ function text = valueText(info, message, isPretty, level)
         level (1,1) double
     end
 
+    import protogen.runtime.checkSingular
     import protogen.runtime.jsonMessageText
     import protogen.runtime.jsonScalarText
+    import protogen.runtime.rejectNaN
 
     fieldNames = [info.fields.name];
     if ~isempty(message.number_value)
+        checkSingular(message.number_value, "double");
         if ~isfinite(message.number_value)
             error("protobuf:json:invalidValue", "A Value cannot hold NaN or an infinite number in JSON.");
         end
         text = jsonScalarText(message.number_value, "double", "");
     elseif ~isempty(message.string_value)
+        checkSingular(message.string_value, "string");
         text = jsonScalarText(message.string_value, "string", "");
     elseif ~isempty(message.bool_value)
+        checkSingular(message.bool_value, "bool");
         text = jsonScalarText(message.bool_value, "bool", "");
     elseif ~isempty(message.struct_value)
         text = jsonMessageText(info.fields(fieldNames == "struct_value").className, message.struct_value, ...
@@ -175,8 +195,50 @@ function text = valueText(info, message, isPretty, level)
             isPretty, level);
     else
         % null_value, or a Value without any kind.
+        if ~isempty(message.null_value)
+            checkSingular(message.null_value, "enum");
+            rejectNaN(message.null_value, "enum");
+        end
         text = "null";
     end
+end
+
+function value = singularValue(value, type)
+    %SINGULARVALUE  Value of a singular field without presence, as encode takes it.
+    %   A field that was cleared with [] has the default value of TYPE. An
+    %   array throws protobuf:message:invalidValue.
+
+    arguments
+        value
+        type (1,1) string
+    end
+
+    import protogen.runtime.checkSingular
+
+    if ~isempty(value)
+        checkSingular(value, type);
+    elseif type == "string"
+        value = "";
+    elseif type ~= "bytes"
+        value = 0;
+    end
+end
+
+function number = wholeNumber(value, type)
+    %WHOLENUMBER  Value of an integer field as double, rounded as encode does.
+    %   TYPE is "int32" or "int64". NaN throws protobuf:message:invalidValue.
+    %   double holds all seconds and nanos in the range exactly.
+
+    arguments
+        value
+        type (1,1) string
+    end
+
+    import protogen.runtime.rejectNaN
+
+    number = double(singularValue(value, type));
+    rejectNaN(number, type);
+    number = double(cast(number, type));
 end
 
 function text = fraction(nanos)

@@ -15,6 +15,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
     %
     %   All comparisons are exact, because both encodings are lossless.
 
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+
     properties (TestParameter)
         % Reference message: name of its files and its generated class.
         Reference = struct( ...
@@ -265,6 +267,151 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(encode(struct("f_int32", 1.5)), encode(struct("f_int32", 2)));
             % [] in a repeated bytes field is no element.
             testCase.verifyEmpty(encode(struct("r_bytes", [])));
+        end
+
+        function writersRejectMissingText(testCase)
+            % Protocol buffers have no missing text. An empty cell of a table
+            % must not silently become empty text, a field that is left out or
+            % the null of JSON, which fromJson rejects in lists and maps.
+            none = string(missing);
+            cases = {
+                "alltypes.AllTypes", "f_string", none
+                "alltypes.AllTypes", "f_string", missing
+                "alltypes.AllTypes", "f_string", ["" none]
+                "alltypes.AllTypes", "o_string", none
+                "alltypes.AllTypes", "c_string", none
+                "alltypes.AllTypes", "r_string", ["a"; none; "b"]
+                "alltypes.AllTypes", "r_string", {'a', none}
+                "alltypes.AllTypes", "m_counts", dictionary(none, int32(1))
+                "legacy.Legacy", "id", none
+                "wellknown.WellKnown", "names", dictionary(int32(1), none)
+                "wellknown.WellKnown", "string_value", struct("value", none)
+                "wellknown.WellKnown", "value", struct("string_value", none)
+                "wellknown.WellKnown", "struct_value", struct("fields", dictionary(none, struct("bool_value", true)))
+                "wellknown.WellKnown", "field_mask", struct("paths", ["a"; none])
+                "wellknown.WellKnown", "any_item", struct("type_url", none)
+                };
+            for idxCase = 1:size(cases, 1)
+                [className, fieldName, value] = cases{idxCase, :};
+                message = struct();
+                message.(fieldName) = value;
+                for method = ["encode", "toJson"]
+                    testCase.verifyError(@() feval("demo." + className + "." + method, message), ...
+                        "protobuf:message:invalidValue", "Row " + idxCase + ", " + fieldName + ", " + method);
+                end
+            end
+
+            % Empty text and a cleared field are no missing text.
+            for value = {"", '', [], strings(0, 1)}
+                testCase.verifyEmpty(demo.alltypes.AllTypes.encode(struct("f_string", value)));
+                testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("f_string", value)), "{}");
+            end
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_string", ["a"; ""])), "{""rString"":[""a"",""""]}");
+        end
+
+        function writersRejectNaNInOtherThanFloats(testCase)
+            % MATLAB converts NaN to the integer 0. Written like this, a
+            % missing measurement would arrive as a measured zero.
+            cases = cell(0, 3);
+            for name = ["int32", "int64", "uint32", "uint64", "sint32", "sint64", "fixed32", "fixed64", ...
+                    "sfixed32", "sfixed64", "bool", "color"]
+                cases = [cases; {
+                    "alltypes.AllTypes", "f_" + name, NaN
+                    "alltypes.AllTypes", "r_" + name, [1; NaN; 0]
+                    }]; %#ok<AGROW> a few rows of a test
+            end
+            cases = [cases; {
+                "alltypes.AllTypes", "f_int32", single(NaN)
+                "alltypes.AllTypes", "o_int32", NaN
+                "alltypes.AllTypes", "o_bool", NaN
+                "alltypes.AllTypes", "c_uint32", NaN
+                "alltypes.AllTypes", "c_color", NaN
+                "alltypes.AllTypes", "r_unpacked", [1 NaN]
+                "alltypes.AllTypes", "m_counts", dictionary(["a" "b"], [1 NaN])
+                "alltypes.AllTypes", "f_nested", struct("id", NaN)
+                "alltypes.AllTypes", "f_bytes", [1 NaN 3]
+                "alltypes.AllTypes", "r_bytes", {{uint8(1), NaN}}
+                "alltypes.AllTypes", "r_bytes", [1 NaN]
+                "wellknown.WellKnown", "flags", dictionary(true, {[1 NaN]})
+                "wellknown.WellKnown", "bytes_value", struct("value", NaN)
+                "wellknown.WellKnown", "any_item", struct("value", NaN)
+                "wellknown.WellKnown", "any_item", struct("type_url", "x/google.protobuf.Duration", "value", [8 NaN])
+                "wellknown.WellKnown", "names", dictionary(NaN, "x")
+                "wellknown.WellKnown", "int64_value", struct("value", NaN)
+                "wellknown.WellKnown", "bool_value", struct("value", NaN)
+                "wellknown.WellKnown", "value", struct("bool_value", NaN)
+                "wellknown.WellKnown", "value", struct("null_value", NaN)
+                "wellknown.WellKnown", "time", struct("seconds", NaN)
+                "wellknown.WellKnown", "time", struct("nanos", NaN)
+                "wellknown.WellKnown", "duration", struct("seconds", NaN)
+                "wellknown.WellKnown", "duration", struct("nanos", NaN)
+                }];
+            for idxCase = 1:size(cases, 1)
+                [className, fieldName, value] = cases{idxCase, :};
+                message = struct(fieldName, value);
+                for method = ["encode", "toJson"]
+                    testCase.verifyError(@() feval("demo." + className + "." + method, message), ...
+                        "protobuf:message:invalidValue", "Row " + idxCase + ", " + fieldName + ", " + method);
+                end
+            end
+
+            % A floating-point field has the value NaN, a cleared field is not
+            % set, and other numbers are still rounded and limited.
+            roundTrip = @(message) demo.alltypes.AllTypes.decode(demo.alltypes.AllTypes.encode(message));
+            decoded = roundTrip(struct("f_double", NaN, "r_float", [1 NaN], "f_int32", [], "f_bool", [], ...
+                "f_int64", 2.7, "f_uint32", -5, "r_sint32", [Inf -Inf]));
+            testCase.verifyEqual(decoded.f_double, NaN);
+            testCase.verifyEqual(decoded.r_float, single([1; NaN]));
+            testCase.verifyEqual(decoded.f_int32, int32(0));
+            testCase.verifyEqual(decoded.f_bool, false);
+            testCase.verifyEqual(decoded.f_int64, int64(3));
+            testCase.verifyEqual(decoded.f_uint32, uint32(0));
+            testCase.verifyEqual(decoded.r_sint32, [intmax("int32"); intmin("int32")]);
+            testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("f_double", NaN, "f_bool", 1)), ...
+                "{""fDouble"":""NaN"",""fBool"":true}");
+        end
+
+        function jsonShowsMapKeysLikeEncode(testCase)
+            % encode converts a key to the type of the schema. JSON must show
+            % the same key, else fromJson rejects what toJson wrote.
+            className = "demo.wellknown.WellKnown";
+            cases = {
+                "names", dictionary(2.7, "x"), "3"
+                "names", dictionary(-0.4, "x"), "0"
+                "names", dictionary(1e10, "x"), "2147483647"
+                "names", dictionary(int32(-5), "x"), "-5"
+                "ratios", dictionary(1e15, 0.5), "1000000000000000"
+                "ratios", dictionary(-1, 0.5), "0"
+                "ratios", dictionary(intmax("uint64"), 0.5), "18446744073709551615"
+                "flags", dictionary(1, {uint8(7)}), "true"
+                "flags", dictionary(false, {uint8(7)}), "false"
+                };
+            for idxCase = 1:size(cases, 1)
+                [name, map, key] = cases{idxCase, :};
+                message = struct(name, map);
+                text = feval(className + ".toJson", message);
+                testCase.verifySubstring(text, "{""" + key + """:", "Row " + idxCase);
+                testCase.verifyEqual(feval(className + ".fromJson", text), ...
+                    feval(className + ".decode", feval(className + ".encode", message)), "Row " + idxCase);
+            end
+            % A key that is text already stays as it is.
+            testCase.verifyEqual(feval(className + ".toJson", struct("names", dictionary("5", "x"))), ...
+                "{""names"":{""5"":""x""}}");
+        end
+
+        function negativeZeroIsAnInteger(testCase)
+            % A program that rounds a small negative number may write -0.
+            fromJson = @demo.alltypes.AllTypes.fromJson;
+            for text = ["-0", "-0.0", "-0e3", """-0"""]
+                for name = ["Int32", "Int64", "Uint32", "Uint64", "Fixed64", "Sint64"]
+                    message = fromJson("{""f" + name + """: " + text + ", ""r" + name + """: [1, " + text + "]}");
+                    testCase.verifyEqual(double(message.("f_" + lower(name))), 0, name + ": " + text);
+                    testCase.verifyEqual(double(message.("r_" + lower(name))), [1; 0], name + ": " + text);
+                end
+            end
+            for text = ["-1", "-0.5", "-"]
+                testCase.verifyError(@() fromJson("{""fUint64"": """ + text + """}"), "protobuf:json:invalidValue", text);
+            end
         end
 
         function encodeRejectsMisspelledField(testCase)
@@ -858,6 +1005,57 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() toJson(message), "protobuf:json:unknownType");
         end
 
+        function jsonShowsWellKnownTypesLikeEncode(testCase)
+            toJson = @demo.wellknown.WellKnown.toJson;
+            encode = @demo.wellknown.WellKnown.encode;
+            % encode rounds a number to the integer of the field and takes []
+            % as the default value. JSON must show the same message.
+            % posixtime(datetime("now")) is no whole number, for example.
+            written = {
+                "time", struct("seconds", 1700000000.7), """2023-11-14T22:13:21Z"""
+                "time", struct("seconds", single(2.5), "nanos", 0.4), """1970-01-01T00:00:03Z"""
+                "time", struct("seconds", [], "nanos", []), """1970-01-01T00:00:00Z"""
+                "time", struct("nanos", 1.5e6), """1970-01-01T00:00:00.001500Z"""
+                "duration", struct("seconds", 1.5), """2s"""
+                "duration", struct("seconds", -0.4), """0s"""
+                "duration", struct("seconds", -0.4, "nanos", 5), """0.000000005s"""
+                "duration", struct("seconds", 253402300799.4), """253402300799s"""
+                "duration", struct("seconds", [], "nanos", -0.4), """0s"""
+                "double_value", struct("value", []), "0"
+                "int64_value", struct("value", []), """0"""
+                "bool_value", struct("value", []), "false"
+                "string_value", struct("value", []), """"""
+                "bytes_value", struct("value", []), """"""
+                "any_item", struct("type_url", []), "{}"
+                };
+            for idxCase = 1:size(written, 1)
+                [name, value, expected] = written{idxCase, :};
+                message = struct(name, value);
+                text = toJson(message);
+                testCase.verifyEqual(extractAfter(text, ":"), expected + "}", "Row " + idxCase + ", " + name);
+                testCase.verifyEqual(toJson(demo.wellknown.WellKnown.decode(encode(message))), text, ...
+                    "Row " + idxCase + ", " + name + ", differs from the bytes.");
+            end
+
+            % An array is no value of a singular field.
+            rejected = {
+                "time", struct("seconds", [1 2])
+                "duration", struct("nanos", [1 2])
+                "double_value", struct("value", [1 2 3])
+                "string_value", struct("value", ["a" "b"])
+                "value", struct("number_value", [1 2])
+                "value", struct("string_value", ["a" "b"])
+                "value", struct("bool_value", [true false])
+                "value", struct("null_value", [0 0])
+                "any_item", struct("type_url", ["a" "b"])
+                };
+            for idxCase = 1:size(rejected, 1)
+                message = struct(rejected{idxCase, 1}, rejected{idxCase, 2});
+                testCase.verifyError(@() toJson(message), "protobuf:message:invalidValue", "Row " + idxCase);
+                testCase.verifyError(@() encode(message), "protobuf:message:invalidValue", "Row " + idxCase);
+            end
+        end
+
         function nestingOfAnyIsLimitedInJson(testCase)
             % decode does not look into the bytes of an Any, so only toJson
             % sees how deeply Any are nested in each other.
@@ -893,6 +1091,25 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
             % An empty object is an Any that holds nothing.
             testCase.verifyEqual(fromJson("{""anyItem"": {}}").any_item, google.protobuf.Any.new());
+        end
+
+        function membersOfAnyAreChecked(testCase)
+            fromJson = @(members, varargin) demo.wellknown.WellKnown.fromJson("{""anyItem"": {" + members + "}}", varargin{:});
+            type = """@type"": ""type.googleapis.com/google.protobuf.Duration""";
+            other = """@type"": ""type.googleapis.com/google.protobuf.Empty""";
+            value = """value"": ""1s""";
+            expected = fromJson(type + "," + value);
+
+            % A misspelled member must not vanish, as in any other message.
+            withUnknown = type + "," + value + ", ""foo"": 7";
+            testCase.verifyError(@() fromJson(withUnknown), "protobuf:json:unknownField");
+            testCase.verifyEqual(fromJson(withUnknown, IgnoreUnknownFields=true), expected);
+            % Of two members with one name, none is the right one.
+            for members = [type + "," + type + "," + value, type + "," + other + "," + value, ...
+                    type + "," + value + "," + value, type + "," + value + ", ""value"": ""2s"""]
+                testCase.verifyError(@() fromJson(members), "protobuf:json:invalidValue", members);
+                testCase.verifyError(@() fromJson(members, IgnoreUnknownFields=true), "protobuf:json:invalidValue", members);
+            end
         end
 
         function fieldMaskMustReadBackUnchanged(testCase)
@@ -1302,13 +1519,18 @@ classdef GeneratorTest < matlab.unittest.TestCase
             % come from anywhere; its default must not become code as it is.
             % Field 1 of Modern is an int32, field 9 an enum.
             for idxField = [1 9]
-                descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) setDefault(fileSet, idxField));
+                descriptorFile = testCase.editedDescriptorSet(folder, ...
+                    @(fileSet) setDefault(fileSet, idxField, "1); disp(""x""); ("));
                 testCase.verifyError(@() generate(descriptorFile), "protogen:generate:invalidDefault");
             end
+            % An Arabic-Indic digit is no digit of an integer.
+            descriptorFile = testCase.editedDescriptorSet(folder, ...
+                @(fileSet) setDefault(fileSet, 1, string(char(0x0661))));
+            testCase.verifyError(@() generate(descriptorFile), "protogen:generate:invalidDefault");
             testCase.verifyFalse(isfolder(fullfile(folder, "out")));
 
-            function fileSet = setDefault(fileSet, idxField)
-                fileSet.file(end).message_type(1).field(idxField).default_value = "1); disp(""x""); (";
+            function fileSet = setDefault(fileSet, idxField, defaultValue)
+                fileSet.file(end).message_type(1).field(idxField).default_value = defaultValue;
             end
         end
 
@@ -1431,6 +1653,21 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function warningsOfProtocAreShown(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            protoFile = fullfile(folder, "unused.proto");
+            generate = @() protogen.generate(protoFile, OutputFolder=fullfile(folder, "out"), Protoc=testCase.Protoc);
+            lines = ["syntax = ""proto3"";"; "package demo.unused;"; "import ""google/protobuf/any.proto"";"; "message M {}"];
+
+            writelines(lines, protoFile);
+            written = testCase.verifyWarning(generate, "protogen:protoc:warning");
+            testCase.verifySubstring(lastwarn, "google/protobuf/any.proto is unused");
+            testCase.verifyTrue(all(isfile(written)));
+            writelines(lines([1 2 4]), protoFile);
+            testCase.verifyWarningFree(generate);
+        end
+
         function shellQuoteProtectsArguments(testCase)
             quote = @protogen.internal.shellQuote;
 
@@ -1473,6 +1710,27 @@ classdef GeneratorTest < matlab.unittest.TestCase
             end
         end
 
+        function folderThatProtocWouldSplitIsNamed(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            splitFolder = fullfile(folder, "a" + pathsep + "b");
+            other = fullfile(folder, "other");
+            mkdir(splitFolder);
+            mkdir(other);
+            protoFile = fullfile(splitFolder, "probe.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.split;"; "message Probe { int32 a = 1; }"], protoFile);
+            generate = @(varargin) protogen.generate(protoFile, varargin{:}, OutputFolder=fullfile(folder, "out"), ...
+                Protoc=testCase.Protoc);
+
+            testCase.verifyError(@() generate(), "protogen:generate:invalidFolder");
+            testCase.verifyError(@() generate(ProtoPath=[folder, splitFolder]), "protogen:generate:invalidFolder");
+            testCase.verifySubstring(testCase.errorMessage(@() generate()), splitFolder);
+            % The message names this way out. A list of folders in one text
+            % is no folder and still works.
+            testCase.verifyTrue(any(endsWith(generate(ProtoPath=folder), "Probe.m")));
+            testCase.verifyTrue(any(endsWith(generate(ProtoPath=other + pathsep + folder), "Probe.m")));
+        end
+
         function errorLeavesNoPartialOutput(testCase)
             import matlab.unittest.fixtures.TemporaryFolderFixture
             % The field delimited of Modern refers to a type that the set does
@@ -1505,7 +1763,8 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyError(@() generate(protoFile, Protoc=testCase.Protoc), "protogen:generate:nameClash");
             % A descriptor set may come from anywhere. Its names become file
             % names, so they must not leave the output folder or break MATLAB.
-            for name = ["../../outside", "end", "a b", string(repmat('x', 1, 64))]
+            % A file name of 254 characters leaves no room for ".m".
+            for name = ["../../outside", "end", "a b", string(repmat('x', 1, 254))]
                 descriptorFile = testCase.editedDescriptorSet(folder, @(fileSet) renameFirstMessage(fileSet, name));
                 testCase.verifyError(@() generate(DescriptorSet=descriptorFile), "protogen:generate:invalidName", ...
                     "The message name " + name + " was accepted.");
@@ -1604,15 +1863,215 @@ classdef GeneratorTest < matlab.unittest.TestCase
             fields = fullfile(folder, "fields.proto");
             writelines(["syntax = ""proto2"";"; "package demo.collide;"; ...
                 "message Fields { optional int32 end = 1; optional int32 end_ = 2; }"], fields);
-            % 63 characters leave no room for an appended underscore.
-            long = fullfile(folder, "long.proto");
-            writelines(["syntax = ""proto3"";"; "package demo.collide;"; ...
-                "message Long { int32 " + string(repmat('a', 1, 63)) + " = 1; }"], long);
 
             testCase.verifyError(@() generate(classes), "protogen:generate:nameClash");
             testCase.verifyError(@() generate(fields), "protogen:generate:nameClash");
-            testCase.verifyError(@() generate(long), "protogen:generate:invalidName");
             testCase.verifyFalse(isfolder(fullfile(folder, "out")), "Files were written although a name is invalid.");
+        end
+
+        function namesMayBeAsLongAsMatlabAllows(testCase)
+            % The limit is the one of the release that runs this test: 63
+            % characters before R2025a, 2048 since then. The names of types
+            % and packages are also names of files.
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            protoFile = fullfile(folder, "long.proto");
+            nMaxType = min(namelengthmax, 253);
+            % A leading underscore costs two characters more: _a becomes x_a_.
+            plain = longName("p", namelengthmax);
+            renamed = longName("_", namelengthmax - 2);
+            package = longName("q", min(namelengthmax, 100));
+            message = longName("M", nMaxType);
+            enum = longName("E", nMaxType);
+
+            tooLong = [package, message, enum, plain, renamed];
+            tooLong(1) = longName("q", nMaxType + 1);
+            tooLong(2:5) = tooLong(2:5) + "a";
+            for idxName = 1:numel(tooLong)
+                names = [package, message, enum, plain, renamed];
+                names(idxName) = tooLong(idxName);
+                writeSchema(names);
+                testCase.verifyError(@() generate(), "protogen:generate:invalidName", "Name " + idxName);
+            end
+            testCase.verifyFalse(isfolder(outputFolder), "Files were written although a name is invalid.");
+
+            writeSchema([package, message, enum, plain, renamed]);
+            generate();
+            testCase.applyFixture(PathFixture(outputFolder));
+            call = @(method, varargin) feval(package + "." + message + "." + method, varargin{:});
+            value = call("new");
+            testCase.verifyEqual(string(fieldnames(value)), [plain; "x" + renamed + "_"; "kind"; "unknownFields"]);
+            value.(plain) = int32(1);
+            value.("x" + renamed + "_") = int32(2);
+            value.kind = feval(package + "." + enum + ".fromName", "ONE");
+            testCase.verifyEqual(call("encode", value), uint8([8 1 16 2 24 1]));
+            testCase.verifyEqual(call("decode", call("encode", value)), value);
+            testCase.verifyEqual(call("fromJson", call("toJson", value)), value);
+
+            function name = longName(start, nCharacters)
+                name = start + string(repmat('a', 1, nCharacters - 1));
+            end
+
+            function writeSchema(names)
+                writelines(["syntax = ""proto3"";"; "package " + names(1) + ";"; ...
+                    "message " + names(2) + " {"; "  int32 " + names(4) + " = 1;"; "  int32 " + names(5) + " = 2;"; ...
+                    "  " + names(3) + " kind = 3;"; "}"; ...
+                    "enum " + names(3) + " { ZERO = 0; ONE = 1; }"], protoFile);
+            end
+
+            function generate()
+                protogen.generate(protoFile, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            end
+        end
+
+        function typeMustNotReplaceRuntimeFunction(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            protoFile = fullfile(folder, "outer.proto");
+            writelines(["syntax = ""proto3"";"; "package demo.rt;"; "import ""inner.proto"";"; ...
+                "message Outer { demo.rt.runtime.Inner inner = 1; }"], protoFile);
+            generate = @(varargin) protogen.generate(protoFile, varargin{:}, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            % Windows and macOS hold splitfields.m and splitFields.m as one file.
+            for name = ["splitFields", "splitfields", "typeRegistry"]
+                writeInner(name);
+                testCase.verifyError(@() generate(), "protogen:generate:nameClash", name);
+            end
+            testCase.verifyFalse(isfolder(outputFolder), "Files were written although a name is invalid.");
+
+            % Another namespace for the runtime solves it, and other types
+            % may lie next to the runtime functions.
+            generate(RuntimeNamespace="demo.rt.functions");
+            rmdir(outputFolder, "s");
+            writeInner("Other");
+            generate();
+            testCase.applyFixture(PathFixture(outputFolder));
+            bytes = uint8([10 2 8 1]);
+            testCase.verifyEqual(demo.rt.Outer.encode(demo.rt.Outer.decode(bytes)), bytes);
+
+            function writeInner(name)
+                writelines(["syntax = ""proto3"";"; "package demo.rt.runtime;"; "message Inner { " + name + " a = 1; }"; ...
+                    "message " + name + " { int32 a = 1; }"], fullfile(folder, "inner.proto"));
+            end
+        end
+
+        function namesThatNoClassCanHaveAreRejected(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            protoFile = fullfile(folder, "names.proto");
+            generate = @() protogen.generate(protoFile, OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            kinds = ["message", "enum", "service"];
+            bodies = ["{ int32 a = 1; }", "{ ZERO = 0; }", "{}"];
+            % The methods come from generated classes, so that this test finds
+            % a new one that is missing in the list of validateNames.
+            classes = [?demo.modern.Modern, ?demo.modern.Shape, ?demo.wellknown.Search];
+            for idxKind = 1:numel(kinds)
+                methodList = classes(idxKind).MethodList;
+                isOwn = [methodList.Static] & [methodList.DefiningClass] == classes(idxKind) ...
+                    & ~ismember({methodList.Name}, "empty");
+                ownNames = string({methodList(isOwn).Name});
+                testCase.assertNotEmpty(ownNames);
+                reserved = ["ans", "enumeration", "events", "methods", "properties"];
+                identifiers = "protogen:generate:" + [repmat("nameClash", size(ownNames)), repmat("invalidName", size(reserved))];
+                names = [ownNames, reserved];
+                for idxName = 1:numel(names)
+                    writelines(["syntax = ""proto3"";"; "package demo.names;"; ...
+                        kinds(idxKind) + " " + names(idxName) + " " + bodies(idxKind)], protoFile);
+                    testCase.verifyError(generate, identifiers(idxName), kinds(idxKind) + " " + names(idxName));
+                end
+            end
+            testCase.verifyFalse(isfolder(outputFolder), "Files were written although a name is invalid.");
+
+            % The usual spelling with a capital letter, a method of another
+            % kind of class, and a package with a reserved name are allowed.
+            writelines(["syntax = ""proto3"";"; "package demo.events;"; "message Events { Schema first = 1; values second = 2; }"; ...
+                "message Schema { int32 a = 1; }"; "message values { int32 a = 1; }"; "enum Methods { ZERO = 0; }"], protoFile);
+            generate();
+            testCase.applyFixture(PathFixture(outputFolder));
+            message = demo.events.Events.fromJson("{""first"":{""a"":1},""second"":{""a"":2}}");
+            testCase.verifyEqual(demo.events.Events.encode(message), uint8([10 2 8 1, 18 2 8 2]));
+            testCase.verifyEqual(demo.events.Methods.toName(0), "ZERO");
+        end
+
+        function packageMayBeNamedLikeAVariable(testCase)
+            import matlab.unittest.fixtures.PathFixture
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            folder = testCase.applyFixture(TemporaryFolderFixture).Folder;
+            outputFolder = fullfile(folder, "out");
+            % decode and encode have variables of the names items and message
+            % and import the function writeDelimited. MATLAB would take
+            % items.Item.decode for a use of the variable.
+            packages = ["items", "message", "writeDelimited"];
+            for name = packages
+                writelines(["syntax = ""proto3"";"; "package " + name + ";"; "message Item { int32 a = 1; }"; ...
+                    "message Cart { Item first = 1; repeated Item list = 2; map<string, Item> by_name = 3;"; ...
+                    "  oneof choice { Item one = 4; string other = 5; } }"], fullfile(folder, name + ".proto"));
+            end
+            % Another package that uses a type of such a package is affected as well.
+            writelines(["syntax = ""proto3"";"; "package shop;"; "import ""items.proto"";"; ...
+                "message Order { repeated items.Item list = 1; }"; ...
+                "message Note { string text = 1 [json_name = ""feval(""]; }"], fullfile(folder, "shop.proto"));
+            % Every file on its own, because each has a runtime of its own.
+            for name = [packages, "shop"]
+                protogen.generate(fullfile(folder, name + ".proto"), OutputFolder=outputFolder, Protoc=testCase.Protoc);
+            end
+            testCase.applyFixture(PathFixture(outputFolder));
+            bytes = uint8([10 2 8 1, 18 2 8 2, 18 2 8 3, 26 7 10 1 107 18 2 8 4, 34 2 8 5]);
+
+            for name = packages
+                cart = feval(name + ".Cart.decode", bytes);
+                testCase.verifyEqual([cart.first.a, cart.list.a, cart.by_name("k").a, cart.one.a], int32(1:5), name);
+                testCase.verifyEqual(feval(name + ".Cart.encode", cart), bytes, name);
+                testCase.verifyEqual(feval(name + ".Cart.fromJson", feval(name + ".Cart.toJson", cart)), cart, name);
+            end
+            order = shop.Order.decode(uint8([10 2 8 7]));
+            testCase.verifyEqual(order.list.a, int32(7));
+            % Whoever passes on the files that MATLAB names as required must
+            % also get the classes that are called by their name as text.
+            for user = [fullfile("+items", "Cart.m"), fullfile("+shop", "Order.m")]
+                files = string(matlab.codetools.requiredFilesAndProducts(fullfile(outputFolder, user)));
+                testCase.verifyTrue(any(endsWith(files, filesep + "Item.m")), user + " needs Item.m.");
+            end
+            % A schema that only holds the text feval( calls nothing by name.
+            testCase.verifyFalse(contains(fileread(fullfile(outputFolder, "+shop", "Note.m")), ["%#function", "%#ok"]));
+            issues = codeIssues(outputFolder);
+            testCase.verifyEmpty(issues.Issues, formattedDisplayText(issues.Issues));
+        end
+
+        function everyVariableNameCanBeAPackage(testCase)
+            import matlab.unittest.fixtures.TemporaryFolderFixture
+            % The generator keeps a list of the names that decode and encode
+            % use, see methodCall in emitMessage. This test takes the names
+            % from the generated code, so that it finds one that is missing
+            % in the list: no class of a package with such a name may be
+            % called directly.
+            names = testCase.namesInDecodeAndEncode(fullfile(testCase.OutputFolder, "+demo"));
+            testCase.assertTrue(all(ismember(["items", "idxMembers", "isNamed", "nLevels", "tagValues", "writeGroup"], names)));
+            descriptorFile = fullfile(testCase.applyFixture(TemporaryFolderFixture).Folder, "all.binpb");
+            testCase.writeDescriptorSet(descriptorFile, ["alltypes.proto", "legacy.proto", "maps.proto"]);
+            fileSet = protogen.descriptor.FileDescriptorSet.decode(protogen.internal.readBytes(descriptorFile));
+            types = protogen.internal.collectTypes(fileSet.file, "", "");
+            % The types that the files import, e.g. Timestamp, keep their names.
+            classNames = [types.className];
+            idxDemo = find(startsWith(classNames, "demo."));
+            idxMessages = idxDemo([types(idxDemo).kind] == "message");
+
+            for name = names
+                for idxType = idxDemo
+                    types(idxType).className = name + extractAfter(classNames(idxType), "demo");
+                end
+                directCall = "(?<![\w.""])" + name + "\.[\w.]+\.(new|decode|encode)\(";
+                for idxType = idxMessages
+                    lines = protogen.internal.emitMessage(types(idxType), types, "demo.runtime");
+                    testCase.verifyEmpty(regexp(join(lines, newline), directCall, "once"), ...
+                        name + " is missing in the list of methodCall, see " + classNames(idxType) + ".");
+                end
+            end
         end
 
         function fieldMayBeNamedLikeTheUnknownFields(testCase)
@@ -1989,6 +2448,28 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 names(idxFile) = native2unicode(file(idxFileStarts(idxName):idxFileEnds(idxName)), "UTF-8");
                 contents{idxFile} = file(idxFileStarts(idxContent):idxFileEnds(idxContent));
             end
+        end
+
+        function names = namesInDecodeAndEncode(folder)
+            %NAMESINDECODEANDENCODE  Variables and imported functions of decode and encode in generated classes.
+            %   Returns the names in the classes below FOLDER as string row.
+            listing = dir(fullfile(folder, "**", "*.m"));
+            listing = listing(~contains({listing.folder}, "+runtime"));
+            code = strings(numel(listing), 1);
+            for idxFile = 1:numel(listing)
+                text = join(readlines(fullfile(listing(idxFile).folder, listing(idxFile).name)), newline);
+                sections = split(text, "        function ");
+                code(idxFile) = join([""; sections(startsWith(sections, ["message = decode(", "bytes = encode("]))], newline);
+            end
+            code = join(code, newline);
+            % What is assigned, also an element or a field of it; the variable
+            % of a loop; what is imported; an input in the arguments block.
+            names = regexp(code, "^ *(?:for )?(\w+)(?:[\.\(\{][^=\n]*)? = |^ *import [\w.]+\.(\w+)$|^ *(\w+) \([1:],[1:]\) ", ...
+                "tokens", "lineanchors");
+            % [numbers, wireTypes] = splitFields(bytes) sets several variables.
+            several = regexp(code, "^ *\[([\w, ]+)\] = ", "tokens", "lineanchors");
+            names = unique([[names{:}], split(join([several{:}], ", "), ", ")']);
+            names = names(names ~= "");
         end
 
         function names = generatedNames(folder)

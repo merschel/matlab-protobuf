@@ -1,5 +1,7 @@
 // Interop program of protobuf-kotlin for the tests of matlab-protobuf. protoc
 // writes the Java classes and their Kotlin extensions into gen/ (see ../run.sh).
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 plugins {
     kotlin("jvm") version "2.3.20"
     application

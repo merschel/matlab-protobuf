@@ -136,14 +136,15 @@ function value = integerOf(node, className, type)
             invalid(node, type);
         end
     end
+    % JSON allows a minus sign in front of zero, also for an unsigned field.
+    digits = regexprep(digits, "^-0+$", "0");
     % Plain integers are read with 64 bits, so that no digit is lost.
     if className == "uint64" || (className == "uint32" && ~startsWith(digits, "-"))
         wide = sscanf(digits, "%lu");
         isExact = compose("%u", wide) == regexprep(digits, "^0+(?=[0-9])", "");
     else
         wide = sscanf(digits, "%ld");
-        isExact = compose("%d", wide) == regexprep(digits, "^(-?)0+(?=[0-9])", "$1") ...
-            || (wide == 0 && digits == "-0");
+        isExact = compose("%d", wide) == regexprep(digits, "^(-?)0+(?=[0-9])", "$1");
     end
     if ~isscalar(wide) || ~isExact
         invalid(node, type);

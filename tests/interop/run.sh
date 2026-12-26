@@ -12,8 +12,12 @@
 #
 # Languages: python typescript javascript java kotlin cpp swift julia go rust csharp php.
 # Everything is built below build/interop, including the caches of the package
-# managers; nothing is installed into the home folder. The lock files next to
-# the sources pin the versions of the libraries. See README.md.
+# managers; only Julia installs its packages into the home folder, in ~/.julia.
+# The lock files next to the sources pin the versions of the libraries. See
+# README.md.
+#
+# If a language cannot be set up or run, the others still run, and the script
+# ends with the exit status 1. A FAIL in the results does not change the status.
 set -euo pipefail
 
 INTEROP=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -57,7 +61,8 @@ run_both() {
 setup_python() {
     enter python
     [ -d venv ] || python3 -m venv venv
-    PIP_CACHE_DIR="$CACHE/pip" venv/bin/pip install --quiet --disable-pip-version-check protobuf==7.37.0
+    PIP_CACHE_DIR="$CACHE/pip" venv/bin/pip install --quiet --disable-pip-version-check \
+        --require-hashes -r requirements.txt
     rm -rf gen && mkdir gen
     "$PROTOC" $(proto_args) --python_out=gen "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     PYTHONPATH="$PWD/gen" run_both python venv/bin/python interop.py
@@ -168,7 +173,7 @@ setup_go() {
 setup_rust() {
     enter rust
     export CARGO_HOME="$CACHE/cargo" CARGO_TARGET_DIR="$BUILD/rust/target"
-    PROTO_PATH=$(IFS=:; echo "${PROTO_PATHS[*]}") cargo build --quiet --release --locked
+    PROTOC="$PROTOC" PROTO_PATH=$(IFS=:; echo "${PROTO_PATHS[*]}") cargo build --quiet --release --locked
     run_both rust "$CARGO_TARGET_DIR/release/interop"
 }
 
@@ -178,7 +183,8 @@ setup_csharp() {
         DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
     rm -rf gen && mkdir gen
     "$PROTOC" $(proto_args) --csharp_out=gen "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
-    dotnet build --nologo --verbosity quiet -c Release -o bin
+    # Locked: the package must be the one that packages.lock.json names.
+    dotnet build --nologo --verbosity quiet -c Release -o bin -p:RestoreLockedMode=true
     run_both csharp dotnet bin/interop.dll
 }
 
@@ -213,28 +219,62 @@ run_matlab_check() {
     matlab -batch "$statement"
 }
 
+# A misspelled name must not pass for a language that failed.
+require_languages() {
+    local language
+    for language in "$@"; do
+        case " ${LANGUAGES[*]} " in
+            *" $language "*) ;;
+            *)
+                echo "There is no language $language, only: ${LANGUAGES[*]}" >&2
+                exit 1
+                ;;
+        esac
+    done
+}
+
+# Every language runs in a process of its own, so that set -e stops it at the
+# first error without stopping the others. What an earlier run left is removed
+# first: old results of a language that fails now would pass for new ones.
+run_languages() {
+    local language failed=""
+    for language in "$@"; do
+        rm -rf "$BUILD/out/$language" "$BUILD/from-matlab/$language" \
+            "$BUILD/results/matlab-$language.tsv" "$BUILD/results/$language-matlab.tsv"
+        "$0" one "$language" || failed="$failed $language"
+    done
+    if [ -n "$failed" ]; then
+        echo "FAILED to set up or run, see above:$failed" >&2
+        return 1
+    fi
+}
+
 main() {
-    [ $# -gt 0 ] || { sed -n '2,15p' "$0"; exit 1; }
+    [ $# -gt 0 ] || { sed -n '2,20p' "$0"; exit 1; }
+    local status=0
     case $1 in
         reference) python3 "$INTEROP/build_reference.py" "$PROTOC" "$BUILD/reference" ;;
         matlab) run_matlab ;;
-        matlab-check) shift; run_matlab_check "$@" ;;
+        matlab-check)
+            shift
+            require_languages "$@"
+            run_matlab_check "$@"
+            ;;
         all)
             "$0" reference
             "$0" matlab
-            "$0" "${LANGUAGES[@]}"
+            # MATLAB checks the other languages also if one of them failed.
+            "$0" "${LANGUAGES[@]}" || status=1
             "$0" matlab-check "${LANGUAGES[@]}"
+            [ "$status" -eq 0 ] || echo "At least one language FAILED to set up or run, see above." >&2
             ;;
         one) "setup_$2" ;;
         *)
-            # Every language runs in a process of its own, so that set -e
-            # stops it at the first error without stopping the others.
-            local language
-            for language in "$@"; do
-                "$0" one "$language" || echo "$language: FAILED to set up or run, see above"
-            done
+            require_languages "$@"
+            run_languages "$@" || status=1
             ;;
     esac
+    return "$status"
 }
 
 main "$@"

@@ -45,6 +45,7 @@ tests/
   protos/             test schemas and one *.textproto message per reference file
   reference/          binary and JSON files written by the Python library, committed
   tools/make_reference.py
+  tools/fetch.sh      downloads an archive and checks its checksum, for the scripts here and the CI
   interop/            optional tests against the protobuf libraries of twelve languages
   conformance/        run of the conformance test runner of protobuf, a job of its own in the CI
   schemas/            optional run of the generator over public collections of proto files
@@ -78,9 +79,11 @@ build/                not committed; may hold build/protoc-<version>/bin/protoc
    that is named like a class (checked with R2022b and the latest release on all systems of
    the CI). `validateNames` then rejects names that MATLAB or the file system cannot hold,
    before anything is written, among them a nested type that is named like a static method of
-   its enclosing class: MATLAB would find the type instead of the method. A new static method
-   of generated classes must be added to the list in `validateNames`. This naming is part of
-   the interface of generated code and must not change.
+   its enclosing class: MATLAB would find the type instead of the method. A type must not be
+   named like a static method of its own class either, because MATLAB would take the method for
+   the constructor, nor like one of the names that MATLAB reserves in a `classdef`, e.g. `events`.
+   A new static method of generated classes must be added to the list in `validateNames`. This
+   naming is part of the interface of generated code and must not change.
 4. `describeFields` turns each field into the facts the emitters need (presence, packing, group
    encoding, closed enum, map, tags, default expression).
 5. `emitMessage`, `emitEnum`, `emitService` and `emitRegistry` return source lines as string
@@ -125,6 +128,13 @@ field `unknownFields` (raw bytes) that `encode` writes back. Maps are `dictionar
 `schema()` holds as `defaultValue`; `get` (`fieldValue` of the runtime) returns it for one field
 that is `[]`, and `withDefaults` (`fillDefaults`) puts it into all scalar fields that are `[]`. This form of a message is final: a new feature must not change
 what a field holds, only add to it.
+
+A package may be named like a variable or an imported function of `decode` and `encode`, e.g.
+`items`. MATLAB would then take `items.Item.decode(...)` for a use of the variable, so `methodCall`
+in `emitMessage` writes `feval("items.Item.decode", ...)` for these names. A new variable in the
+code of these two methods must be added to the list there. The class then also holds a line
+`%#function items.Item` for every class that it calls this way, else
+`matlab.codetools.requiredFilesAndProducts` would not find them.
 
 A schema may hold any text (`json_name`, default values, file names). The emitters write such
 text only through `textLiteral` (string literal) or `commentText` (comment), never with
@@ -250,7 +260,8 @@ those of OpenTelemetry and a part of googleapis, about 220 files, and lets the g
 translate them; the Code Analyzer then checks the generated code, and every class is tried once.
 Neither `buildtool` nor the CI runs this. Run it after a change of `collectTypes`,
 `validateNames`, `describeFields` or an emitter; `tests/schemas/README.md` has the last result.
-Of the three files that are rejected, one has a field name of 110 characters and two have no package.
+Two files are rejected, because they have no package. Before R2025a, a third one is: it has a field
+name of 110 characters, and MATLAB allowed 63.
 
 **protoc versions.** Edition 2024 needs `protoc` 32, edition 2026 needs 36. The tests prefer
 `build/protoc-*/bin/protoc` and skip, with a message, what the `protoc` they find is too old for.

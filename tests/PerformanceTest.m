@@ -24,6 +24,8 @@ classdef PerformanceTest < matlab.perftest.TestCase
     %   The messages are those of the descriptor classes of the generator,
     %   which are generated code, so the tests need no protoc.
 
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+
     properties (Constant)
         % How much larger the second input of every test is.
         Factor = 8

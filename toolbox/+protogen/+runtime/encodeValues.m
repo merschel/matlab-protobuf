@@ -5,7 +5,8 @@ function bytes = encodeValues(numbers, type)
     %   the field type TYPE without tags as uint8 row, e.g. as payload of a
     %   packed repeated field. NUMBERS are converted to the MATLAB class of TYPE
     %   first, see decodeValues; this conversion rounds and saturates like any
-    %   MATLAB integer conversion.
+    %   MATLAB integer conversion. NaN, which has no integer, throws
+    %   protobuf:message:invalidValue unless TYPE is "double" or "float".
     %
     %   See also protogen.runtime.decodeValues.
 
@@ -19,8 +20,10 @@ function bytes = encodeValues(numbers, type)
     import protogen.runtime.encodeVarints
     import protogen.runtime.encodeZigzag
     import protogen.runtime.reinterpret
+    import protogen.runtime.rejectNaN
 
     numbers = numbers(:);
+    rejectNaN(numbers, type);
     switch type
         case {"int32", "enum"}
             bytes = encodeVarints(reinterpret(int64(int32(numbers)), "uint64"));

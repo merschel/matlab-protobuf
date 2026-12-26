@@ -16,6 +16,7 @@ function lines = emitRegistry(types, runtimeNamespace)
         runtimeNamespace (1,1) string
     end
 
+    import protogen.internal.bracketed
     import protogen.internal.textLiteral
 
     % A file may hold no type at all; [types.kind] is then no text to compare.
@@ -29,13 +30,9 @@ function lines = emitRegistry(types, runtimeNamespace)
     if isempty(messages)
         body = "registry = dictionary(string.empty(0, 1), string.empty(0, 1));";
     else
-        nameList = join(textLiteral(names), ", ..." + newline + "    ");
-        classList = join(textLiteral(classes), ", ..." + newline + "    ");
-        if ~isscalar(messages)
-            % Brackets around a single value would be flagged by the Code Analyzer.
-            nameList = "[" + nameList + "]";
-            classList = "[" + classList + "]";
-        end
+        separator = ", ..." + newline + "    ";
+        nameList = bracketed(join(textLiteral(names), separator), numel(messages));
+        classList = bracketed(join(textLiteral(classes), separator), numel(messages));
         body = [
             "registry = dictionary( ..."
             "    " + nameList + ", ..."

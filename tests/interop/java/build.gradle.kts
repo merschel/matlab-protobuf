@@ -1,5 +1,7 @@
 // Interop program of protobuf-java for the tests of matlab-protobuf. The
 // generated classes are written by protoc into gen/ (see ../run.sh).
+//
+// Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
 plugins {
     application
 }

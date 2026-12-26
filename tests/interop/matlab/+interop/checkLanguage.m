@@ -35,6 +35,7 @@ function nFailures = checkLanguage(referenceFolder, languageFolder, language, re
     import interop.firstDifference
     import interop.readManifest
     import interop.readMessage
+    import interop.verdictOf
 
     registry = feval(runtimeNamespace + ".typeRegistry");
     cases = readManifest(referenceFolder);
@@ -47,7 +48,7 @@ function nFailures = checkLanguage(referenceFolder, languageFolder, language, re
         written = fullfile(languageFolder, testCase.name);
         caseRows = strings(0, 1);
         if ~testCase.isValid
-            [matlabVerdict, ~] = verdictOf(referenceFile, className, testCase.format);
+            matlabVerdict = verdictOf(referenceFile, className, testCase.format);
             if ~isfile(written + ".verdict")
                 caseRows = line("verdict", "SKIP", "no verdict of " + language);
             else
@@ -84,6 +85,9 @@ function nFailures = checkLanguage(referenceFolder, languageFolder, language, re
         end
         if isfile(written + ".json")
             caseRows = [caseRows; compareFile(written + ".json", className, "json", expected, true, "json")]; %#ok<AGROW> at most four lines per case
+        elseif isfile(written + ".json.error")
+            caseRows = [caseRows; line("json", "SKIP", language + " cannot write JSON: " ...
+                + strip(string(fileread(written + ".json.error"))))]; %#ok<AGROW> at most four lines per case
         end
         if isempty(caseRows)
             caseRows = line("all", "SKIP", language + " wrote nothing");
@@ -114,26 +118,6 @@ function nFailures = checkLanguage(referenceFolder, languageFolder, language, re
         else
             text = line(label, "FAIL", difference);
         end
-    end
-end
-
-function [verdict, exception] = verdictOf(referenceFile, className, format)
-    %VERDICTOF  "accept", or "reject" and the identifier, for an input that may be invalid.
-
-    arguments
-        referenceFile (1,1) string
-        className (1,1) string
-        format (1,1) string
-    end
-
-    import interop.readMessage
-
-    exception = [];
-    try
-        readMessage(referenceFile, className, format);
-        verdict = "accept";
-    catch exception
-        verdict = "reject " + exception.identifier;
     end
 end
 

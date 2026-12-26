@@ -6,6 +6,8 @@ classdef RuntimeTest < matlab.unittest.TestCase
     %
     %   All comparisons are exact, because the binary encoding is lossless.
 
+    % Copyright (c) 2026, merschel. SPDX-License-Identifier: BSD-3-Clause
+
     properties (TestParameter)
         % Field types with values at the limits of their range.
         NumericCase = struct( ...

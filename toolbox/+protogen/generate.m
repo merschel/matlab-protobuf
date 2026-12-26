@@ -55,6 +55,9 @@ function writtenFiles = generate(protoFiles, opts)
     %   supported: extensions (they are kept as unknown fields) and transports
     %   for services such as gRPC.
     %
+    %   What protoc reports although it succeeds, e.g. an import that is not
+    %   used, is shown as the warning protogen:protoc:warning.
+    %
     %   The files that protoc ships, e.g. "google/protobuf/descriptor.proto",
     %   can be named without a path.
     %
@@ -230,6 +233,16 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
         end
         protoPath = unique(folders, "stable");
     end
+    % protoc splits a list of folders like the search path of the system: at a
+    % colon, on Windows at a semicolon. Text that is such a list may pass, but
+    % the name of one folder must not be torn apart.
+    isSplit = contains(protoPath, pathsep) & isfolder(protoPath);
+    if any(isSplit)
+        error("protogen:generate:invalidFolder", ...
+            "The folder %s cannot be passed to protoc, which takes ""%s"" for the end of a folder name. " ...
+            + "Rename the folder, or name a folder above it with the option ProtoPath.", ...
+            protoPath(find(isSplit, 1)), pathsep);
+    end
 
     protoc = findProtoc(protoc);
     descriptorFile = string(tempname) + ".binpb";
@@ -246,6 +259,10 @@ function descriptorBytes = runProtoc(protoFiles, protoPath, protoc)
     [status, output] = system(command);
     if status ~= 0
         error("protogen:protoc:failed", "protoc reported an error:\n%s", output);
+    end
+    output = strip(string(output));
+    if output ~= ""
+        warning("protogen:protoc:warning", "protoc reported:\n%s", output);
     end
     descriptorBytes = readBytes(descriptorFile);
 end

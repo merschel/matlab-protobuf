@@ -83,12 +83,12 @@ function message = jsonMessageValue(className, node, isIgnoringUnknown)
             end
             seenOneofs(idxMember) = field.oneof;
         end
-        message.(field.name) = fieldValue(field, value, message.(field.name), isIgnoringUnknown);
+        message.(field.name) = valueFromJson(field, value, message.(field.name), isIgnoringUnknown);
     end
 end
 
-function value = fieldValue(field, node, current, isIgnoringUnknown)
-    %FIELDVALUE  Value of a field from its parsed JSON value.
+function value = valueFromJson(field, node, current, isIgnoringUnknown)
+    %VALUEFROMJSON  Value of a field from its parsed JSON value.
     %   CURRENT is the value that the field has so far.
 
     arguments
