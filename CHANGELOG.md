@@ -52,6 +52,9 @@ names the cause.
   `Timestamp` and `Duration`; `toJson` did not, and wrote a duration of 1.5 seconds as
   `"1.500000e+00s"`, which no reader accepts. A time could differ from its bytes by a second. Now
   both write the same value.
+- **Keys of maps with integer or `bool` keys in JSON.** `encode` converts a key to the type of the
+  schema; `toJson` wrote it as it was, e.g. `"2.7"` or, for a `bool` key, `"1"`, which `fromJson`
+  rejects. Now both write the same key.
 - **Fields of well-known types that were cleared with `[]`** are written by `toJson` with their
   default value. They ended in an error of MATLAB.
 - **`-0` in JSON** is read as zero in fields of the types `uint64` and `fixed64` too. The whole

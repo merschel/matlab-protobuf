@@ -371,6 +371,34 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 "{""fDouble"":""NaN"",""fBool"":true}");
         end
 
+        function jsonShowsMapKeysLikeEncode(testCase)
+            % encode converts a key to the type of the schema. JSON must show
+            % the same key, else fromJson rejects what toJson wrote.
+            className = "demo.wellknown.WellKnown";
+            cases = {
+                "names", dictionary(2.7, "x"), "3"
+                "names", dictionary(-0.4, "x"), "0"
+                "names", dictionary(1e10, "x"), "2147483647"
+                "names", dictionary(int32(-5), "x"), "-5"
+                "ratios", dictionary(1e15, 0.5), "1000000000000000"
+                "ratios", dictionary(-1, 0.5), "0"
+                "ratios", dictionary(intmax("uint64"), 0.5), "18446744073709551615"
+                "flags", dictionary(1, {uint8(7)}), "true"
+                "flags", dictionary(false, {uint8(7)}), "false"
+                };
+            for idxCase = 1:size(cases, 1)
+                [name, map, key] = cases{idxCase, :};
+                message = struct(name, map);
+                text = feval(className + ".toJson", message);
+                testCase.verifySubstring(text, "{""" + key + """:", "Row " + idxCase);
+                testCase.verifyEqual(feval(className + ".fromJson", text), ...
+                    feval(className + ".decode", feval(className + ".encode", message)), "Row " + idxCase);
+            end
+            % A key that is text already stays as it is.
+            testCase.verifyEqual(feval(className + ".toJson", struct("names", dictionary("5", "x"))), ...
+                "{""names"":{""5"":""x""}}");
+        end
+
         function negativeZeroIsAnInteger(testCase)
             % A program that rounds a small negative number may write -0.
             fromJson = @demo.alltypes.AllTypes.fromJson;
