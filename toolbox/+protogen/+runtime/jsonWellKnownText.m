@@ -22,7 +22,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     %   The values are taken as encode takes them: a number is converted to the
     %   class of its field, which rounds it, a field that was cleared with []
     %   has its default value, and an array in a singular field or NaN in an
-    %   integer field throws protobuf:message:invalidValue.
+    %   integer or bytes field throws protobuf:message:invalidValue.
     %
     %   See also protogen.runtime.jsonWellKnownValue, protogen.runtime.jsonMessageText.
 
@@ -42,6 +42,7 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
     import protogen.runtime.jsonScalarText
     import protogen.runtime.jsonWellKnownNames
     import protogen.runtime.rejectMissing
+    import protogen.runtime.rejectNaN
     import protogen.runtime.typeRegistry
 
     isSpecial = true;
@@ -127,6 +128,8 @@ function [isSpecial, text] = jsonWellKnownText(info, message, isPretty, level)
             end
             typeUrl = string(singularValue(message.type_url, "string"));
             typeName = regexprep(typeUrl, "^.*/", "");
+            % Before decode, which would convert NaN to 0.
+            rejectNaN(message.value, "bytes");
             registry = typeRegistry();
             if typeName == ""
                 % Without a type, the packed message cannot be written; only

@@ -21,7 +21,7 @@ function texts = jsonScalarText(elements, type, className, typeName)
     %                      may be left out and only matters for
     %                      google.protobuf.NullValue, which is written as null
     %
-    %   NaN in an integer, bool or enum field throws
+    %   NaN in an integer, bool, enum or bytes field throws
     %   protobuf:message:invalidValue.
     %
     %   See also protogen.runtime.jsonScalarValue, protogen.runtime.jsonWrite.
@@ -55,6 +55,7 @@ function texts = jsonScalarText(elements, type, className, typeName)
             end
             texts = strings(numel(elements), 1);
             for idxValue = 1:numel(elements)
+                rejectNaN(elements{idxValue}, type);
                 texts(idxValue) = """" + matlab.net.base64encode(reshape(uint8(elements{idxValue}), 1, [])) + """";
             end
         case "bool"

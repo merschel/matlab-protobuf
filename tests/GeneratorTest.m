@@ -309,7 +309,7 @@ classdef GeneratorTest < matlab.unittest.TestCase
             testCase.verifyEqual(demo.alltypes.AllTypes.toJson(struct("r_string", ["a"; ""])), "{""rString"":[""a"",""""]}");
         end
 
-        function writersRejectNaNInIntegerFields(testCase)
+        function writersRejectNaNInOtherThanFloats(testCase)
             % MATLAB converts NaN to the integer 0. Written like this, a
             % missing measurement would arrive as a measured zero.
             cases = cell(0, 3);
@@ -329,6 +329,13 @@ classdef GeneratorTest < matlab.unittest.TestCase
                 "alltypes.AllTypes", "r_unpacked", [1 NaN]
                 "alltypes.AllTypes", "m_counts", dictionary(["a" "b"], [1 NaN])
                 "alltypes.AllTypes", "f_nested", struct("id", NaN)
+                "alltypes.AllTypes", "f_bytes", [1 NaN 3]
+                "alltypes.AllTypes", "r_bytes", {{uint8(1), NaN}}
+                "alltypes.AllTypes", "r_bytes", [1 NaN]
+                "wellknown.WellKnown", "flags", dictionary(true, {[1 NaN]})
+                "wellknown.WellKnown", "bytes_value", struct("value", NaN)
+                "wellknown.WellKnown", "any_item", struct("value", NaN)
+                "wellknown.WellKnown", "any_item", struct("type_url", "x/google.protobuf.Duration", "value", [8 NaN])
                 "wellknown.WellKnown", "names", dictionary(NaN, "x")
                 "wellknown.WellKnown", "int64_value", struct("value", NaN)
                 "wellknown.WellKnown", "bool_value", struct("value", NaN)
