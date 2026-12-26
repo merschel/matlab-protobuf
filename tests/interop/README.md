@@ -98,8 +98,12 @@ in the tables does not change the exit status, because some libraries are known 
 Everything is built below `build/interop` (not committed), including the caches of pip, npm,
 Gradle, SwiftPM, Cargo, Go, NuGet and Composer. Julia uses `~/.julia`. The lock files next to
 the sources (`package-lock.json`, `go.sum`, `Cargo.lock`, `composer.lock`, `Manifest.toml`,
-`Package.resolved`) pin the libraries; Python, Java, Kotlin and C# name exact versions. To
-move to newer libraries, update them in the build folder and copy the lock files back.
+`Package.resolved`, `packages.lock.json`, and `requirements.txt` with the hashes for Python) pin
+the libraries, so that a file that was exchanged on the server is rejected. Java and Kotlin only
+name exact versions: Gradle would need long lists of checksums, which every update creates anew.
+To move to newer libraries, update them in the build folder and copy the lock files back. For C#,
+`dotnet restore --force-evaluate` writes the lock file; for Python, PyPI shows the hashes of a
+version under "Download files".
 
 Toolchains: Python 3, Node 24, a JDK 25 with Gradle, Homebrew `protobuf` and `pkg-config` for C++,
 the Command Line Tools for Swift and C++, Julia, Go, Rust, .NET and PHP with Composer.

@@ -61,7 +61,8 @@ run_both() {
 setup_python() {
     enter python
     [ -d venv ] || python3 -m venv venv
-    PIP_CACHE_DIR="$CACHE/pip" venv/bin/pip install --quiet --disable-pip-version-check protobuf==7.37.0
+    PIP_CACHE_DIR="$CACHE/pip" venv/bin/pip install --quiet --disable-pip-version-check \
+        --require-hashes -r requirements.txt
     rm -rf gen && mkdir gen
     "$PROTOC" $(proto_args) --python_out=gen "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
     PYTHONPATH="$PWD/gen" run_both python venv/bin/python interop.py
@@ -182,7 +183,8 @@ setup_csharp() {
         DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
     rm -rf gen && mkdir gen
     "$PROTOC" $(proto_args) --csharp_out=gen "${PROTO_FILES[@]}" "${NEWEST_FILES[@]}"
-    dotnet build --nologo --verbosity quiet -c Release -o bin
+    # Locked: the package must be the one that packages.lock.json names.
+    dotnet build --nologo --verbosity quiet -c Release -o bin -p:RestoreLockedMode=true
     run_both csharp dotnet bin/interop.dll
 }
 
