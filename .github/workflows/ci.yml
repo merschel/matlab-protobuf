@@ -128,7 +128,7 @@ jobs:
       # The statements of the step matlab of run.sh. They run through the
       # action, because only the MATLAB that an action starts has a license.
       - name: Let MATLAB answer the requests
-        uses: matlab-actions/run-command@3a38b0a384acc7d5809d8ba153596caa17e91ae8 # v3.4.0
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde # v3.4.1
         with:
           command: >-
             addpath("toolbox", "tests/conformance/matlab");
