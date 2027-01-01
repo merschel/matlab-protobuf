@@ -63,7 +63,7 @@ jobs:
             echo 'runtests("tests/GeneratorTest.m", ProcedureName=["mutatedInputIsReadOrRejected", "randomMessagesSurviveRoundTrip"])'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: matlab-actions/setup-matlab@561cd5a9cb2e0fad85552fa38f63101ac36c8e17 # v3.2.0
+      - uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c # v3.2.1
         with:
           release: latest
           cache: true
