@@ -176,7 +176,7 @@ jobs:
         with:
           release: R2022b
           cache: true
-      - uses: matlab-actions/run-tests@27b07901ca84415a3e054326b7e34b9ffb6b6517 # v3.4.0
+      - uses: matlab-actions/run-tests@8ab5568e6cc4a7b38dfedb9b9cbbcbeeb75889d0 # v3.5.1
         with:
           select-by-folder: tests
       # The token is only for MATLAB; an action that follows must not see it.
